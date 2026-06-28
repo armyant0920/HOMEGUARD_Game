@@ -60,9 +60,11 @@
     <small id="status">未命名</small>
     <span class="sp"></span>
     <button id="btnAI" title="產生 AI 協作包(.md)，含設定檔+操作說明，貼給 AI 改完再匯入">🤖 AI 協作包</button>
-    <button id="btnSaveLS" title="存到瀏覽器 localStorage">💾 存本機</button>
+    <button id="btnSaveFile" title="直接存回 monsters.json 檔（Chrome/Edge；不支援時改為下載）">📂 存回檔案</button>
+    <button id="btnSaveLS" title="存到瀏覽器 localStorage（同瀏覽器的遊戲會優先讀到）">💾 存本機</button>
     <button id="btnExport" title="下載 monsters.json 給遊戲讀">⬇ 匯出 JSON</button>
     <button id="btnImport" title="載入 JSON 檔">⬆ 匯入 JSON</button>
+    <button id="btnClearLS" title="清掉本機暫存（避免遊戲一直吃舊的 localStorage）">🧹 清暫存</button>
     <input id="fileJson" type="file" accept=".json,application/json" hidden>
   </header>
 
@@ -398,8 +400,17 @@ async function deserialize(obj){const doc={format:'homeguard-sprites',version:2,
   DOC=doc;curModule=Object.keys(DOC.modules)[0];curAct=0;curFrame=0;}
 function download(name,text,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime||'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
 
-$('btnExport').onclick=()=>{download('monsters.json',JSON.stringify(serialize(),null,1));setStatus('已匯出 monsters.json');};
+$('btnExport').onclick=()=>{download('monsters.json',JSON.stringify(serialize(),null,1));setStatus('已匯出 monsters.json（在「下載」資料夾，請覆蓋專案內的同名檔）');};
 $('btnSaveLS').onclick=()=>{try{localStorage.setItem(LS_KEY,JSON.stringify(serialize()));setStatus('已存到本機 ✓');dirty=false;}catch(e){alert('localStorage 不可用（可能是預覽環境），請改用匯出 JSON。');}};
+/* 直接存回檔案：第一次選定 monsters.json，之後一鍵覆蓋同一檔（File System Access API，限 Chrome/Edge + https/localhost；不支援則退回下載） */
+let fileHandle=null;
+$('btnSaveFile').onclick=async()=>{const text=JSON.stringify(serialize(),null,1);
+  if(window.showSaveFilePicker){try{
+    if(!fileHandle)fileHandle=await window.showSaveFilePicker({suggestedName:'monsters.json',types:[{description:'JSON',accept:{'application/json':['.json']}}]});
+    const w=await fileHandle.createWritable();await w.write(text);await w.close();setStatus('已直接存回檔案 ✓');dirty=false;return;
+  }catch(e){if(e&&e.name==='AbortError')return;}}
+  download('monsters.json',text);setStatus('瀏覽器不支援直接存回 → 已改為下載，請手動覆蓋專案內的 monsters.json');};
+$('btnClearLS').onclick=()=>{try{localStorage.removeItem(LS_KEY);setStatus('已清除本機暫存（遊戲將改讀 monsters.json）');}catch(e){}};
 $('btnImport').onclick=()=>$('fileJson').click();
 $('fileJson').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=async()=>{try{await deserialize(JSON.parse(fr.result));syncAll(true);setStatus('已匯入 '+f.name);}catch(err){alert('JSON 解析失敗：'+err.message);}};fr.readAsText(f);e.target.value='';};
 

@@ -23,3 +23,6 @@ yarn-error.log*
 /tmp/
 # 個人在編輯器匯出的 AI 協作包（避免把含參考圖的大檔誤推）
 HOMEGUARD_sprites_for_AI*.md
+# 個人測試用的暫時 JSON（非專案資產）
+monsters2.json
+test.json

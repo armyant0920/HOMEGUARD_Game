@@ -415,7 +415,7 @@ function drawTitle(){rect(0,0,W,H,'#05060a');for(let k=0;k<60;k++){const sx=(k*1
   ctx.fillStyle=Math.sin(Date.now()/300)>0?'#ffd24a':'#996';ctx.font='bold 26px monospace';ctx.fillText('▶ 點擊開始',480,398);ctx.textAlign='left';}
 function drawOver(){ctx.fillStyle='rgba(40,0,0,0.85)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='bold 58px monospace';ctx.textAlign='center';ctx.fillText('YOU DIED',480,210);ctx.font='22px monospace';ctx.fillText('第 '+G.wave+' 波 · 擊殺 '+G.score+' · 存活 '+G.time.toFixed(0)+'s',480,262);ctx.fillStyle='#ffd24a';ctx.fillText('最佳：擊殺 '+BEST.score+' · 第 '+BEST.wave+' 波',480,296);ctx.fillStyle=Math.sin(Date.now()/300)>0?'#ffd24a':'#996';ctx.fillText('點擊重新開始',480,348);ctx.textAlign='left';}
 
-const BTN={resume:[340,184,280,46],help:[340,238,280,46],restart:[340,292,280,46],sprite:[340,348,280,42],importSp:[340,398,280,42]};
+const BTN={resume:[340,184,280,46],help:[340,238,280,46],restart:[340,292,280,46],sprite:[340,348,280,42],importSp:[340,398,280,42],clearLS:[340,446,280,40]};
 const BACKBTN=[340,470,280,44];
 function btn(b,label,on){ctx.fillStyle=on?'#2a3450':'#161a26';ctx.fillRect(b[0],b[1],b[2],b[3]);ctx.strokeStyle=on?'#ffd24a':'#667';ctx.lineWidth=2;ctx.strokeRect(b[0],b[1],b[2],b[3]);ctx.fillStyle='#fff';ctx.font='18px monospace';ctx.textAlign='center';ctx.fillText(label,b[0]+b[2]/2,b[1]+b[3]/2+6);ctx.textAlign='left';}
 function drawPause(){
@@ -432,6 +432,7 @@ function drawPause(){
     btn(BTN.resume,'繼續遊戲',false);btn(BTN.help,'玩法說明',false);btn(BTN.restart,'重新開始',false);
     btn(BTN.sprite,'使用貼圖：'+(USE_SPRITE?'開':'關'),USE_SPRITE);
     btn(BTN.importSp,'匯入貼圖檔(JSON)',false);
+    btn(BTN.clearLS,'清除貼圖暫存並重載',false);
   }
 }
 function pauseClick(mx,my){
@@ -443,6 +444,7 @@ function pauseClick(mx,my){
     if(!USE_SPRITE&&!hasSprites()&&window.HG_DEFAULT_SPRITES)loadSpriteSet(window.HG_DEFAULT_SPRITES);  // 沒載過就用內建範例
     else USE_SPRITE=!USE_SPRITE; sfx.toggle();return;}
   if(inBox(mx,my,{x:BTN.importSp[0],y:BTN.importSp[1],w:BTN.importSp[2],h:BTN.importSp[3]})){document.getElementById('spriteFile').click();sfx.toggle();return;}
+  if(inBox(mx,my,{x:BTN.clearLS[0],y:BTN.clearLS[1],w:BTN.clearLS[2],h:BTN.clearLS[3]})){try{localStorage.removeItem('homeguard_sprites');}catch(e){}sfx.toggle();location.reload();return;}  // 清掉 localStorage 讓 monsters.json 重新生效
 }
 function drawBanner(){if(!G.banner)return;ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillRect(0,180,W,90);ctx.fillStyle=G.boss?'#ff3030':'#ffd24a';ctx.font='bold 40px monospace';ctx.textAlign='center';ctx.fillText(G.banner,480,240);ctx.textAlign='left';}
 

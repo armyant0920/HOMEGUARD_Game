@@ -43,6 +43,16 @@
      "frames": [
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAaCAYAAAC3g3x9AAAAj0lEQVR42mNgGAVDE/y3tv4PwhQbdPbS/f8gDDMQxgdhsg2D4e6Ji+GYLEPRXQUzDFmcJNcRYyDRhqJ7F93LJHt78BuIbmgUFxccIxtIWqQAAcgAXDTJXkZ2FS48MAZiCzd8BhJtKNW9TMhQkmIaFsu4YpvspEMoYVNUfCEbSnaZiKyZosIV2UAQxsWnCwAAuvL+ju1ZbZIAAAAASUVORK5CYII="
      ]
+    },
+    {
+     "name": "dead",
+     "desc": "死亡：閉眼癱倒",
+     "trigger": "dead",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAaCAYAAAC3g3x9AAAAg0lEQVR42mNgGAV0A2cv3f9PFUNAWEtAFI5hYmQbBsPdExfDMVmG4jMQZihJhqF7E2YQujhZrsPlwmFkILKhUVxcGJisSAEBkGZcNMlexuYydDwwBsK8QsjLJEUMegyjRwjJuYVQkhl4A6leOBDKLWSXiciakTHZJTbMRbj4A28gOQAADGkZi2XTAvwAAAAASUVORK5CYII=",
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAaCAYAAAC3g3x9AAAAe0lEQVR42mNgGAWjAA7OXrr/nyqGgLCWgCgcw8TINgyGuycuhmOyDMVnIMxQkgxD9ybMIHRxslyHy4XDyEBkQ6O4uDAwWZECAiDNuGiSvYzNZeh4YAxEjgh8hpEUMbAwxBWWJOcWQklm4A2keuFAKLeQXSYia0bGdK0qAF5AADrnE+dbAAAAAElFTkSuQmCC"
+     ]
     }
    ]
   },
@@ -86,6 +96,16 @@
      "refImg": null,
      "frames": [
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAAcCAYAAABsxO8nAAAAd0lEQVR42mNgGAWjADt4c+nBf3RMsSE7piwDY5IMw2UISYb995/8H4RBimFskGZsbPoYRDWvUdWg/0AA9hoQRHEYoNAkJwGQRlyY/gaBnI/PIJICe5gahC/6Kcq46AmS7GKEagaRXR6BAEwTxSUksguQXUXz8h0A7MnIoW5y+VsAAAAASUVORK5CYII="
+     ]
+    },
+    {
+     "name": "dead",
+     "desc": "死亡：閉眼癱倒",
+     "trigger": "dead",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAAcCAYAAABsxO8nAAAAcElEQVR42mNgGAXDDLy59OA/OqbYkB1TloExSYbhMoRkw6hikJaA6H9S8BDyGgj8BwKQYhCI4jBAoUlOAiCNuDD9DQI5H59BVAmjgYm1wWcQumHoBpFdjFDNILLLIxCAaaK4hER2AbKryDYIF59mAAAiGOPQ83Gh7wAAAABJRU5ErkJggg==",
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAAcCAYAAABsxO8nAAAAdElEQVR42mNgGAWjgMbgzaUH/9ExxYbsmLIMjEkyDJchJBtGFYO0BET/k4KHkNdA4D8QgBSDQBSHAQpNchIAacSF6W8QyPn4DCIpjNDDBpkmK9aQXTJw0U81g9ANQzeI7GKEagaRXR6BAEwTxSUkNpfhUwcA/rbHAVVyQdsAAAAASUVORK5CYII="
      ]
     }
    ]
@@ -131,6 +151,15 @@
      "frames": [
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAUCAYAAACXtf2DAAAAkElEQVR42mNgGCigo2/3nxRMsuEnz9wgCRNtCTmGE20JJYYTZQmyBf+7tMCYkIHo6nBaQA3X47UEZkFb1wKyDYbpxbAAltSo6QO4JdQ2HMMSdAv+f3pAEcZrgRcHB1UwhgXUNBzdEtpbgB7RoHAEKSCXxkhFdMtodC+LaGZBVl4LHBNrKLIegkU2smJK1MAAAIyJ39J2O/OUAAAAAElFTkSuQmCC"
      ]
+    },
+    {
+     "name": "dead",
+     "desc": "閉眼癱倒",
+     "trigger": "dead",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAUCAYAAACXtf2DAAAAhUlEQVR42mNgGCigo2/3nxRMsuEnz9wgCRNtCTmGE20JJYYTZQmyBbCwJcZAdH00cz1eS2AWtHUtINtgmF4MC4gNDlJ8ALeE2oZjWILNgv+fHpCFibIApNCLg4NsmqAFoIiiBNPfBzRPRXTLaHQvi2hmQVZeCxwTayiyHoJFNrJiStTAAACuSTJnMf1kZwAAAABJRU5ErkJggg=="
+     ]
     }
    ]
   },
@@ -174,6 +203,16 @@
      "refImg": null,
      "frames": [
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAoCAYAAACWwljjAAAA+klEQVR42u2Yyw3CMAyGe+hUjMAsSNwZgJ2QGIIRGIENilIRlAbn4fh3GqJYsqweWn+1Uz86TUOGDBnSidzuj2VX57m6G8hyOaxaDSwViRQQFIqTohSsCCTnrUN6Ol+/6j+nOpC9z4WyWgzFTYUbmRhQMdTG8etJ249jc32c541dwQKWDRSLinHIVXGUUCAxMBvdosOMgPGhsoGow6oBlF0wU6mysEio/wbSSllfQBqfvRgIXRhZxfGnZxGtw28VIUu1DhdIbf4JRQHSYJsDqgElGj+aACqBUoXRjJJorkZDQdYhFBR8YZTsZk3s9VX2eyPU1EelrIvfOm8I/AKd2M27owAAAABJRU5ErkJggg=="
+     ]
+    },
+    {
+     "name": "dead",
+     "desc": "死亡：閉眼癱倒",
+     "trigger": "dead",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAoCAYAAACWwljjAAAA7UlEQVR42mNgGAWjYBSMAvLAzj0X/g+o5cTiQeMQmjuMkIVaAqJwTHNHURIyVHcUuRbn5LfBMXroke0YYqKBkGPQMdkhRW7IIHuCqo4i1XJCIUORg6iRbqjqKHSL/n94gEF7sbAQRYMsR6cpdhAMgywhF+PKdUQ5Bj1tUOIQXA4jumyidsjgCymyHIRsGHLIUTOUhnYIUdNRZGV9bI6hRbanOISoWSiSXBbR00E0qzpoFjqD0kH0cBRNmh90dRA5jqKpY2gZShS1q6ntqAHredDMMYO250qJo2g+2ICt1Yctyug2+oGcLkiRG5IAAGiOUK/8zV80AAAAAElFTkSuQmCC",
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAoCAYAAACWwljjAAAA4ElEQVR42u2YwQnDMAxFc8gAvWSJjtJZCt2iOxU6REfoCN0gIZcgRECKvr7jggTCN+vl2ch2hqGioqKighOv92c+tbg3uwGhg1kFr5dpSzoUYiYdKlr4/nhuqe2FYTzLYMHoDJuKmpEfkQp1tLhlBgLSheff1z2uBa3xMJRl5jaO7kyxhEJYcHKpXTB6b2TAaCh3b2LZ2VvCEJCcTJrLtPTfhhibGgaSfWadODLqPgQbQs4vuBe1BKIdrDQ7XQK1gKJcP5oCRaCoMExL0L06G+q0lwcNptuXKwLVxU+H6JwLPaosRftfyZYAAAAASUVORK5CYII="
      ]
     }
    ]

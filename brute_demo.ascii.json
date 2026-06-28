@@ -134,6 +134,35 @@
        "....ccc......ccc........"
       ]
      ]
+    },
+    {
+     "name": "dead",
+     "desc": "閉眼癱倒",
+     "trigger": "dead",
+     "grids": [
+      [
+       "........................",
+       "......oooooooooooo......",
+       ".....obbbbbbbbbbbbo.....",
+       "....obbbbbbbbbbbbbbo....",
+       "...obbbbbbbbbbbbbbbbo...",
+       "...obboobbbbbbbboobbo...",
+       "..obbbbbbbbbbbbbbbbbbo..",
+       "..obsbbbbbbbbbbbbbbsbo..",
+       ".oobbbbbbbbbbbbbbbbbboo.",
+       "oobbbbbbbbbbbbbbbbbbbboo",
+       "oobbbttttttttttttttbbboo",
+       "oobbtmtmtmtmtmtmtmtmbboo",
+       "oobbssssssssssssssssbboo",
+       "oobbtmtmtmtmtmtmtmtmbboo",
+       ".oobbbbbbbbbbbbbbbbbboo.",
+       "..obbbbbbbbbbbbbbbbbbo..",
+       "...obbbbbbbbbbbbbbbbo...",
+       "...obbbbbbbbbbbbbbbbo...",
+       "...occcbbbbbbbbbbccco...",
+       "....ccc......ccc........"
+      ]
+     ]
     }
    ]
   }

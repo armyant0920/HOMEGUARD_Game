@@ -1,0 +1,46 @@
+# HOMEGUARD
+
+TRIGGORE 風格的單檔 HTML5 Canvas 防守射擊原型：在家中各房間巡邏，抵禦從門窗闖入的怪物。
+全程序化繪製 + WebAudio 合成音效，**無需任何外部素材**即可執行。
+
+## 檔案
+
+| 檔案 | 說明 |
+|---|---|
+| `triggore_prototype.html` | 遊戲本體。雙擊即可在瀏覽器執行。 |
+| `sprite_editor.html` | 怪物**外型模組編輯器**（像素繪製 / 動畫 / AI 協作匯出）。雙擊即可執行。 |
+| `monsters.json` | 四種怪的範例外型模組設定檔（遊戲與編輯器皆可讀）。 |
+| `HOMEGUARD_專案進度.md` | 完整設計與系統說明文件。 |
+
+## 玩法（速覽）
+
+- 滑鼠瞄準、**壓住左鍵**射擊；`1/2/3` 切武器（手槍/散彈/衝鋒）、`R` 裝填。
+- `←→` 或 `A/D` 切房間；點門窗加固、點燈/蠟燭互動；`ESC` 暫停選單。
+- 波次制，每 3 波出 BOSS。
+
+## 貼圖系統（外型模組）
+
+- 怪物外型是**資料驅動的「外型模組」**：模組(key) → 多個動作(action) → 多張影格(frame)。
+- 怪物用模組 key 綁定（`MONSTERS[kind].sprite` / `BOSS_SPRITE`）。
+- 動作以 `trigger`（`idle/windup/attack/dead`）對應遊戲狀態；缺動作自動退回 `idle`，再退回程序化手繪。
+- 遊戲暫停選單可「使用貼圖」（載入內建範例）或「匯入貼圖檔」。
+
+### 用編輯器修改外型
+
+1. 開 `sprite_editor.html`（會自動載入 `monsters.json` 或本機存檔）。
+2. 編輯模組/動作/影格 → 💾 存本機 或 ⬇ 匯出 `monsters.json`。
+3. 回遊戲：暫停 → 匯入貼圖檔（或把 `monsters.json` 放同資料夾、以伺服器開啟）。
+
+### 用 AI 協作（不需 API）
+
+編輯器 → **🤖 AI 協作包** 會匯出一份 `.md`（含格式說明 + 目前設定檔 JSON + 回傳要求）。
+把它貼給 AI、寫清楚要改什麼，AI 回傳合格 JSON 後，再用編輯器「⬆ 匯入 JSON」即可。
+
+## 本機以伺服器開啟（可選）
+
+`monsters.json` 自動載入需要 http 環境（`file://` 直接雙擊時瀏覽器會擋 `fetch`，此時遊戲改用內建範例）：
+
+```bash
+python -m http.server 8080
+# 然後開 http://localhost:8080/triggore_prototype.html
+```

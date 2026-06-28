@@ -353,12 +353,17 @@ function serialize(){const out={format:'homeguard-sprites',version:2,modules:{}}
   for(const id in DOC.modules){const m=DOC.modules[id];out.modules[id]={name:m.name,desc:m.desc,cell:{...m.cell},anchor:{...m.anchor},fps:m.fps,scale:m.scale,
     actions:m.actions.map(a=>({name:a.name,desc:a.desc,trigger:a.trigger,refImg:a.refImg||null,frames:a.frames.filter(px=>px.some(c=>c)).map(px=>pixelsToDataURL(px,m.cell.w,m.cell.h))}))};}
   return out;}
+/* 支援三種匯入：v2(frames=PNG dataURL)、v1(kinds)、ascii(grids=字元網格+palette) */
 async function deserialize(obj){const doc={format:'homeguard-sprites',version:2,modules:{}};const src=obj.modules||obj.kinds;if(!src)throw new Error('JSON 內找不到 modules/kinds');
-  for(const id in src){const m=src[id]||{};const c={w:(m.cell&&m.cell.w)||32,h:(m.cell&&m.cell.h)||42};
+  const gpal=obj.palette||{};
+  for(const id in src){const m=src[id]||{};const c={w:(m.cell&&m.cell.w)||32,h:(m.cell&&m.cell.h)||42};const pal=Object.assign({},gpal,m.palette||{});
     const nm={name:m.name||id,desc:m.desc||'',cell:c,anchor:m.anchor||{x:0.5,y:1},fps:m.fps||6,scale:m.scale||1,actions:[]};
-    let list=[];if(Array.isArray(m.actions))list=m.actions.map(a=>({name:a.name||a.trigger||'idle',desc:a.desc||'',trigger:a.trigger||a.name||'idle',refImg:a.refImg||null,frames:a.frames||[]}));
-    else for(const k in (m.actions||{}))list.push({name:k,desc:'',trigger:k,refImg:null,frames:(m.actions[k]&&m.actions[k].frames)||[]});
-    for(const a of list){const px=await Promise.all(a.frames.map(u=>dataURLToPixels(u,c.w,c.h)));nm.actions.push({name:a.name,desc:a.desc,trigger:a.trigger,refImg:a.refImg,frames:px.length?px:[newPixels(c)]});}
+    let list=[];if(Array.isArray(m.actions))list=m.actions.map(a=>({name:a.name||a.trigger||'idle',desc:a.desc||'',trigger:a.trigger||a.name||'idle',refImg:a.refImg||null,frames:a.frames||null,grids:a.grids||null}));
+    else for(const k in (m.actions||{}))list.push({name:k,desc:'',trigger:k,refImg:null,frames:(m.actions[k]&&m.actions[k].frames)||null,grids:null});
+    for(const a of list){let px;
+      if(a.grids&&a.grids.length)px=a.grids.map(grid=>gridToPixels(grid,c.w,c.h,pal));        // ascii 網格
+      else px=await Promise.all((a.frames||[]).map(u=>dataURLToPixels(u,c.w,c.h)));            // PNG dataURL
+      nm.actions.push({name:a.name,desc:a.desc,trigger:a.trigger,refImg:a.refImg,frames:px.length?px:[newPixels(c)]});}
     if(!nm.actions.length)nm.actions.push(blankAction(c,'idle','idle'));doc.modules[id]=nm;}
   DOC=doc;curModule=Object.keys(DOC.modules)[0];curAct=0;curFrame=0;}
 function download(name,text,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime||'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
@@ -368,50 +373,77 @@ $('btnSaveLS').onclick=()=>{try{localStorage.setItem(LS_KEY,JSON.stringify(seria
 $('btnImport').onclick=()=>$('fileJson').click();
 $('fileJson').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=async()=>{try{await deserialize(JSON.parse(fr.result));syncAll(true);setStatus('已匯入 '+f.name);}catch(err){alert('JSON 解析失敗：'+err.message);}};fr.readAsText(f);e.target.value='';};
 
-/* ---- AI 協作包：設定檔 + 操作/格式說明 ---- */
+/* ============================================================
+   ASCII 像素網格（給 AI 讀寫的格式）
+   - 每影格 = cell.h 列字串，每列 cell.w 字元
+   - 字元→顏色 看 palette；'.' = 透明
+   ============================================================ */
+const ASCII_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ123456789abcdefghijkmnpqrstuvwxyz';
+function frameToGrid(px,w,h,charFor){const rows=[];for(let y=0;y<h;y++){let s='';for(let x=0;x<w;x++){const col=px[y*w+x];s+=col?charFor(toHex(col)):'.';}rows.push(s);}return rows;}
+function gridToPixels(grid,w,h,pal){const px=new Array(w*h).fill(null);for(let y=0;y<h;y++){const row=grid[y]||'';for(let x=0;x<w;x++){const ch=row[x]||'.';if(ch==='.'||ch===' ')continue;const hex=pal[ch];if(hex)px[y*w+x]=hex;}}return px;}
+function serializeAscii(){
+  const map=new Map(),palette={};let ci=0;
+  const charFor=hex=>{if(!map.has(hex)){const ch=ASCII_CHARS[ci++]||('z'+ci);map.set(hex,ch);palette[ch]=hex;}return map.get(hex);};
+  const out={format:'homeguard-sprites-ascii',version:1,palette,modules:{}};   // palette 為同一參照，下面跑完即填好
+  for(const id in DOC.modules){const m=DOC.modules[id];
+    out.modules[id]={name:m.name,desc:m.desc,cell:{...m.cell},anchor:{...m.anchor},fps:m.fps,scale:m.scale,
+      actions:m.actions.map(a=>({name:a.name,desc:a.desc,trigger:a.trigger,
+        grids:a.frames.filter(px=>px.some(c=>c)).map(px=>frameToGrid(px,m.cell.w,m.cell.h,charFor))}))};}
+  return out;
+}
+
+/* ---- AI 協作包（.md）：用 ASCII 網格，讓 AI 真的能讀懂&改 ---- */
 function aiBundle(){
-  const json=JSON.stringify(serialize(),null,1);
-  const spec=
-`# HOMEGUARD 怪物外型模組 — AI 協作包
+  const json=JSON.stringify(serializeAscii(),null,1);
+  const md=
+`# HOMEGUARD 怪物像素美術 — AI 委託單
 
-這是「HOMEGUARD」遊戲的怪物外型設定檔，加上給你（AI）看的格式與操作說明。
-請依「## 你的任務」修改下方設定檔，**只回傳一份完整的 JSON**（同一份 schema），我會匯入回編輯器/遊戲。
+你是**像素美術 AI**。請依「## 委託任務」修改下方的像素資料，**最後只回傳一個 JSON**（與下方完全相同的格式），我會直接匯入遊戲編輯器。
 
-## 這是什麼
-- 一個「外型模組(module)」描述一種怪物的外觀；用 \`key\` 綁定（遊戲 \`MONSTERS[kind].sprite = key\`）。
-- 每個模組有多個「動作(action)」，動作用 \`trigger\` 對應遊戲狀態：
-  - \`idle\`：待機/接近的循環動畫
-  - \`windup\`：蓄力（怪物接近進度 > 0.62 時）
-  - \`attack\`：咬擊瞬間
-  - \`dead\`：死亡
-  - \`none\`：不自動播放（備用）
-  - 規則：缺某 trigger → 遊戲退回該模組的 idle；連 idle 都沒有 → 退回內建程序化手繪。
-- 每個動作有多張 \`frames\`（影格），遊戲依 \`fps\` 循環播放（dead 依死亡進度播一次）。
+## 背景
+HOMEGUARD 是正面視角的防守射擊遊戲，怪物面向玩家站立、腳在底部。每種怪是一個「外型模組」，含多個依遊戲狀態播放的「動作」：
+- \`idle\`＝待機/接近、\`windup\`＝蓄力(接近時)、\`attack\`＝咬擊、\`dead\`＝死亡、\`none\`＝備用不自動播。
+- 多張影格(grid)會依 \`fps\` 循環播放，所以做動畫請讓相鄰影格有小差異（呼吸、張嘴…）。
 
-## 影格(frames)如何編碼
-- 每張影格是一張 **PNG dataURL**（\`data:image/png;base64,...\`），**尺寸必須等於該模組的 \`cell.w × cell.h\`**（像素藝術，建議 16~48px）。
-- 透明處＝去背。\`anchor\` 是貼圖對齊遊戲座標的點（\`{x:0.5,y:1}\`＝底邊中央＝怪物的「腳」）。
-- \`scale\` 是在遊戲中的縮放微調（不必重畫就能調大小）。
+## 像素格式（最重要，請務必看懂）
+- 每個動作的 \`grids\` 是「影格陣列」；**每個影格是一張字元畫**：共 \`cell.h\` 列，每列 \`cell.w\` 個字元。
+- 字元 → 顏色 對照最上面的 \`palette\`；\`.\`（點）＝透明/去背。
+- **你可以像畫 ASCII art 一樣，直接逐列編輯這些字元來作畫。**
+- 硬規則：每個影格的列數必須 = \`cell.h\`、每列長度必須 = \`cell.w\`（多退少補都會出錯）。
+- 想用新顏色：自己挑一個沒用過的字元，**同時把它加進 \`palette\`**（字元: "#rrggbb"）。
+- \`anchor\` {x:0.5,y:1}=腳在底邊中央；\`scale\`=遊戲內縮放，通常不用動。
 
-## 欄位
-- 模組：\`name\`(顯示名) \`desc\`(描述) \`cell\`{w,h} \`anchor\`{x,y} \`fps\` \`scale\` \`actions\`[]
-- 動作：\`name\` \`desc\`(這個動作想要的感覺) \`trigger\` \`refImg\`(參考圖dataURL，可為null，僅供你參考、不進遊戲) \`frames\`[dataURL]
+## 範例（一張 6×5 的小臉）
+\`\`\`
+palette: { "W":"#ffffff", "E":"#ff0000" }
+grid:
+.WWWW.
+WWWWWW
+WEWWEW    ← 兩顆紅眼
+WWWWWW
+.WWWW.
+\`\`\`
 
-## 你的任務
-（在這裡寫你要 AI 做什麼，例如：「把 boss 的 attack 改成更兇、嘴更大」「依 refImg 重畫 normal 的 idle 兩幀」「新增一個 trigger=windup 的動作」。）
+## 委託任務
+> ⬇⬇⬇ 把這段換成你的需求，例如： ⬇⬇⬇
+> - 「把 \`normal\` 的 idle 重畫得更恐怖、加深陰影、眼睛更亮」
+> - 「給 \`boss\` 新增一個 \`trigger:"windup"\` 的蓄力動作，2 幀，身體後仰張大嘴」
+> - 「把 \`fast\` 整體改成綠色系並讓它更瘦長」
+> （沒填的話，預設請：把每個模組的 idle 做成更精緻、輪廓更清楚的 2 幀呼吸動畫。）
 
 ## 回傳格式要求
-- 只輸出 **一個 JSON 物件**，結構與下方相同（\`format\`/\`version\`/\`modules\`）。
-- 每張 frame 必須是 \`cell\` 尺寸的 PNG dataURL；不要改變既有 \`cell\` 尺寸除非任務要求。
-- 不要附加額外說明文字在 JSON 之外（方便我直接存成 .json 匯入）。
+1. 只輸出**一個 JSON 物件**，結構與下方「目前資料」完全一致（\`format\`/\`palette\`/\`modules\`…/\`grids\`）。
+2. 每個影格列數 = 該模組 \`cell.h\`、每列字元數 = \`cell.w\`。
+3. 用到的字元都要在 \`palette\` 裡。
+4. **JSON 以外不要寫任何文字**（方便我直接存成 .json 匯入）。
 
-## 目前設定檔（JSON）
+## 目前資料
 \`\`\`json
 ${json}
 \`\`\`
 `;
-  download('HOMEGUARD_sprites_for_AI.md',spec,'text/markdown');
-  setStatus('已產生 AI 協作包 (.md)');
+  download('HOMEGUARD_sprites_for_AI.md',md,'text/markdown');
+  setStatus('已產生 AI 委託單 (.md，ASCII 像素格式)');
 }
 $('btnAI').onclick=aiBundle;
 

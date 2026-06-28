@@ -154,9 +154,13 @@
     </div>
     <label>預覽FPS <input id="pvfps" type="range" min="1" max="24" value="6"><span id="pvfpsv">6</span></label>
 
-    <h2>匯入 PNG（填入此幀）</h2>
+    <h2>匯入 PNG / 去背</h2>
     <div class="drop" id="drop">拖曳 PNG 到此 或 <button id="btnPng">選檔</button></div>
     <input id="filePng" type="file" accept="image/*" hidden>
+    <label><input id="autobg" type="checkbox" checked> 匯入時自動去背</label>
+    <label>去背容差 <input id="bgtol" type="range" min="0" max="180" value="60"><span id="bgtolv">60</span></label>
+    <div class="row"><button id="bgNow">對此幀去背（邊角洪水）</button></div>
+    <span class="hint">以圖片四角顏色為背景，從邊緣往內清除相近色；複雜背景再用橡皮擦補。容差越大清越多。</span>
   </div>
 </div>
 
@@ -211,6 +215,20 @@ function pixelsToDataURL(px,w,h){const c=document.createElement('canvas');c.widt
   x.putImageData(img,0,0);return c.toDataURL('image/png');}
 function dataURLToPixels(url,w,h){return new Promise(res=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,w,h);x.drawImage(im,0,0,w,h);const d=x.getImageData(0,0,w,h).data;const px=new Array(w*h).fill(null);for(let i=0;i<w*h;i++){const a=d[i*4+3];if(a<20)continue;px[i]='rgba('+d[i*4]+','+d[i*4+1]+','+d[i*4+2]+','+(a/255).toFixed(3)+')';}res(px);};im.onerror=()=>res(new Array(w*h).fill(null));im.src=url;});}
 function imageToPixels(im,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,w,h);const r=Math.min(w/im.width,h/im.height),dw=im.width*r,dh=im.height*r;x.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh);const d=x.getImageData(0,0,w,h).data;const px=new Array(w*h).fill(null);for(let i=0;i<w*h;i++){const a=d[i*4+3];if(a<20)continue;px[i]='rgba('+d[i*4]+','+d[i*4+1]+','+d[i*4+2]+','+(a/255).toFixed(3)+')';}return px;}
+/* 邊角洪水去背：以四角顏色為背景，從邊緣往內把「相連且相近」的像素設為透明 */
+function colorDist(a,b){return Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]);}
+function removeBg(px,w,h,tol){
+  if(tol<=0)return;
+  const seeds=[0,w-1,(h-1)*w,h*w-1].map(i=>px[i]?parseColor(px[i]):null).filter(Boolean);
+  if(!seeds.length)return;
+  const isBg=c=>seeds.some(s=>colorDist(c,s)<=tol);
+  const seen=new Uint8Array(w*h),q=[];
+  const tryPush=i=>{if(seen[i])return;seen[i]=1;if(px[i]&&isBg(parseColor(px[i])))q.push(i);};
+  for(let x=0;x<w;x++){tryPush(x);tryPush((h-1)*w+x);}
+  for(let y=0;y<h;y++){tryPush(y*w);tryPush(y*w+w-1);}
+  while(q.length){const i=q.pop();px[i]=null;const x=i%w,y=(i/w)|0;
+    if(x+1<w)tryPush(i+1);if(x-1>=0)tryPush(i-1);if(y+1<h)tryPush(i+w);if(y-1>=0)tryPush(i-w);}
+}
 
 /* ============================================================
    程序化怪物（起稿 / stage 參考底圖）
@@ -339,10 +357,12 @@ $('delFrame').onclick=()=>{if(frames().length<=1)frames()[0]=newPixels(cell());e
 $('moveL').onclick=()=>{if(curFrame<=0)return;const f=frames();[f[curFrame-1],f[curFrame]]=[f[curFrame],f[curFrame-1]];curFrame--;syncAll();markDirty();};
 $('moveR').onclick=()=>{const f=frames();if(curFrame>=f.length-1)return;[f[curFrame+1],f[curFrame]]=[f[curFrame],f[curFrame+1]];curFrame++;syncAll();markDirty();};
 
-/* 匯入 PNG */
-function loadPngFile(file){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{frames()[curFrame]=imageToPixels(im,cell().w,cell().h);syncAll();markDirty();};im.src=fr.result;};fr.readAsDataURL(file);}
+/* 匯入 PNG（含去背） */
+function loadPngFile(file){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const c=cell();const px=imageToPixels(im,c.w,c.h);if($('autobg').checked)removeBg(px,c.w,c.h,parseInt($('bgtol').value)||0);frames()[curFrame]=px;syncAll();markDirty();};im.src=fr.result;};fr.readAsDataURL(file);}
 $('btnPng').onclick=()=>$('filePng').click();
 $('filePng').onchange=e=>{if(e.target.files[0])loadPngFile(e.target.files[0]);e.target.value='';};
+$('bgtol').oninput=e=>{$('bgtolv').textContent=e.target.value;};
+$('bgNow').onclick=()=>{ensureFrame();removeBg(frames()[curFrame],cell().w,cell().h,parseInt($('bgtol').value)||0);syncAll();markDirty();};
 const drop=$('drop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hot');}));['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hot');}));
 drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))loadPngFile(f);});
 
@@ -381,20 +401,44 @@ $('fileJson').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new F
 const ASCII_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ123456789abcdefghijkmnpqrstuvwxyz';
 function frameToGrid(px,w,h,charFor){const rows=[];for(let y=0;y<h;y++){let s='';for(let x=0;x<w;x++){const col=px[y*w+x];s+=col?charFor(toHex(col)):'.';}rows.push(s);}return rows;}
 function gridToPixels(grid,w,h,pal){const px=new Array(w*h).fill(null);for(let y=0;y<h;y++){const row=grid[y]||'';for(let x=0;x<w;x++){const ch=row[x]||'.';if(ch==='.'||ch===' ')continue;const hex=pal[ch];if(hex)px[y*w+x]=hex;}}return px;}
+/* 色彩量化：把所有顏色壓到 ≤ maxN 色，回傳 原hex→量化hex 對照表。
+   作法：逐步加大色階(step)直到不同色數 ≤ maxN，保證每色都能用單一字元代表。 */
+function qch(v,step){return clamp(Math.round(v/step)*step,0,255);}
+function buildQuant(allHex,maxN){
+  const distinct=[...new Set(allHex)];
+  if(distinct.length<=maxN){const m={};distinct.forEach(h=>m[h]=h);return m;}
+  for(const step of [8,12,16,24,32,48,64,96,128,256]){
+    const m={},set=new Set();
+    for(const h of distinct){const[r,g,b]=parseColor(h);const qh=toHex('rgba('+qch(r,step)+','+qch(g,step)+','+qch(b,step)+',1)');m[h]=qh;set.add(qh);}
+    if(set.size<=maxN)return m;
+  }
+  // 極端情況：仍超量就全部歸到第一色（理論上不會到這）
+  const m={};distinct.forEach(h=>m[h]=distinct[0]);return m;
+}
 function serializeAscii(){
+  // 先收集所有顏色做量化（避免照片類匯入造成 palette 爆炸、字元用盡）
+  const allHex=[];for(const id in DOC.modules){const m=DOC.modules[id];for(const a of m.actions)for(const px of a.frames)for(const c of px)if(c)allHex.push(toHex(c));}
+  const quant=buildQuant(allHex,ASCII_CHARS.length);
   const map=new Map(),palette={};let ci=0;
-  const charFor=hex=>{if(!map.has(hex)){const ch=ASCII_CHARS[ci++]||('z'+ci);map.set(hex,ch);palette[ch]=hex;}return map.get(hex);};
+  const charFor=col=>{const hex=quant[toHex(col)]||toHex(col);if(!map.has(hex)){const ch=ASCII_CHARS[ci++]||ASCII_CHARS[ASCII_CHARS.length-1];map.set(hex,ch);palette[ch]=hex;}return map.get(hex);};
+  const grid=(px,w,h)=>{const rows=[];for(let y=0;y<h;y++){let s='';for(let x=0;x<w;x++){const c=px[y*w+x];s+=c?charFor(c):'.';}rows.push(s);}return rows;};
   const out={format:'homeguard-sprites-ascii',version:1,palette,modules:{}};   // palette 為同一參照，下面跑完即填好
   for(const id in DOC.modules){const m=DOC.modules[id];
     out.modules[id]={name:m.name,desc:m.desc,cell:{...m.cell},anchor:{...m.anchor},fps:m.fps,scale:m.scale,
       actions:m.actions.map(a=>({name:a.name,desc:a.desc,trigger:a.trigger,
-        grids:a.frames.filter(px=>px.some(c=>c)).map(px=>frameToGrid(px,m.cell.w,m.cell.h,charFor))}))};}
+        grids:a.frames.filter(px=>px.some(c=>c)).map(px=>grid(px,m.cell.w,m.cell.h))}))};}
   return out;
 }
 
 /* ---- AI 協作包（.md）：用 ASCII 網格，讓 AI 真的能讀懂&改 ---- */
 function aiBundle(){
-  const json=JSON.stringify(serializeAscii(),null,1);
+  const data=serializeAscii();
+  const json=JSON.stringify(data,null,1);
+  const ncol=Object.keys(data.palette).length;
+  const refs=[];for(const id in DOC.modules)DOC.modules[id].actions.forEach(a=>{if(a.refImg)refs.push(id+' / '+a.name);});
+  const refSection=refs.length
+    ? '## 參考圖（重要）\n本委託有 '+refs.length+' 張參考圖：'+refs.join('、')+'。\n- 請使用者把這些圖**直接以圖片附件上傳到這個對話**（貼上 base64 文字 AI 是看不到的）。\n- 依參考圖重畫成像素，但**背景一律視為透明、在網格輸出 `.`，只畫主體**，不要把背景畫進去。\n'
+    : '## 參考圖\n本委託沒有附參考圖。若要我依圖重畫，請把圖片**直接以附件上傳到對話**；屆時**背景一律視為透明（輸出 `.`），只畫主體**。\n';
   const md=
 `# HOMEGUARD 怪物像素美術 — AI 委託單
 
@@ -407,13 +451,14 @@ HOMEGUARD 是正面視角的防守射擊遊戲，怪物面向玩家站立、腳�
 
 ## 像素格式（最重要，請務必看懂）
 - 每個動作的 \`grids\` 是「影格陣列」；**每個影格是一張字元畫**：共 \`cell.h\` 列，每列 \`cell.w\` 個字元。
-- 字元 → 顏色 對照最上面的 \`palette\`；\`.\`（點）＝透明/去背。
+- 字元 → 顏色 對照最上面的 \`palette\`；\`.\`（點）＝透明。
+- **背景一律用 \`.\`（透明），不要用實心色塊當背景。怪物以外的留白都是 \`.\`。**
 - **你可以像畫 ASCII art 一樣，直接逐列編輯這些字元來作畫。**
 - 硬規則：每個影格的列數必須 = \`cell.h\`、每列長度必須 = \`cell.w\`（多退少補都會出錯）。
-- 想用新顏色：自己挑一個沒用過的字元，**同時把它加進 \`palette\`**（字元: "#rrggbb"）。
+- 目前共 ${ncol} 色（已壓成精簡 palette）。**請盡量沿用既有顏色**；必要時才加新色（挑一個沒用過的單一字元，並把「字元: "#rrggbb"」加進 \`palette\`）。每個字元只能代表一格。
 - \`anchor\` {x:0.5,y:1}=腳在底邊中央；\`scale\`=遊戲內縮放，通常不用動。
 
-## 範例（一張 6×5 的小臉）
+## 範例（一張 6×5 的小臉；背景＝.）
 \`\`\`
 palette: { "W":"#ffffff", "E":"#ff0000" }
 grid:
@@ -424,17 +469,18 @@ WWWWWW
 .WWWW.
 \`\`\`
 
+${refSection}
 ## 委託任務
 > ⬇⬇⬇ 把這段換成你的需求，例如： ⬇⬇⬇
 > - 「把 \`normal\` 的 idle 重畫得更恐怖、加深陰影、眼睛更亮」
 > - 「給 \`boss\` 新增一個 \`trigger:"windup"\` 的蓄力動作，2 幀，身體後仰張大嘴」
-> - 「把 \`fast\` 整體改成綠色系並讓它更瘦長」
+> - 「依我上傳的參考圖重畫 \`normal\`，記得去背」
 > （沒填的話，預設請：把每個模組的 idle 做成更精緻、輪廓更清楚的 2 幀呼吸動畫。）
 
 ## 回傳格式要求
 1. 只輸出**一個 JSON 物件**，結構與下方「目前資料」完全一致（\`format\`/\`palette\`/\`modules\`…/\`grids\`）。
-2. 每個影格列數 = 該模組 \`cell.h\`、每列字元數 = \`cell.w\`。
-3. 用到的字元都要在 \`palette\` 裡。
+2. 每個影格列數 = 該模組 \`cell.h\`、每列字元數 = \`cell.w\`；每格一個字元。
+3. 用到的字元都要在 \`palette\` 裡；背景用 \`.\`。
 4. **JSON 以外不要寫任何文字**（方便我直接存成 .json 匯入）。
 
 ## 目前資料
@@ -443,7 +489,7 @@ ${json}
 \`\`\`
 `;
   download('HOMEGUARD_sprites_for_AI.md',md,'text/markdown');
-  setStatus('已產生 AI 委託單 (.md，ASCII 像素格式)');
+  setStatus('已產生 AI 委託單 (.md，ASCII '+ncol+' 色)');
 }
 $('btnAI').onclick=aiBundle;
 

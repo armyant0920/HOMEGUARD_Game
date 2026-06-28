@@ -152,7 +152,7 @@
       <canvas id="preview" width="120" height="120"></canvas>
       <canvas id="stage" width="120" height="140"></canvas>
     </div>
-    <label>預覽FPS <input id="pvfps" type="range" min="1" max="24" value="6"><span id="pvfpsv">6</span></label>
+    <span class="hint">播放速度＝左側「此模組設定 → FPS」；單一影格不會動，需 ≥2 幀。</span>
 
     <h2>匯入 PNG / 去背</h2>
     <div class="drop" id="drop">拖曳 PNG 到此 或 <button id="btnPng">選檔</button></div>
@@ -219,15 +219,26 @@ function imageToPixels(im,w,h){const c=document.createElement('canvas');c.width=
 function colorDist(a,b){return Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]);}
 function removeBg(px,w,h,tol){
   if(tol<=0)return;
-  const seeds=[0,w-1,(h-1)*w,h*w-1].map(i=>px[i]?parseColor(px[i]):null).filter(Boolean);
+  const N=w*h,idx=(x,y)=>y*w+x;
+  /* pass1：從邊界穿過「透明格」往內找出與外部相連的透明區(outside)，
+     並收集其岸邊(shore)的實色當背景種子——這樣即使整圈被信箱留白成透明也抓得到背景色。 */
+  const outside=new Uint8Array(N),vis=new Uint8Array(N),st=[],seeds=[],sset=new Set();
+  const see=i=>{if(vis[i])return;vis[i]=1;
+    if(px[i]===null){outside[i]=1;st.push(i);}
+    else{const k=toHex(px[i]);if(!sset.has(k)){sset.add(k);seeds.push(parseColor(px[i]));}}};
+  for(let x=0;x<w;x++){see(idx(x,0));see(idx(x,h-1));}
+  for(let y=0;y<h;y++){see(idx(0,y));see(idx(w-1,y));}
+  while(st.length){const i=st.pop(),x=i%w,y=(i/w)|0;
+    if(x+1<w)see(i+1);if(x-1>=0)see(i-1);if(y+1<h)see(i+w);if(y-1>=0)see(i-w);}
   if(!seeds.length)return;
+  /* pass2：從外部透明區 + 邊界起算洪水，清除與背景種子相近的實色（連通才清，主體不被誤清）。 */
   const isBg=c=>seeds.some(s=>colorDist(c,s)<=tol);
-  const seen=new Uint8Array(w*h),q=[];
-  const tryPush=i=>{if(seen[i])return;seen[i]=1;if(px[i]&&isBg(parseColor(px[i])))q.push(i);};
-  for(let x=0;x<w;x++){tryPush(x);tryPush((h-1)*w+x);}
-  for(let y=0;y<h;y++){tryPush(y*w);tryPush(y*w+w-1);}
-  while(q.length){const i=q.pop();px[i]=null;const x=i%w,y=(i/w)|0;
-    if(x+1<w)tryPush(i+1);if(x-1>=0)tryPush(i-1);if(y+1<h)tryPush(i+w);if(y-1>=0)tryPush(i-w);}
+  const seen=new Uint8Array(N),q=[];
+  const tp=i=>{if(seen[i])return;seen[i]=1;if(px[i]===null||isBg(parseColor(px[i])))q.push(i);};
+  for(let x=0;x<w;x++){tp(idx(x,0));tp(idx(x,h-1));}
+  for(let y=0;y<h;y++){tp(idx(0,y));tp(idx(w-1,y));}
+  while(q.length){const i=q.pop();if(px[i]!==null)px[i]=null;const x=i%w,y=(i/w)|0;
+    if(x+1<w)tp(i+1);if(x-1>=0)tp(i-1);if(y+1<h)tp(i+w);if(y-1>=0)tp(i-w);}
 }
 
 /* ============================================================
@@ -274,7 +285,7 @@ function esc(s){return(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'
 
 /* ---- 同步右側欄位 ---- */
 function syncInfo(){const m=M();$('modKey').textContent=curModule;$('modName').value=m.name;$('modDesc').value=m.desc;
-  $('cw').value=m.cell.w;$('ch').value=m.cell.h;$('ax').value=m.anchor.x;$('ay').value=m.anchor.y;$('fps').value=m.fps;$('scale').value=m.scale;$('pvfps').value=m.fps;$('pvfpsv').textContent=m.fps;
+  $('cw').value=m.cell.w;$('ch').value=m.cell.h;$('ax').value=m.anchor.x;$('ay').value=m.anchor.y;$('fps').value=m.fps;$('scale').value=m.scale;
   const a=A();$('actName').value=a.name;$('actTrigger').value=a.trigger;$('actDesc').value=a.desc;buildRef();}
 function buildRef(){const w=$('refWrap');w.innerHTML='';const a=A();if(a.refImg){const im=document.createElement('img');im.className='refthumb';im.src=a.refImg;w.appendChild(im);}else{w.innerHTML='<span class="hint">（無參考圖）</span>';}}
 
@@ -319,9 +330,8 @@ $('modName').oninput=e=>{M().name=e.target.value;buildModules();markDirty();};
 $('modDesc').oninput=e=>{M().desc=e.target.value;markDirty();};
 $('ax').oninput=e=>{M().anchor.x=clamp(parseFloat(e.target.value)||0,0,1);drawGrid();markDirty();};
 $('ay').oninput=e=>{M().anchor.y=clamp(parseFloat(e.target.value)||0,0,1);drawGrid();markDirty();};
-$('fps').oninput=e=>{M().fps=clamp(parseInt(e.target.value)||6,1,24);$('pvfps').value=M().fps;$('pvfpsv').textContent=M().fps;markDirty();};
+$('fps').oninput=e=>{M().fps=clamp(parseInt(e.target.value)||6,1,24);markDirty();};
 $('scale').oninput=e=>{M().scale=clamp(parseFloat(e.target.value)||1,0.2,3);markDirty();};
-$('pvfps').oninput=e=>{$('pvfpsv').textContent=e.target.value;};
 $('applyCell').onclick=()=>resampleModule(clamp(parseInt($('cw').value)||32,8,96),clamp(parseInt($('ch').value)||32,8,96));
 function resampleModule(nw,nh){const m=M(),ow=m.cell.w,oh=m.cell.h;if(nw===ow&&nh===oh)return;for(const a of m.actions)a.frames=a.frames.map(px=>{const np=new Array(nw*nh).fill(null);for(let y=0;y<nh;y++)for(let x=0;x<nw;x++)np[y*nw+x]=px[Math.floor(y/nh*oh)*ow+Math.floor(x/nw*ow)];return np;});m.cell={w:nw,h:nh};syncAll();markDirty();}
 
@@ -500,7 +510,7 @@ function setStatus(s){$('status').textContent=s;}
    預覽動畫
    ============================================================ */
 let animT=0,animLast=performance.now();
-function animLoop(now){animT+=(now-animLast)/1000;animLast=now;const fps=parseInt($('pvfps').value)||6,f=frames(),c=cell();
+function animLoop(now){animT+=(now-animLast)/1000;animLast=now;const fps=(M()&&M().fps)||6,f=frames(),c=cell();
   pvctx.clearRect(0,0,pvCv.width,pvCv.height);
   if(f.length){const idx=Math.floor(animT*fps)%f.length,sc=Math.floor(Math.min(pvCv.width/c.w,pvCv.height/c.h)),dw=c.w*sc,dh=c.h*sc;paintAt(pvctx,f[idx],c.w,c.h,(pvCv.width-dw)/2,(pvCv.height-dh)/2,sc,sc);}
   stctx.clearRect(0,0,stCv.width,stCv.height);stctx.fillStyle='#0a0c12';stctx.fillRect(0,stCv.height-22,stCv.width,22);

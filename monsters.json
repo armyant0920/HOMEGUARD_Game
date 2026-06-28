@@ -74,35 +74,44 @@
   },
   "brute": {
    "name": "巨怪",
-   "desc": "寬厚多眼的大嘴怪，抗擊退、咬擊 2 心。",
+   "desc": "升級版：厚實多牙、會眨眼，蓄力張口、攻擊血盆大口。",
    "cell": {
-    "w": 28,
-    "h": 24
+    "w": 24,
+    "h": 20
    },
    "anchor": {
     "x": 0.5,
     "y": 1
    },
-   "fps": 6,
-   "scale": 1,
+   "fps": 4,
+   "scale": 1.15,
    "actions": [
     {
      "name": "idle",
-     "desc": "待機/接近的循環動畫（呼吸起伏）",
+     "desc": "待機呼吸+眨眼",
      "trigger": "idle",
      "refImg": null,
      "frames": [
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAYCAYAAADpnJ2CAAAAp0lEQVR42mNgGAUjDly6+uA/OqaLJbgw3Syi2OKrWgL/QZgYw5vbZ4Exuh6SfIasGQRw0TB1yBaC2ERbissXUWxsYAwzFBsf5lMYJspS9GCBGYzLQmwYPXiJthCfoYQwURbiCkZyMFHBOuAWkmspSQkH2TLk5A8yiBgaW0qlSumCbjAuTDULibGU4sxPjoVUL7ipYhmlltK1mqJKBYzsenQHoMsNOgAATFOYJe45MdkAAAAASUVORK5CYII=",
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAYCAYAAADpnJ2CAAAAs0lEQVR42mNgGAUDDS5dffAfHdPFElyYbhZRbDEphje3z0LBJFsKUnxVSwCMQWwQwEWDLIDRMD0kWQpTiGwhCEexsWHFMHXIbJJ8ih5c+CzAxgdhkixE9hkhH+HDyOYQHXeEDCXWQpyWEgpOUjBRwYotyVNiGVHxiGwZcvIHGUQMjS1PUiXDoxuMC1PNQmIsJTnzU8NCqpelVLGMUkvpWk1RpQJGdj26A9DlaGIhsXKDAgAAHhWsr47yaq0AAAAASUVORK5CYII="
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAUCAYAAACXtf2DAAAAjElEQVR42mNgGCigo2/3nxRMsuEnz9wgCRNtCTmGE20JJYYTZQmyBf+tpMCYkIHo6nBaQA3X47UEZkFb1wKyDYbpxbAAltSo6QO4JdQ2HMMSbBb8//SALEyUBV4cHGDF5NJEWUAJJmgBJa7HagHNUxHdMhrdyyKaWZCV1wLHxBqKrIdgkY2smBI1MAAAlnof7+PUeuwAAAAASUVORK5CYII=",
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAUCAYAAACXtf2DAAAAjElEQVR42mNgGCigo2/3nxRMsuEnz9wgCRNtCTmGE20JJYYTZQmyBW1dC8CYkIHo6nBaQA3X47UEZgExrsbnG6wWwJIaNX2AYgk1DccIJmyu///pAVkYqy/QLfDi4AArJpcmygJKMEELKHE9VgvokoroktHoXhbRzIKsvBY4JtZQZD0Ei2xkxZSogQEA4s8eM/DMH0YAAAAASUVORK5CYII="
+     ]
+    },
+    {
+     "name": "windup",
+     "desc": "蓄力張口",
+     "trigger": "windup",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAUCAYAAACXtf2DAAAAiElEQVR42mNgGCigo2/3nxRMsuEnz9wgCRNtCTmGE20JJYYTZQmyBf+7tMCYkIHo6nBaQA3X47UEZkFb1wKyDYbpxbAAltSo6QO4JdQ2HMMSbBb8//SALEzQAi8ODqpgDAuoaTi6JbT3Ac1TEd0yGt3LIppZkJXXAsfEGoqsh2CRjayYEjUwAADgNe0A3IsyowAAAABJRU5ErkJggg=="
      ]
     },
     {
      "name": "attack",
-     "desc": "咬擊瞬間：張大嘴、眼睛變亮",
+     "desc": "血盆大口咬擊",
      "trigger": "attack",
      "refImg": null,
      "frames": [
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAYCAYAAADpnJ2CAAAApklEQVR42mNgGAWjgNbg0tUH/9ExXSzBhcm25L+V1H8QBhkCAkTRSHooshCGo9jYMDBMXXP7rP/oesgOQmwW4OKDLAZhoi1FdyUuH2HzLbKlRAcvIQuJwSRZSCjOSLEUFrRkxR0lFuK0dMAtpCQOiU6ttLCQ5GKMXMtIthBbEQbOi1hocFaA0iRnfmILanTfkOw7alpKVgFOrqUU15F0qQ+JdQCpegG380TMr0pDFQAAAABJRU5ErkJggg=="
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAUCAYAAACXtf2DAAAAkElEQVR42mNgGCigo2/3nxRMsuEnz9wgCRNtCTmGE20JJYYTZQmyBf+7tMCYkIHo6nBaQA3X47UEZkFb1wKyDYbpxbAAltSo6QO4JdQ2HMMSdAv+f3pAEcZrgRcHB1UwhgXUNBzdEtpbgB7RoHAEKSCXxkhFdMtodC+LaGZBVl4LHBNrKLIegkU2smJK1MAAAIyJ39J2O/OUAAAAAElFTkSuQmCC"
      ]
     }
    ]

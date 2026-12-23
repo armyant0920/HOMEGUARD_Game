@@ -4,7 +4,8 @@ function render(){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);
   if(state==='title'){drawTitle();drawCross();return;}
   if(state==='victory'){drawVictory();drawCross();return;}
-  if(state==='day'||(state==='paused'&&pausedFrom==='day')){drawDay();if(state==='paused')drawPause();drawCross();return;}
+  const scr=state==='paused'?pausedFrom:state;
+  if(scr==='day'||scr==='map'||scr==='menu'){(scr==='day'?drawDay:scr==='map'?drawMap:drawMenu)();if(state==='paused')drawPause();drawCross();return;}
   const playing=state==='playing';
   let sx=0,sy=0;if(playing&&G.shake>0){const s=G.shake*8;sx=rand(-s,s);sy=rand(-s,s);}
   ctx.translate(Math.round(sx-G.camX),Math.round(sy));
@@ -16,6 +17,7 @@ function render(){
   drawFires();drawParts();
   drawDarkness();
   for(const i of vis)drawLightsOver(i);
+  drawObjective();
   for(const id in G.threats){const t=G.threats[id];if(t.st!=='breaking')drawMonsterOver(t);}
   if(G.boss)drawBossOver(G.boss);
   drawFx();
@@ -50,7 +52,7 @@ document.getElementById('spriteFile').addEventListener('change',e=>{if(e.target.
 function panKey(e){const k=e.key.toLowerCase();return k==='a'?'left':k==='d'?'right':null;}
 window.addEventListener('keyup',e=>{const k=panKey(e);if(k&&G)G.keys[k]=false;});
 window.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(state==='playing'||state==='day'){pausedFrom=state;state='paused';menuView='main';G.keys={};G.holdFire=false;G.holdBar=false;}else if(state==='paused')state=pausedFrom;return;}
+  if(e.key==='Escape'){if(state==='playing'||state==='day'||state==='map'||state==='menu'){pausedFrom=state;state='paused';menuView='main';G.keys={};G.holdFire=false;G.holdBar=false;}else if(state==='paused')state=pausedFrom;return;}
   if(state!=='playing')return;
   const pk=panKey(e);if(pk){G.keys[pk]=true;return;}
   const n=G.loadout[+e.key-1];if(n){selectWeapon(n);return;}

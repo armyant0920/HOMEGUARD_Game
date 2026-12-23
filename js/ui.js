@@ -1,14 +1,15 @@
 "use strict";
 /* HUD、小地圖、提示、標題/結束/暫停選單（螢幕座標） */
-const MAP={x:692,y:476,cw:86,h:56};   // 小地圖：每間房一格
+const MAP={x:692,y:476,w:258,h:56,get cw(){return this.w/ROOMS.length;}};   // 小地圖：每間房一格，寬度依房間數平分
 
 function hoverHint(mx,my){
   if(my>VIEW_H)return null;const wx=mx+G.camX;
   for(const r of ROOMS){
     for(const c of r.candles)if(inBox(wx,my,{x:c.x-12,y:c.y-22,w:30,h:66}))return{x:c.x,y:c.y-30,text:c.lit?'熄滅蠟燭':'點燃蠟燭'};
-    if(inBox(wx,my,r.sw))return{x:r.sw.x+18,y:r.sw.y-12,text:r.lightOn?'關燈（省電）':(G.power>0?'開燈（耗電）':'沒電')};
+    if(r.sw&&inBox(wx,my,r.sw))return{x:r.sw.x+18,y:r.sw.y-12,text:r.lightOn?'關燈（省電）':(G.power>0?'開燈（耗電）':'沒電')};
   }
   for(const pk of G.pickups)if(Math.abs(wx-pk.x)<34&&Math.abs(my-pk.y)<26)return{x:pk.x,y:pk.y-30,text:pk.kind==='planks'?'撿取木板':pk.kind==='fuse'?'撿取保險絲':pk.kind==='throw'?'撿取'+THROW[pk.which].name:'撿取'+WEAPONS[pk.wep].name+'彈藥'};
+  const ht=holdTargetAt({x:wx,y:my});if(ht)return{x:ht.x,y:ht.y-44,text:ht===G.obj?'按住右鍵修理'+ht.name:'按住右鍵搜索'};
   const p=portalAt(wx,my);
   if(p&&G.boss&&inBox(wx,my,bBox(G.boss)))return null;
   if(p){const t=G.threats[p.id];if(t&&t.st!=='breaking')return null;
@@ -20,15 +21,20 @@ function drawHint(h){if(!h)return;const x=clamp(h.x-G.camX,70,W-70);ctx.font='14
 
 function drawHUD(){
   ctx.fillStyle='#fff';ctx.font='20px monospace';ctx.textAlign='left';
-  ctx.fillText('第 '+G.night+' 夜',20,34);
-  // 時鐘：22:00 → 06:00
-  const N=NIGHT(),hrs=22+8*(1-G.nightT/N.duration),hh=Math.floor(hrs)%24,mm=Math.floor(hrs%1*6)*10;
-  ctx.fillStyle=G.dawn?'#ffd24a':'#9cc';ctx.fillText((hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm,120,34);
-  rect(196,22,150,8,'#1a1e2a');rect(196,22,150*(1-G.nightT/N.duration),8,G.dawn?'#ffd24a':'#5a7ab0');
-  ctx.textAlign='center';ctx.fillStyle='#9fb';ctx.fillText('— '+ROOMS[viewRoom()].name+' —',480,34);
+  const N=NIGHT(),o=G.obj;
+  ctx.fillText(G.mode==='route'?RT[N.node.type].name:'第 '+G.night+' 夜',20,34);
+  let k=0,txt='';
+  if(N.type==='defend'){const hrs=22+8*(1-G.nightT/N.duration),hh=Math.floor(hrs)%24,mm=Math.floor(hrs%1*6)*10;txt=(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm;k=1-G.nightT/N.duration;}   // 時鐘：22:00 → 06:00
+  else if(N.type==='search'){txt='物資 '+o.found+'/'+o.need;k=o.found/o.need;}
+  else if(N.type==='repair'){txt='修復 '+Math.floor(o.prog/o.need*100)+'%';k=o.prog/o.need;}
+  else{txt=G.boss?'擊殺 BOSS':'……';k=G.boss?1-G.boss.hp/G.boss.maxHp:0;}
+  if(G.dawn)k=1;
+  ctx.fillStyle=G.dawn?'#ffd24a':'#9cc';ctx.fillText(txt,104,34);
+  rect(226,22,120,8,'#1a1e2a');rect(226,22,120*k,8,G.dawn?'#ffd24a':'#5a7ab0');
+  ctx.textAlign='center';ctx.fillStyle='#9fb';ctx.fillText('— '+(ROOMS.length>1||ROOMS[0].name!==LOC.name?LOC.name+' · ':'')+ROOMS[viewRoom()].name+' —',480,34);
   ctx.fillStyle='#667';ctx.font='13px monospace';ctx.fillText('ESC 選單',W-120,20);
   ctx.fillStyle='#889';ctx.font='20px monospace';ctx.fillText('擊殺 '+G.score,W-150,38);ctx.textAlign='left';
-  if(G.boss){const b=G.boss;rect(280,60,400,18,'#200');rect(280,60,400*(b.hp/b.maxHp),18,'#cc1818');ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(280,60,400,18);ctx.fillStyle='#fff';ctx.font='14px monospace';ctx.textAlign='center';ctx.fillText('BOSS · '+ROOMS[b.room].name,480,74);ctx.textAlign='left';}
+  if(G.boss){const b=G.boss;rect(280,60,400,18,'#200');rect(280,60,400*(b.hp/b.maxHp),18,'#cc1818');ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(280,60,400,18);ctx.fillStyle='#fff';ctx.font='14px monospace';ctx.textAlign='center';ctx.fillText(b.def.name+' · '+ROOMS[b.room].name+(b.def.needLight&&!bossLit(b)?'（黑暗中無敵）':''),480,74);ctx.textAlign='left';}
   rect(0,460,W,80,'#000');
   for(let i=0;i<G.loadout.length;i++)drawWeaponSlot(10+i*120,G.loadout[i],i);
   for(let k=0;k<G.maxHearts;k++){ctx.fillStyle=k<G.hearts?'#ff2d3d':'#3a0d12';heart(384+k*28,480,8);}
@@ -59,13 +65,14 @@ function drawMinimap(){
     ctx.fillStyle=r.lightOn?'#cde':'#667';ctx.font='12px monospace';ctx.textAlign='center';ctx.fillText(r.name+(r.lightOn?'':'·暗'),x+M.cw/2-1,M.y+14);
     for(const p of r.portals){const t=G.threats[p.id],px=x+(p.x+p.w/2-r.ox)/ROOM_W*(M.cw-2);
       let c='#3a4458';if(t){if(t.st==='perch')c=Math.sin(G.time*10)>0?'#9cff7a':'#3a6a20';else if(t.st==='breaking')c=Math.sin(G.time*10)>0?'#ff9030':'#7a4010';else if(t.st!=='dead')c=Math.sin(G.time*16)>0?'#ff2020':'#ffffff';}
-      rect(px-6,M.y+24,12,p.type==='door'?20:13,c);
+      const vent=p.type==='vent',pw=vent?8:12,ph=p.type==='door'?20:vent?6:13,py=vent?(p.y>300?M.y+44:M.y+20):M.y+24;
+      rect(px-pw/2,py,pw,ph,c);if(vent)continue;
       if(!t&&p.broken&&p.boardHp<=0)rect(px-6,M.y+24,12,p.type==='door'?20:13,'#601818');   // 破口
       for(let k=0;k<boardsOf(p);k++)rect(px-8,M.y+27+k*5,16,3,'#d8a850');}
     if(G.boss&&G.boss.room===i){ctx.fillStyle=Math.sin(G.time*12)>0?'#ff2020':'#800';ctx.font='bold 12px monospace';ctx.fillText('BOSS',x+M.cw/2-1,M.y+M.h-4);}
   }
   ctx.textAlign='left';
-  ctx.strokeStyle='#ffd24a';ctx.lineWidth=2;ctx.strokeRect(M.x+G.camX/WORLD_W*(n*M.cw)-1,M.y-1,M.cw,M.h+2);   // 鏡頭範圍
+  ctx.strokeStyle='#ffd24a';ctx.lineWidth=2;ctx.strokeRect(M.x+G.camX/WORLD_W*M.w-1,M.y-1,M.cw,M.h+2);   // 鏡頭範圍
 }
 function drawWeaponSlot(x,wkey,idx){const cur=G.weapon===wkey,w=WEAPONS[wkey],s=G.weapons[wkey];
   ctx.fillStyle=cur?'#1c2030':'#0a0d14';ctx.fillRect(x,472,116,62);ctx.strokeStyle=cur?'#ffd24a':'#556';ctx.lineWidth=3;ctx.strokeRect(x,472,116,62);
@@ -83,7 +90,7 @@ function drawWeaponSlot(x,wkey,idx){const cur=G.weapon===wkey,w=WEAPONS[wkey],s=
 function heart(x,y,r){ctx.beginPath();ctx.moveTo(x,y+r*0.4);ctx.bezierCurveTo(x,y,x-r,y-r*0.3,x-r,y+r*0.1);ctx.bezierCurveTo(x-r,y+r*0.7,x,y+r,x,y+r*1.2);ctx.bezierCurveTo(x,y+r,x+r,y+r*0.7,x+r,y+r*0.1);ctx.bezierCurveTo(x+r,y-r*0.3,x,y,x,y+r*0.4);ctx.fill();}
 function bottomClick(mx,my){
   if(my>=472&&my<=534){for(let i=0;i<G.loadout.length;i++){const x=10+i*120;if(mx>=x&&mx<=x+116){const w=G.loadout[i];if(G.weapon===w)doReload();else selectWeapon(w);return;}}}
-  if(mx>=MAP.x&&mx<MAP.x+ROOMS.length*MAP.cw&&my>=MAP.y){G.camTo=ROOMS[((mx-MAP.x)/MAP.cw)|0].ox;sfx.toggle();}
+  if(mx>=MAP.x&&mx<MAP.x+MAP.w&&my>=MAP.y){G.camTo=ROOMS[((mx-MAP.x)/MAP.cw)|0].ox;sfx.toggle();}
 }
 /* 主動裝填條：亮區內再按一次 R */
 function drawReloadBar(x,y){
@@ -111,6 +118,7 @@ function drawEdgeAlerts(){
 /* 標題畫面的選項：起始裝備（跨局解鎖）與夢魘難度 */
 function titleChips(){
   const out=[],w=212,x0=(W-(KITS.length*w+(KITS.length-1)*8))/2;
+  out.push({x:W/2-216,y:290,w:212,h:30,mode:'house',label:'守家 · 七夜',open:true},{x:W/2+4,y:290,w:212,h:30,mode:'route',label:'撤離路線 · 節點地圖',open:true});
   KITS.forEach((k,i)=>out.push({x:x0+i*(w+8),y:328,w,h:50,kit:k,open:isUnlocked(k.unlock)}));
   out.push({x:W/2-150,y:388,w:300,h:30,hard:true,open:isUnlocked(HG_DATA.hard.unlock)});
   return out;
@@ -118,32 +126,32 @@ function titleChips(){
 function titleClick(mx,my){
   for(const c of titleChips())if(inBox(mx,my,c)){
     if(!c.open){sfx.empty();return true;}
-    if(c.hard)META.hard=!META.hard;else META.kit=c.kit.id;
+    if(c.mode)META.mode=c.mode;else if(c.hard)META.hard=!META.hard;else META.kit=c.kit.id;
     saveMeta();sfx.toggle();return true;}
-  return my>=296&&my<=430;   // 選項區的空隙不算「開始」，避免誤觸
+  return my>=284&&my<=430;   // 選項區的空隙不算「開始」，避免誤觸
 }
 function drawTitle(){rect(0,0,W,H,'#05060a');for(let k=0;k<60;k++){const sx=(k*137)%W,sy=(k*89)%240;rect(sx,sy,2,2,'#234');}rect(0,300,W,240,'#1a1450');rect(0,440,W,100,'#000');
   ctx.fillStyle='#cc1818';ctx.font='bold 86px monospace';ctx.textAlign='center';ctx.fillText('HOMEGUARD',480,128);
-  ctx.fillStyle='#8aa';ctx.font='17px monospace';ctx.fillText('TRIGGORE 風格防守射擊 · 原型 v10',480,164);
+  ctx.fillStyle='#8aa';ctx.font='17px monospace';ctx.fillText('TRIGGORE 風格防守射擊 · 原型 v11',480,164);
   ctx.fillStyle='#fff';ctx.font='15px monospace';
   ctx.fillText('守住這棟房子 '+NIGHTS.length+' 個夜晚。夜裡防守，白天修補、升級、搜刮。',480,202);
   ctx.fillText('左鍵射擊 · 瞄頭爆頭 · 1/2/3 切武器 · R 裝填（亮區再按一次＝完美裝填）· F 推擊',480,226);
   ctx.fillText('A/D 平移（←→ 跳一間）· 按住右鍵釘木板 · G 投擲 / Q 切換投擲物 · ESC 選單',480,250);
-  ctx.fillStyle='#ffd24a';ctx.fillText(META.bestNight>0?'最佳：撐過 '+META.bestNight+' 夜 · 通關 '+META.wins+' 次':'開燈拖慢破門但耗電 · 槍聲會刺激門外的怪',480,280);
-  ctx.fillStyle='#9aa';ctx.font='13px monospace';ctx.fillText('起始裝備',480,316);
+  ctx.fillStyle='#ffd24a';ctx.fillText(META.bestNight>0||META.bestRoute>0?'最佳：守家撐過 '+META.bestNight+' 夜 · 路線完成 '+(META.bestRoute||0)+' 個節點 · 通關 '+META.wins+' 次':'開燈拖慢破門但耗電 · 槍聲會刺激門外的怪',480,276);
   const cur=(KITS.find(k=>k.id===META.kit&&isUnlocked(k.unlock))||KITS[0]).id;
-  for(const c of titleChips()){const on=c.hard?(META.hard&&c.open):c.kit.id===cur;
+  for(const c of titleChips()){const on=c.mode?(META.mode||'house')===c.mode:c.hard?(META.hard&&c.open):c.kit.id===cur;
     ctx.fillStyle=on?'#2a3450':'#11141e';ctx.fillRect(c.x,c.y,c.w,c.h);ctx.strokeStyle=on?'#ffd24a':c.open?'#667':'#2a2e3a';ctx.lineWidth=2;ctx.strokeRect(c.x,c.y,c.w,c.h);
     ctx.fillStyle=c.open?'#fff':'#556';
-    if(c.hard){ctx.font='14px monospace';ctx.fillText('夢魘難度：'+(c.open?(META.hard?'開':'關'):HG_DATA.hard.lockText),c.x+c.w/2,c.y+20);}
+    if(c.mode){ctx.font='14px monospace';ctx.fillText(c.label,c.x+c.w/2,c.y+20);}
+    else if(c.hard){ctx.font='14px monospace';ctx.fillText('夢魘難度：'+(c.open?(META.hard?'開':'關'):HG_DATA.hard.lockText),c.x+c.w/2,c.y+20);}
     else{ctx.font='bold 15px monospace';ctx.fillText(c.kit.name,c.x+c.w/2,c.y+20);ctx.font='11px monospace';ctx.fillStyle=c.open?'#9ab':'#556';ctx.fillText(c.open?c.kit.desc:c.kit.lockText,c.x+c.w/2,c.y+39);}}
   ctx.fillStyle=Math.sin(Date.now()/300)>0?'#ffd24a':'#996';ctx.font='bold 26px monospace';ctx.fillText('▶ 點其他地方開始',480,490);ctx.textAlign='left';}
-function drawOver(){ctx.fillStyle='rgba(40,0,0,0.85)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='bold 58px monospace';ctx.textAlign='center';ctx.fillText('YOU DIED',480,210);ctx.font='22px monospace';ctx.fillText('倒在第 '+G.night+' 夜 · 擊殺 '+G.score,480,262);ctx.fillStyle='#ffd24a';ctx.fillText('最佳：撐過 '+(BEST.night||0)+' 夜 · 擊殺 '+BEST.score,480,296);ctx.fillStyle=Math.sin(Date.now()/300)>0?'#ffd24a':'#996';ctx.fillText('點擊重新開始',480,348);ctx.textAlign='left';}
+function drawOver(){ctx.fillStyle='rgba(40,0,0,0.85)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='bold 58px monospace';ctx.textAlign='center';ctx.fillText('YOU DIED',480,210);ctx.font='22px monospace';ctx.fillText(G.mode==='route'?'倒在第 '+(G.cleared+1)+' 個節點 · 擊殺 '+G.score:'倒在第 '+G.night+' 夜 · 擊殺 '+G.score,480,262);ctx.fillStyle='#ffd24a';ctx.fillText(G.mode==='route'?'最佳：完成 '+(META.bestRoute||0)+' 個節點':'最佳：撐過 '+(BEST.night||0)+' 夜 · 擊殺 '+BEST.score,480,296);ctx.fillStyle=Math.sin(Date.now()/300)>0?'#ffd24a':'#996';ctx.fillText('點擊重新開始',480,348);ctx.textAlign='left';}
 
 function drawVictory(){rect(0,0,W,H,'#1a1420');rect(0,300,W,240,'#3a2a20');rect(0,292,W,10,'#ffb060');
   ctx.fillStyle='#ffd9a0';ctx.beginPath();ctx.arc(480,300,70,3.14,6.28);ctx.fill();
-  ctx.fillStyle='#fff';ctx.font='bold 54px monospace';ctx.textAlign='center';ctx.fillText('天亮了，救援抵達',480,150);
-  ctx.font='20px monospace';ctx.fillStyle='#ffe8c0';ctx.fillText('你守住了這棟房子 '+NIGHTS.length+' 個夜晚 · 擊殺 '+G.score+' · 剩餘 '+G.hearts+' 心',480,200);
+  ctx.fillStyle='#fff';ctx.font='bold 54px monospace';ctx.textAlign='center';ctx.fillText(G.mode==='route'?'抵達撤離點':'天亮了，救援抵達',480,150);
+  ctx.font='20px monospace';ctx.fillStyle='#ffe8c0';ctx.fillText((G.mode==='route'?'你走完了整條路線、擊敗「'+BOSSES[G.map.bossKind].name+'」':'你守住了這棟房子 '+NIGHTS.length+' 個夜晚')+' · 擊殺 '+G.score+' · 剩餘 '+G.hearts+' 心',480,200);
   ctx.fillStyle=Math.sin(Date.now()/300)>0?'#ffd24a':'#996';ctx.fillText('點擊再來一次',480,400);ctx.textAlign='left';}
 
 const BTN={resume:[340,184,280,46],help:[340,238,280,46],restart:[340,292,280,46],sprite:[340,348,280,42],importSp:[340,398,280,42],clearLS:[340,446,280,40]};
@@ -164,16 +172,17 @@ function drawPause(){
       '• 膨脹者死掉會爆炸｜尖叫者尖叫時所有門窗受損｜畏光者被光照到就不動',
       '• 吐酸者停在窗外，會打滅燈和蠟燭、也會傷人，要主動往窗外射',
       '• BOSS：蓄力紅圈時用散彈、左輪或爆頭打斷；「破綻」時傷害 ×1.5；之後牠會換房間',
-      '• 陷阱每晚觸發一次｜砲塔自動射擊｜探照燈讓該房整晚可見｜發電機每晚回滿電'];
-    let y=112;for(const l of lines){ctx.fillText(l,90,y);y+=32;}
+      '• 爬行者走通風口、很矮｜破壞者不咬人但會斷電偷木板｜擬態者假扮補給箱（亮處看得到牙）',
+      '• 撤離路線：在地圖上選路；搜索／修復要對目標按住右鍵；菁英怪★裝甲只吃爆頭'];
+    let y=104;for(const l of lines){ctx.fillText(l,90,y);y+=28;}
     btn(BACKBTN,'返回',false);
   }else{
     ctx.fillStyle='#fff';ctx.font='bold 38px monospace';ctx.textAlign='center';ctx.fillText('暫停',480,150);
-    ctx.fillStyle='#9aa';ctx.font='15px monospace';ctx.fillText('第 '+G.night+' 夜 · 擊殺 '+G.score+' · 最佳撐過 '+(BEST.night||0)+' 夜',480,172);ctx.textAlign='left';
+    ctx.fillStyle='#9aa';ctx.font='15px monospace';ctx.fillText((G.mode==='route'?'撤離路線 · 已完成 '+G.cleared+' 個節點':'第 '+G.night+' 夜')+' · 擊殺 '+G.score,480,172);ctx.textAlign='left';
     btn(BTN.resume,'繼續遊戲',false);btn(BTN.help,'玩法說明',false);btn(BTN.restart,'重新開始',false);
     btn(BTN.sprite,'使用貼圖：'+(USE_SPRITE?'開':'關'),USE_SPRITE);
     btn(BTN.importSp,'匯入貼圖檔(JSON)',false);
-    btn(BTN.clearLS,'清除貼圖暫存並重載',false);
+    btn(BTN.clearLS,'清除貼圖/關卡暫存並重載',false);
   }
 }
 function hitBtn(mx,my,b){return inBox(mx,my,{x:b[0],y:b[1],w:b[2],h:b[3]});}
@@ -181,11 +190,11 @@ function pauseClick(mx,my){
   if(menuView==='help'){if(hitBtn(mx,my,BACKBTN))menuView='main';return;}
   if(hitBtn(mx,my,BTN.resume)){state=pausedFrom;return;}
   if(hitBtn(mx,my,BTN.help)){menuView='help';return;}
-  if(hitBtn(mx,my,BTN.restart)){newGame();return;}
+  if(hitBtn(mx,my,BTN.restart)){newGame(G.mode);return;}
   if(hitBtn(mx,my,BTN.sprite)){
     if(!USE_SPRITE&&!hasSprites()&&window.HG_DEFAULT_SPRITES)loadSpriteSet(window.HG_DEFAULT_SPRITES);  // 沒載過就用內建範例
     else USE_SPRITE=!USE_SPRITE; sfx.toggle();return;}
   if(hitBtn(mx,my,BTN.importSp)){document.getElementById('spriteFile').click();sfx.toggle();return;}
-  if(hitBtn(mx,my,BTN.clearLS)){try{localStorage.removeItem('homeguard_sprites');}catch(e){}sfx.toggle();location.reload();return;}  // 清掉 localStorage 讓 monsters.json 重新生效
+  if(hitBtn(mx,my,BTN.clearLS)){try{localStorage.removeItem('homeguard_sprites');localStorage.removeItem('homeguard_locations');}catch(e){}sfx.toggle();location.reload();return;}  // 清掉 localStorage 讓 monsters.json 重新生效
 }
 function drawBanner(){if(!G.banner)return;ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillRect(0,180,W,90);ctx.fillStyle=G.boss?'#ff3030':'#ffd24a';ctx.font='bold 40px monospace';ctx.textAlign='center';ctx.fillText(G.banner,480,240);ctx.textAlign='left';}

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOMEGUARD — 關卡（地點）編輯器</title>
+<style>
+  body{margin:0;background:#0b0e16;color:#cde;font:13px/1.5 'Courier New',monospace;display:flex;height:100vh;overflow:hidden}
+  #side{width:300px;flex:none;padding:10px;overflow:auto;border-right:1px solid #2a3348;box-sizing:border-box}
+  #main{flex:1;display:flex;flex-direction:column;min-width:0}
+  #bar{padding:8px 10px;border-bottom:1px solid #2a3348;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  #stage{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:10px;overflow:auto}
+  canvas{background:#05060a;max-width:100%;height:auto;image-rendering:pixelated;cursor:crosshair}
+  h3{margin:12px 0 4px;color:#ffd24a;font-size:13px}
+  button,select,input,textarea{background:#161a26;color:#fff;border:1px solid #556;font:inherit;padding:3px 6px;border-radius:2px}
+  button{cursor:pointer}button:hover{border-color:#ffd24a}
+  input[type=number]{width:62px}input[type=text]{width:100%;box-sizing:border-box}textarea{width:100%;box-sizing:border-box;height:46px}
+  label{display:block;margin:3px 0}.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0}
+  .list div{padding:2px 6px;cursor:pointer;border:1px solid transparent}.list div.on{border-color:#ffd24a;background:#1c2840}
+  #msg{color:#8fb;min-height:18px;padding:0 10px 6px}small{color:#889}
+</style>
+</head>
+<body>
+<div id="side">
+  <h3 style="margin-top:0">地點</h3>
+  <div class="row"><select id="locSel" style="flex:1"></select><button id="locAdd">＋</button><button id="locDup">複製</button><button id="locDel">刪</button></div>
+  <label>代號(key) <input id="locKey" type="text"></label>
+  <label>名稱 <input id="locName" type="text"></label>
+  <label>說明 <textarea id="locDesc"></textarea></label>
+  <div class="row"><label><input id="locNoPower" type="checkbox"> 沒有電</label><label>補給倍率 <input id="locLoot" type="number" step="0.1" min="0.2"></label></div>
+  <h3>房間 <small>（由左到右接成長景）</small></h3>
+  <div id="roomList" class="list"></div>
+  <div class="row"><button id="roomAdd">＋房間</button><button id="roomDel">刪房間</button><button id="roomL">←</button><button id="roomR">→</button></div>
+  <label>房間名稱 <input id="roomName" type="text"></label>
+  <div class="row"><label>色調 <input id="roomTint" type="color"></label><label><input id="roomSw" type="checkbox"> 有電燈開關</label></div>
+  <h3>選取的物件</h3>
+  <div id="props"><small>點畫面上的物件來選取；拖曳移動，拖右下角調整大小；Delete 刪除。</small></div>
+</div>
+<div id="main">
+  <div id="bar">
+    <b>新增：</b><button data-add="door">門</button><button data-add="window">窗</button><button data-add="vent">通風口</button>
+    <button data-add="candle">蠟燭</button><button data-add="spot">搜索點</button>
+    <select id="furnType"></select><button data-add="furniture">家具</button><button id="setFix">把修復目標放這間</button>
+    <span style="flex:1"></span>
+    <button id="saveLS">💾 存本機（遊戲會讀到）</button><button id="expJS">⬇ 匯出 locations.js</button><button id="expJSON">⬇ JSON</button>
+    <button id="impJSON">⬆ 匯入 JSON</button><button id="aiPack">🤖 AI 協作包</button><button id="clearLS">🧹 清暫存</button><a href="triggore_prototype.html" target="_blank"><button>▶ 開遊戲</button></a>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </div>
+  <div id="msg"></div>
+  <div id="stage"><canvas id="cv" width="960" height="540"></canvas></div>
+</div>
+<script src="data/locations.js"></script>
+<script src="js/core.js"></script>
+<script src="js/draw_world.js"></script>
+<script>
+"use strict";
+/* 關卡編輯器：編輯 data/locations.js 的內容（格式說明見該檔開頭）。
+   「存本機」寫入 localStorage('homeguard_locations')，同一瀏覽器開遊戲會優先讀到；
+   要永久生效請「匯出 locations.js」覆蓋 data/locations.js。 */
+const $=id=>document.getElementById(id),GRID=10,LSKEY='homeguard_locations';
+let DATA=JSON.parse(JSON.stringify(HG_DATA.locations));
+try{const j=JSON.parse(localStorage.getItem(LSKEY));if(j&&Object.keys(j).length){DATA=Object.assign(DATA,j);say('已載入本機暫存的關卡。');}}catch(e){}
+let locKey=Object.keys(DATA)[0],roomIdx=0,sel=null,drag=null;
+const loc=()=>DATA[locKey],room=()=>loc().rooms[roomIdx];
+function say(t){$('msg').textContent=t;}
+function hex(t){return'#'+t.map(v=>('0'+clamp(v|0,0,255).toString(16)).slice(-2)).join('');}
+function unhex(h){return[1,3,5].map(i=>parseInt(h.substr(i,2),16));}
+for(const k in FURN){const o=document.createElement('option');o.value=o.textContent=k;$('furnType').appendChild(o);}
+
+/* 物件清單：{kind,ref,box}；kind＝portal/furniture/candle/spot/sw/fix */
+function items(){const r=room(),out=[];
+  for(const f of r.furniture||[])out.push({kind:'furniture',ref:f,list:r.furniture,size:true});
+  for(const p of r.portals||[])out.push({kind:'portal',ref:p,list:r.portals,size:true});
+  for(const c of r.candles||[])out.push({kind:'candle',ref:c,list:r.candles,w:10,h:40});
+  for(const q of r.spots||[])out.push({kind:'spot',ref:q,list:r.spots,w:36,h:36,center:true});
+  if(r.sw)out.push({kind:'sw',ref:r.sw,w:36,h:46});
+  if(loc().fix&&loc().fix.room===roomIdx)out.push({kind:'fix',ref:loc().fix,w:92,h:70,dx:-46});
+  for(const it of out){const o=it.ref;it.box=it.size?{x:o.x,y:o.y,w:o.w,h:o.h}:it.center?{x:o.x-it.w/2,y:o.y-it.h/2,w:it.w,h:it.h}:{x:o.x+(it.dx||0),y:o.y,w:it.w,h:it.h};}
+  return out;}
+function draw(){
+  const r=room(),[tr,tg,tb]=r.tint;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);
+  rect(0,0,W,VIEW_H,'rgb('+(tr*0.35|0)+','+(tg*0.35|0)+','+(tb*0.35|0)+')');rect(0,VIEW_H,W,100,'#0a0c12');
+  ctx.strokeStyle='rgba(255,255,255,0.04)';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<=W;x+=60){ctx.moveTo(x,0);ctx.lineTo(x,VIEW_H);}for(let y=0;y<=VIEW_H;y+=60){ctx.moveTo(0,y);ctx.lineTo(W,y);}ctx.stroke();
+  const fc='rgb('+tr+','+tg+','+tb+')',fl='rgb('+Math.min(255,tr*1.7|0)+','+Math.min(255,tg*1.7|0)+','+Math.min(255,tb*1.7|0)+')';
+  for(const it of items()){const o=it.ref,b=it.box;
+    if(it.kind==='furniture'){(FURN[o.type]||FURN.frame)(o.x,o.y,o.w,o.h,fc,fl);}
+    else if(it.kind==='portal'){rect(b.x-6,b.y-6,b.w+12,b.h+12,'#1b2230');rect(b.x,b.y,b.w,b.h,o.type==='door'?'#0c1320':o.type==='vent'?'#0a0d14':'#3a5f8a');
+      if(o.type==='window')for(let yy=b.y+6;yy<b.y+b.h-4;yy+=12)rect(b.x+4,yy,b.w-8,5,'#7fa8d8');
+      if(o.type==='vent')for(let xx=b.x+6;xx<b.x+b.w-4;xx+=13)rect(xx,b.y+3,4,b.h-6,'#4a5468');
+      if(o.type==='door')rect(b.x+b.w-26,b.y+b.h/2-4,10,12,'#caa23a');}
+    else if(it.kind==='candle'){rect(o.x,o.y,10,40,'#cfcfd6');ctx.fillStyle='#ffb030';ctx.beginPath();ctx.ellipse(o.x+5,o.y-6,4,9,0,0,6.28);ctx.fill();}
+    else if(it.kind==='spot'){ctx.strokeStyle='#ffd24a';ctx.lineWidth=2;ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#ffd24a';ctx.font='bold 16px monospace';ctx.textAlign='center';ctx.fillText('?',o.x,o.y+6);ctx.textAlign='left';}
+    else if(it.kind==='sw'){rect(o.x,o.y,36,46,'#caa23a');rect(o.x+10,o.y+12,16,22,'#fff0a0');}
+    else if(it.kind==='fix'){rect(b.x,b.y,b.w,b.h,'#2a303c');rect(b.x+6,b.y+6,80,34,'#1a1e2a');ctx.fillStyle='#7fe0c0';ctx.font='13px monospace';ctx.textAlign='center';ctx.fillText('修復：'+(o.name||''),o.x,o.y-8);ctx.textAlign='left';}
+    ctx.fillStyle='rgba(255,255,255,0.55)';ctx.font='11px monospace';
+    if(it.kind==='portal'||it.kind==='furniture')ctx.fillText((it.kind==='portal'?o.type+(o.id?' '+o.id:''):o.type),b.x+3,b.y+12);
+    if(sel&&sel.ref===o){ctx.strokeStyle='#ffd24a';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.strokeRect(b.x-3,b.y-3,b.w+6,b.h+6);ctx.setLineDash([]);if(it.size)rect(b.x+b.w-6,b.y+b.h-6,12,12,'#ffd24a');}}
+  ctx.fillStyle='#889';ctx.font='13px monospace';ctx.fillText('場景 960×440（y 440 以下是遊戲的 HUD 區）· 怪物腳底約在 y 330–460 · 格點 '+GRID+'px',10,VIEW_H+24);
+  ctx.fillText(loc().name+' / '+r.name+'：入口 '+(r.portals||[]).length+'、蠟燭 '+(r.candles||[]).length+'、搜索點 '+(r.spots||[]).length+'、家具 '+(r.furniture||[]).length,10,VIEW_H+46);
+}
+function refresh(){
+  const ls=$('locSel');ls.innerHTML='';for(const k in DATA){const o=document.createElement('option');o.value=k;o.textContent=DATA[k].name+'（'+k+'）';ls.appendChild(o);}ls.value=locKey;
+  const L=loc();$('locKey').value=locKey;$('locName').value=L.name||'';$('locDesc').value=L.desc||'';$('locNoPower').checked=!!L.noPower;$('locLoot').value=L.lootMul||1;
+  roomIdx=clamp(roomIdx,0,L.rooms.length-1);
+  const rl=$('roomList');rl.innerHTML='';L.rooms.forEach((r,i)=>{const d=document.createElement('div');d.textContent=(i+1)+'. '+r.name;if(i===roomIdx)d.className='on';d.onclick=()=>{roomIdx=i;sel=null;refresh();};rl.appendChild(d);});
+  const r=room();$('roomName').value=r.name;$('roomTint').value=hex(r.tint);$('roomSw').checked=!!r.sw;
+  props();draw();
+}
+function props(){
+  const el=$('props');if(!sel){el.innerHTML='<small>點畫面上的物件來選取；拖曳移動，拖右下角調整大小；Delete 刪除。</small>';return;}
+  const o=sel.ref,names={portal:'入口',furniture:'家具',candle:'蠟燭',spot:'搜索點',sw:'電燈開關',fix:'修復目標'};let h='<div><b>'+names[sel.kind]+'</b></div>';
+  const num=k=>'<label>'+k+' <input type="number" step="'+GRID+'" data-k="'+k+'" value="'+o[k]+'"></label>';
+  if(sel.kind==='portal')h+='<label>類型 <select data-k="type">'+['door','window','vent'].map(t=>'<option'+(o.type===t?' selected':'')+'>'+t+'</option>').join('')+'</select></label><label>id <input type="text" data-k="id" value="'+(o.id||'')+'"></label>';
+  if(sel.kind==='furniture')h+='<label>類型 <select data-k="type">'+Object.keys(FURN).map(t=>'<option'+(o.type===t?' selected':'')+'>'+t+'</option>').join('')+'</select></label>';
+  if(sel.kind==='fix')h+='<label>名稱 <input type="text" data-k="name" value="'+(o.name||'')+'"></label>';
+  h+='<div class="row">'+num('x')+num('y')+'</div>';if(sel.size)h+='<div class="row">'+num('w')+num('h')+'</div>';
+  if(sel.list)h+='<button id="delObj">刪除這個物件</button>';
+  el.innerHTML=h;
+  el.querySelectorAll('[data-k]').forEach(i=>i.onchange=()=>{const k=i.dataset.k;o[k]=i.type==='number'?+i.value:i.value;draw();});
+  if($('delObj'))$('delObj').onclick=delSel;
+}
+function delSel(){if(!sel||!sel.list)return;sel.list.splice(sel.list.indexOf(sel.ref),1);sel=null;refresh();}
+function newId(){const used={};for(const k in DATA)for(const r of DATA[k].rooms)for(const p of r.portals||[])used[p.id]=1;let n=0,id;do{id=locKey.slice(0,2)+roomIdx+'_'+(n++);}while(used[id]);return id;}
+
+/* ---- 畫布互動 ---- */
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};}
+const snap=v=>Math.round(v/GRID)*GRID;
+cv.addEventListener('mousedown',e=>{const m=pos(e),its=items().reverse();sel=null;
+  for(const it of its){const b=it.box;if(m.x>=b.x-3&&m.x<=b.x+b.w+6&&m.y>=b.y-3&&m.y<=b.y+b.h+6){sel=it;
+    const rs=it.size&&m.x>=b.x+b.w-8&&m.y>=b.y+b.h-8;drag={rs,ox:m.x-it.ref.x,oy:m.y-it.ref.y};break;}}
+  props();draw();});
+window.addEventListener('mousemove',e=>{if(!drag||!sel)return;const m=pos(e),o=sel.ref;
+  if(drag.rs){o.w=Math.max(20,snap(m.x-o.x));o.h=Math.max(20,snap(m.y-o.y));}else{o.x=clamp(snap(m.x-drag.ox),0,W-10);o.y=clamp(snap(m.y-drag.oy),0,VIEW_H);}
+  draw();});
+window.addEventListener('mouseup',()=>{if(drag){drag=null;props();}});
+window.addEventListener('keydown',e=>{if((e.key==='Delete'||e.key==='Backspace')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))delSel();});
+
+/* ---- 側欄 ---- */
+$('locSel').onchange=e=>{locKey=e.target.value;roomIdx=0;sel=null;refresh();};
+$('locAdd').onclick=()=>{let k='loc',n=1;while(DATA[k+n])n++;k+=n;DATA[k]={name:'新地點',desc:'',rooms:[{name:'房間',tint:[30,34,44],sw:{x:862,y:62},portals:[{id:k+'a',type:'door',x:400,y:90,w:150,h:340}],candles:[{x:700,y:200}],furniture:[],spots:[]}]};locKey=k;roomIdx=0;sel=null;refresh();};
+$('locDup').onclick=()=>{let k=locKey+'_copy',n=1;while(DATA[k])k=locKey+'_copy'+(++n);const c=JSON.parse(JSON.stringify(loc()));c.name+='（複製）';for(const r of c.rooms)for(const p of r.portals||[])p.id=k.slice(0,3)+p.id;DATA[k]=c;locKey=k;refresh();};
+$('locDel').onclick=()=>{if(Object.keys(DATA).length<=1)return say('至少要留一個地點。');if(locKey==='house')return say('「house」是守家模式用的地點，不能刪。');if(!confirm('刪除地點「'+loc().name+'」？'))return;delete DATA[locKey];locKey=Object.keys(DATA)[0];roomIdx=0;sel=null;refresh();};
+$('locKey').onchange=e=>{const k=e.target.value.trim();if(!/^[a-z][a-z0-9_]*$/i.test(k)||DATA[k]||locKey==='house'){e.target.value=locKey;return say(locKey==='house'?'「house」的代號不能改（守家模式固定用它）。':'代號要是英數字且不能重複。');}
+  const nd={};for(const kk in DATA)nd[kk===locKey?k:kk]=DATA[kk];DATA=nd;locKey=k;refresh();};
+$('locName').onchange=e=>{loc().name=e.target.value;refresh();};
+$('locDesc').onchange=e=>{loc().desc=e.target.value;};
+$('locNoPower').onchange=e=>{if(e.target.checked)loc().noPower=true;else delete loc().noPower;};
+$('locLoot').onchange=e=>{const v=+e.target.value;if(v&&v!==1)loc().lootMul=v;else delete loc().lootMul;};
+$('roomAdd').onclick=()=>{loc().rooms.push({name:'新房間',tint:[30,34,44],sw:{x:862,y:62},portals:[],candles:[],furniture:[],spots:[]});roomIdx=loc().rooms.length-1;sel=null;refresh();};
+$('roomDel').onclick=()=>{const L=loc();if(L.rooms.length<=1)return say('至少要留一間房。');L.rooms.splice(roomIdx,1);if(L.fix){if(L.fix.room===roomIdx)delete L.fix;else if(L.fix.room>roomIdx)L.fix.room--;}sel=null;refresh();};
+function moveRoom(d){const L=loc(),j=roomIdx+d;if(j<0||j>=L.rooms.length)return;[L.rooms[roomIdx],L.rooms[j]]=[L.rooms[j],L.rooms[roomIdx]];if(L.fix){if(L.fix.room===roomIdx)L.fix.room=j;else if(L.fix.room===j)L.fix.room=roomIdx;}roomIdx=j;refresh();}
+$('roomL').onclick=()=>moveRoom(-1);$('roomR').onclick=()=>moveRoom(1);
+$('roomName').onchange=e=>{room().name=e.target.value;refresh();};
+$('roomTint').oninput=e=>{room().tint=unhex(e.target.value);draw();};
+$('roomSw').onchange=e=>{room().sw=e.target.checked?{x:862,y:62}:null;sel=null;refresh();};
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const r=room(),t=b.dataset.add;let o,list;
+  if(t==='door'){o={id:newId(),type:'door',x:400,y:90,w:150,h:340};list=r.portals=r.portals||[];}
+  else if(t==='window'){o={id:newId(),type:'window',x:380,y:130,w:190,h:210};list=r.portals=r.portals||[];}
+  else if(t==='vent'){o={id:newId(),type:'vent',x:430,y:390,w:96,h:44};list=r.portals=r.portals||[];}
+  else if(t==='candle'){o={x:480,y:200};list=r.candles=r.candles||[];}
+  else if(t==='spot'){o={x:480,y:380};list=r.spots=r.spots||[];}
+  else{o={type:$('furnType').value,x:380,y:340,w:200,h:100};list=r.furniture=r.furniture||[];}
+  list.push(o);sel=items().find(it=>it.ref===o);refresh();});
+$('setFix').onclick=()=>{loc().fix={room:roomIdx,x:480,y:330,name:(loc().fix&&loc().fix.name)||'發電機'};sel=items().find(it=>it.kind==='fix');refresh();};
+
+/* ---- 檢查 / 存檔 / 匯出入 ---- */
+function validate(){const w=[],ids={};
+  for(const k in DATA){const L=DATA[k];if(!L.rooms||!L.rooms.length)w.push(k+'：沒有房間');let entries=0,spots=0;
+    (L.rooms||[]).forEach((r,i)=>{for(const p of r.portals||[]){if(ids[p.id])w.push(k+'：入口 id 重複 '+p.id);ids[p.id]=1;if(p.type!=='vent')entries++;}spots+=(r.spots||[]).length;
+      if(!r.sw&&!(r.candles||[]).length)w.push(k+' / '+r.name+'：沒有開關也沒有蠟燭，會永遠全黑');});
+    if(!entries)w.push(k+'：至少要有一個門或窗（否則大多數怪進不來）');if(spots<3)w.push(k+'：搜索點少於 3 個（搜索遭遇會變簡單）');if(!L.fix)w.push(k+'：沒設修復目標（修復遭遇會用預設位置）');}
+  return w;}
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click();}
+function fmt(){let s='HG_DATA.locations={\n';
+  for(const k in DATA){const L=DATA[k],head=Object.assign({},L);delete head.rooms;s+='  '+k+':'+JSON.stringify(head).slice(0,-1)+',"rooms":[\n';
+    for(const r of L.rooms){const h=Object.assign({},r);for(const f of['portals','candles','furniture','spots'])delete h[f];
+      s+='    '+JSON.stringify(h).slice(0,-1)+',\n';for(const f of['portals','candles','furniture','spots'])s+='     "'+f+'":'+JSON.stringify(r[f]||[])+(f==='spots'?'},\n':',\n');}
+    s+='  ]},\n';}
+  return s+'};\n';}
+const HEADER='/* 地點（關卡）資料表。由 level_editor.html 匯出。格式說明：\n   每個地點：name/desc、rooms[]，選填 noPower（沒有電）、lootMul（補給倍率）、fix:{room,x,y,name}（修復目標）。\n   每間房（房間內座標，寬 960、場景高 440）：name、tint[r,g,b]、sw 電燈開關{x,y} 或 null、\n     portals[]{id,type:door|window|vent,x,y,w,h}、candles[]{x,y}、furniture[]{type,x,y,w,h}、spots[] 搜索點{x,y}。 */\nwindow.HG_DATA=window.HG_DATA||{};\n';
+function report(done){const w=validate();say(done+(w.length?'　⚠ '+w.join('；'):'　檢查通過。'));}
+$('saveLS').onclick=()=>{try{localStorage.setItem(LSKEY,JSON.stringify(DATA));report('已存本機：同一瀏覽器開遊戲就會用這份。');}catch(e){say('存本機失敗：'+e.message);}};
+$('clearLS').onclick=()=>{try{localStorage.removeItem(LSKEY);}catch(e){}say('已清掉本機暫存（遊戲會改讀 data/locations.js）。畫面上的內容還在，重新整理才會還原。');};
+$('expJS').onclick=()=>{download('locations.js',HEADER+fmt());report('已下載 locations.js：請覆蓋專案的 data/locations.js。');};
+$('expJSON').onclick=()=>{download('locations.json',JSON.stringify(DATA,null,1));report('已下載 locations.json。');};
+$('impJSON').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{try{let t=fr.result;const i=t.indexOf('```json');if(i>=0)t=t.slice(i+7,t.indexOf('```',i+7));
+    const j=JSON.parse(t);for(const k in j)if(!j[k]||!Array.isArray(j[k].rooms))throw new Error('地點 '+k+' 缺少 rooms');
+    DATA=Object.assign(DATA,j);if(!DATA[locKey])locKey=Object.keys(DATA)[0];roomIdx=0;sel=null;refresh();report('已匯入 '+Object.keys(j).length+' 個地點（同代號的會被覆蓋）。');}catch(err){say('匯入失敗：'+err.message);}};fr.readAsText(f);e.target.value='';};
+$('aiPack').onclick=()=>{const md=`# HOMEGUARD 關卡設計委託單
+
+你要幫一款 2D 防守射擊遊戲設計或修改「地點」（關卡）。請**只回傳一個 \`\`\`json 區塊**，內容是「地點代號 → 地點物件」的 JSON（可以只含你新增或修改的地點）。我會用編輯器的「匯入 JSON」讀進去。
+
+## 委託任務（請在這裡寫你要什麼）
+
+> 例：新增一個地點「醫院」，三間房（急診室、走廊、藥局），走廊要很長、窗戶多；藥局沒有窗只有一扇門和兩個通風口。
+
+## 遊戲怎麼用這些資料
+
+- 一個地點由 1–4 間房組成，由左到右接成一張長景，玩家用滑鼠瞄準、平移鏡頭防守。
+- 每間房的座標範圍：x 0–960、y 0–440（y 向下）。地板大約在 y 440。
+- 怪物從 **入口(portals)** 進來：\`door\` 門、\`window\` 窗（只有窗會出現吐酸者）、\`vent\` 通風口（只有爬行者會走，很小）。入口越多越難守。
+- 門建議 150×340 且底邊貼地（y+h≈430）；窗建議約 190×210、放在 y 120–340；通風口約 96×44，放天花板附近(y≈110)或地板附近(y≈392)。入口之間不要重疊。
+- \`candles\` 蠟燭是免電力的小範圍照明；\`sw\` 是電燈開關位置（填 null 表示這間沒有燈）。\`noPower:true\` 的地點完全沒有電。每間房至少要有開關或蠟燭其中之一。
+- \`furniture\` 純裝飾，type 只能用：${Object.keys(FURN).join('、')}。家具通常貼地（y+h≈440）。
+- \`spots\` 是「搜索」任務的搜索點，整個地點至少 3 個，建議放在家具上。
+- \`fix:{room,x,y,name}\` 是「修復」任務要修的東西（room 是房間索引，從 0 起算）。
+- \`tint\` 是房間色調 [r,g,b]，數值建議 20–60（偏暗）。
+- 每個入口的 \`id\` 在所有地點中必須唯一。
+
+## 格式範例（一個單房地點）
+
+\`\`\`json
+${JSON.stringify({example:{name:'範例小屋',desc:'一扇門一扇窗。',fix:{room:0,x:520,y:330,name:'發電機'},rooms:[{name:'小屋',tint:[30,34,44],sw:{x:862,y:62},portals:[{id:'ex0a',type:'door',x:360,y:90,w:150,h:340},{id:'ex0b',type:'window',x:640,y:130,w:190,h:210}],candles:[{x:80,y:200}],furniture:[{type:'crates',x:60,y:300,w:200,h:140}],spots:[{x:160,y:360},{x:300,y:410},{x:720,y:400}]}]}},null,1)}
+\`\`\`
+
+## 目前的全部地點
+
+\`\`\`json
+${JSON.stringify(DATA)}
+\`\`\`
+`;download('level_ai_brief.md',md);say('已下載 AI 協作包：在「委託任務」寫需求後整份貼給 AI，把 AI 回傳的 JSON 存成檔案再「匯入 JSON」。');};
+refresh();
+</script>
+</body>
+</html>

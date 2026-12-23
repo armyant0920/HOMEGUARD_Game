@@ -42,6 +42,8 @@ const sfx={
   ignite(){noise(0.35,0.35);blip(180,0.2,'sawtooth',0.15);},
   flare(){noise(0.5,0.2);blip(1200,0.4,'triangle',0.1);},
   spit(){noise(0.08,0.25);blip(420,0.12,'sawtooth',0.14);},
+  clang(){blip(1400,0.04,'square',0.1);blip(700,0.06,'triangle',0.1);},
+  rummage(){noise(0.06,0.14);blip(240,0.03,'triangle',0.06);},
   candle(){blip(380,0.05,'triangle',0.1);},
   alert(){blip(440,0.08,'triangle',0.12);},
   toggle(){blip(500,0.04,'square',0.1);},

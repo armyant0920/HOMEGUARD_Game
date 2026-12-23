@@ -102,23 +102,54 @@ function drawSpitter(s,t,flash,danger){
   ctx.fillStyle='#ffe23a';ctx.fillRect(5*s,-55*s,2.4*s,2.4*s);ctx.fillRect(10*s,-55*s,2.4*s,2.4*s);
   for(const d of[-1,1]){ctx.save();ctx.translate(d*6*s-2*s,-32*s);ctx.rotate(d*0.5+1.2+Math.sin(t)*0.1);limb(0,0,12*s,0,2.2*s,d<0?Sh:Wc);ctx.restore();}
 }
-const DRAWERS={spitter:drawSpitter,normal:drawNormal,fast:drawFast,brute:drawBrute,screamer:drawScreamer,bloater:drawBloater,lurker:drawLurker};
-const ANIM_SPEED={spitter:7,fast:13,brute:6,bloater:5,screamer:8,lurker:11};
+/* 爬行者：貼地、寬扁、多足（判定框低矮：寬 46、高 26） */
+function drawCrawler(s,t,flash,danger){
+  const Wc=flash?'#fff7d0':'#d8d2c0',Sh=flash?'#e0cf98':'#8a8474',E=danger?'#ff3636':'#cf1a22';
+  for(let k=0;k<4;k++){const lx=(-15+k*10)*s,sw=Math.sin(t+k*1.6)*3*s;limb(lx,-10*s,lx-4*s+sw,0,1.8*s,Sh);limb(lx,-10*s,lx+5*s-sw,0,1.8*s,Wc);}
+  ctx.fillStyle=Wc;ctx.beginPath();ctx.ellipse(-2*s,-12*s,19*s,8*s,0,0,6.28);ctx.fill();
+  ctx.fillStyle=Sh;ctx.beginPath();ctx.ellipse(-8*s,-11*s,11*s,6*s,0,0,6.28);ctx.fill();
+  ctx.fillStyle=Wc;ctx.beginPath();ctx.ellipse(15*s,-15*s,8*s,7*s,0,0,6.28);ctx.fill();
+  ctx.fillStyle=E;ctx.fillRect(13*s,-19*s,2.6*s,2.6*s);ctx.fillRect(18*s,-19*s,2.6*s,2.6*s);
+  ctx.fillStyle='#7a0a0a';ctx.fillRect(12*s,-14*s,10*s,(danger?5:3)*s);teeth(12*s,22*s,-14*s,2*s,s);
+}
+/* 破壞者：瘦長、背著工具包、手持黃色剪線鉗；不咬人，目標是電源 */
+function drawSaboteur(s,t,flash,danger){
+  drawFast(s,t,flash,false);
+  ctx.fillStyle='#4a3a20';ctx.fillRect(-9*s,-42*s,7*s,14*s);ctx.fillStyle='#ffd24a';ctx.fillRect(-9*s,-36*s,7*s,2.5*s);
+  ctx.strokeStyle='#ffd24a';ctx.lineWidth=1.8*s;ctx.beginPath();ctx.moveTo(12*s,-30*s);ctx.lineTo(19*s,-36*s);ctx.moveTo(12*s,-34*s);ctx.lineTo(19*s,-29*s);ctx.stroke();
+  if(danger){ctx.fillStyle='#fff0a0';ctx.fillRect(19*s,-34*s,2.5*s,2.5*s);}
+}
+/* 擬態者：長出腳和牙的補給箱 */
+function drawMimic(s,t,flash,danger){
+  const C=flash?'#6a6a78':'#1a1a1f',L='#e8e8f0';
+  for(const d of[-1,1])for(let k=0;k<2;k++)limb(d*(5+k*6)*s,-12*s,d*(9+k*8)*s+Math.sin(t+k+d)*2*s,0,1.8*s,'#3a3a44');
+  ctx.fillStyle=C;ctx.fillRect(-13*s,-34*s,26*s,22*s);ctx.strokeStyle='#ffd24a';ctx.lineWidth=1.4*s;ctx.strokeRect(-13*s,-34*s,26*s,22*s);
+  const open=(danger?9:5+Math.sin(t)*2)*s;ctx.fillStyle='#5a0606';ctx.fillRect(-13*s,-24*s,26*s,open);
+  ctx.fillStyle=L;for(let k=0;k<7;k++){const tx=(-13+k*3.7)*s;ctx.beginPath();ctx.moveTo(tx,-24*s);ctx.lineTo(tx+1.8*s,-21*s);ctx.lineTo(tx+3.7*s,-24*s);ctx.fill();ctx.beginPath();ctx.moveTo(tx,-24*s+open);ctx.lineTo(tx+1.8*s,-27*s+open);ctx.lineTo(tx+3.7*s,-24*s+open);ctx.fill();}
+  ctx.fillStyle='#ff3030';ctx.fillRect(-8*s,-32*s,3*s,3*s);ctx.fillRect(5*s,-32*s,3*s,3*s);
+}
+const DRAWERS={crawler:drawCrawler,saboteur:drawSaboteur,mimic:drawMimic,spitter:drawSpitter,normal:drawNormal,fast:drawFast,brute:drawBrute,screamer:drawScreamer,bloater:drawBloater,lurker:drawLurker};
+const ANIM_SPEED={crawler:14,saboteur:12,mimic:10,spitter:7,fast:13,brute:6,bloater:5,screamer:8,lurker:11};
 function drawMonster(t){
   const g=mGeom(t),M=MONSTERS[t.kind];
   let oy=0,rot=t.hitRot||0,al=1;
   if(t.st==='stagger'){oy=rand(-2,2);rot+=rand(-0.04,0.04);}            // 硬直抖動
   if(t.st==='dead'){const k=1-t.stT/0.45;oy=k*30*g.s;rot=k*0.5;al=1-k;} // 死亡倒下淡出
+  if(t.elite==='cloaked'&&t.st!=='dead'&&!cloakSeen(t))al*=0.07;                 // 隱形：準心靠近或剛被打中才現形
   ctx.save();ctx.globalAlpha=al;ctx.translate(g.cx,g.by+oy);ctx.rotate(rot);
+  if(t.elite==='armored'){ctx.strokeStyle='#9aa4b4';ctx.lineWidth=3;ctx.strokeRect(-9*g.s,-40*g.s,18*g.s,26*g.s);}
   let drew=false;
   if(USE_SPRITE){const act=spriteAction(t),once=act==='dead';drew=drawKindSprite(M.sprite||t.kind,act,once?(1-t.stT/0.45):(G.time+t.wob),once,g.s);}
   if(!drew){const danger=t.adv>0.62||t.st==='attack';const fl=t.hitFlash>0;const tt=(t.frozen?0:G.time*(ANIM_SPEED[t.kind]||9))+t.wob;
     (DRAWERS[M.draw]||drawNormal)(g.s,tt,fl,danger);}
   ctx.restore();
 }
+function cloakSeen(t){const c=mCenter(t);return t.hitFlash>0||Math.hypot(G.mouse.x+G.camX-c.x,G.mouse.y-c.y)<170;}
 /* 遮罩之上的資訊：接近環、血條；暗房裡另外畫出眼睛紅光 */
 function drawMonsterOver(t){
   if(t.st==='dead')return;const g=mGeom(t);
+  if(t.elite==='cloaked'&&!cloakSeen(t))return;
+  if(t.elite){const A=ROUTE.affixes[t.elite],b=mBox(t);ctx.fillStyle=A.color;ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('★'+A.name,b.x+b.w/2,b.y-16);ctx.textAlign='left';}
   if(!isLitRoom(t.room)){ctx.fillStyle=t.adv>0.62?'#ff3030':'#b01820';const ey=g.by-52*g.s,d=4*g.s,r=Math.max(2,1.6*g.s);ctx.fillRect(g.cx-d-r/2,ey,r,r);ctx.fillRect(g.cx+d-r/2,ey,r,r);}
   const ringC=t.frozen?'#ffe890':t.st==='stagger'?'#40d0ff':(t.adv>0.62?'#ff2020':'#ff8040');
   ctx.strokeStyle=ringC;ctx.lineWidth=3;ctx.beginPath();ctx.arc(g.cx,g.by-30*g.s,16,-1.57,-1.57+6.28*clamp(t.adv,0,1));ctx.stroke();
@@ -129,8 +160,9 @@ function drawBoss(b){
   ctx.save();ctx.translate(g.cx+(b.st==='roar'?rand(-5,5):0),g.by);if(b.lunge>0.2)ctx.scale(1+b.lunge*0.1,1+b.lunge*0.1);
   if(b.st==='windup')ctx.rotate(-0.12);else if(b.st==='recover'&&b.lunge<=0.2){ctx.rotate(0.16);ctx.globalAlpha=0.85;}
   let drew=false;
-  if(USE_SPRITE){const act=b.lunge>0.2?'attack':(danger?'windup':'idle');drew=drawKindSprite(BOSS_SPRITE,act,G.time+b.wob,false,g.s);}
-  if(!drew)drawBrute(g.s,G.time*6+b.wob,b.hitFlash>0,danger);
+  if(b.def.needLight&&!bossLit(b))ctx.globalAlpha=0.5;
+  if(USE_SPRITE&&b.def.sprite){const act=b.lunge>0.2?'attack':(danger?'windup':'idle');drew=drawKindSprite(b.def.sprite,act,G.time+b.wob,false,g.s);}
+  if(!drew)(DRAWERS[b.def.draw]||drawBrute)(g.s*(b.def.draw==='brute'?1:0.82),G.time*6+b.wob,b.hitFlash>0,danger);
   ctx.restore();
 }
 /* 遮罩之上：BOSS 的蓄力警示（可打斷進度）與破綻提示 */

@@ -58,6 +58,7 @@ function giveMod(got){
 const DL={left:{x:30,y:92,w:270,h:42,step:50},house:{x:330,y:92,w:196,h:206,gap:8},detail:{x:330,y:306,w:604,h:104}};
 function dayRoomRect(i){const h=DL.house;return{x:h.x+i*(h.w+h.gap),y:h.y,w:h.w,h:h.h};}
 function dayPortalRect(p){const b=dayRoomRect(p.room),k=b.w/ROOM_W,door=p.type==='door';
+  if(p.type==='vent')return{x:b.x+(p.x-ROOMS[p.room].ox)*k,y:b.y+(p.y>300?172:50),w:30,h:22};
   return{x:b.x+(p.x-ROOMS[p.room].ox)*k+2,y:b.y+(door?74:84),w:Math.max(34,p.w*k),h:door?118:74};}
 function dayButtons(){
   const L=DL.left,bs=[],ap=G.ap>0;
@@ -105,9 +106,9 @@ function drawDay(){
     const eq=(G.turrets[i]?'▼ 砲塔 ':'')+(G.lights[i]?'☀ 探照燈':'');if(eq){ctx.fillStyle='#7fe0c0';ctx.font='12px monospace';ctx.fillText(eq,b.x+b.w/2,b.y+42);}
     ctx.textAlign='left';
     for(const p of r.portals){const q=dayPortalRect(p),sel=G.daySel.portal===p,max=portalMax(p);
-      rect(q.x,q.y,q.w,q.h,p.broken?'#3a1010':p.type==='door'?'#0c1320':'#3a5f8a');
+      rect(q.x,q.y,q.w,q.h,p.broken?'#3a1010':p.type==='door'?'#0c1320':p.type==='vent'?'#20242e':'#3a5f8a');
       ctx.strokeStyle=sel?'#ffd24a':p.broken?'#c03030':'#8090a8';ctx.lineWidth=sel?3:1.5;ctx.strokeRect(q.x,q.y,q.w,q.h);
-      for(let k=0;k<boardsOf(p);k++)rect(q.x-3,q.y+10+k*14,q.w+6,6,'#a8854c');
+      for(let k=0;k<boardsOf(p);k++)rect(q.x-3,q.y+(p.type==='vent'?2+k*7:10+k*14),q.w+6,p.type==='vent'?4:6,'#a8854c');
       rect(q.x,q.y-8,q.w,4,'#301010');rect(q.x,q.y-8,q.w*(p.hp/max),4,p.hp<max?'#e0a030':'#60c060');
       ctx.fillStyle='#fff';ctx.font='11px monospace';ctx.textAlign='center';ctx.fillText('Lv'+p.level,q.x+q.w/2,q.y+q.h-6);
       if(p.trap){ctx.fillStyle='#ffb030';ctx.fillText(p.trap==='bear'?'夾':'桶',q.x+q.w/2,q.y+q.h+13);}
@@ -119,7 +120,7 @@ function drawDay(){
   if(sel.portal){const p=sel.portal;
     ctx.fillText(ROOMS[p.room].name+' · '+portalName(p)+'（Lv'+p.level+'）　耐久 '+Math.ceil(p.hp)+'/'+portalMax(p)+(p.broken?'　已被破壞':'')+'　木板 '+boardsOf(p),D.x+10,D.y+22);
     ctx.fillStyle='#889';ctx.font='12px monospace';
-    const nx=p.level<BAL.portal.hp.length-1?'下一級：'+(p.type==='door'?BAL.portal.doorNames:BAL.portal.windowNames)[p.level+1]+'，耐久 '+Math.round(BAL.portal.hp[p.level+1]*(p.type==='door'?1:BAL.portal.windowMul)):'';
+    const nx=p.level<BAL.portal.hp.length-1?'下一級：'+portalNames(p.type)[p.level+1]+'，耐久 '+Math.round(BAL.portal.hp[p.level+1]*portalMul(p.type)):'';
     ctx.fillText(nx,D.x+10,D.y+42);
   }else{ctx.fillText(ROOMS[sel.room].name+'　'+(G.turrets[sel.room]?'有自動砲塔':'沒有砲塔')+'　'+(G.lights[sel.room]?'有探照燈':'沒有探照燈'),D.x+10,D.y+22);
     ctx.fillStyle='#889';ctx.font='12px monospace';ctx.fillText('點門窗可升級或裝陷阱。砲塔自動射擊闖進這間房的怪；探照燈讓這間房整晚看得見。',D.x+10,D.y+42);}

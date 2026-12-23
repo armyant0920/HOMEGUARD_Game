@@ -20,6 +20,10 @@ const DAYACT={
       const k=missing[(Math.random()*missing.length)|0];G.owned.push(k);
       if(G.loadout.length<HG_DATA.maxLoadout)G.loadout.push(k);
       got.push('找到【'+WEAPONS[k].name+'】');
+    }else if(Math.random()<S.modChance&&giveMod(got)){
+    }else if(Math.random()<S.throwChance&&TORDER.some(k=>G.throw[k]<THROW[k].max)){
+      const k=TORDER.filter(k=>G.throw[k]<THROW[k].max)[(Math.random()*TORDER.filter(k=>G.throw[k]<THROW[k].max).length)|0];
+      G.throw[k]=Math.min(THROW[k].max,G.throw[k]+2);got.push(THROW[k].name+' +2');
     }else{const r=Math.random();
       if(r<0.45){for(const k of G.loadout){const w=WEAPONS[k],s=G.weapons[k];s.reserve=Math.min(w.maxReserve,s.reserve+w.pickupAmt);}got.push('彈藥（攜帶中的武器）');}
       else if(r<0.8){G.planks=Math.min(BAL.planks.max,G.planks+S.planks);got.push('木板 +'+S.planks);}
@@ -32,7 +36,8 @@ const DAYACT={
   generator(){spend(1,DAY.generatorCost);G.generator=true;sfx.build();dayLog('發電機完工：每晚電力回滿，耗電減少。');},
   turret(i){spend(1,DAY.turretCost);G.turrets[i]={cd:1};sfx.build();dayLog(ROOMS[i].name+'架好了自動砲塔。');},
   upgrade(p){spend(1,BAL.portal.upgradeCost[p.level]);p.level++;p.hp=portalMax(p);p.broken=false;sfx.build();dayLog('升級為'+portalName(p)+'（耐久 '+portalMax(p)+'）。');},
-  trap(p){spend(1,BAL.portal.trapCost);p.trap=true;sfx.build();dayLog('裝好捕獸夾：每晚夾住第一隻闖入的怪。');},
+  trap(p,kind){spend(1,BAL.portal.traps[kind].cost);p.trap=kind;sfx.build();dayLog(kind==='bear'?'裝好捕獸夾：每晚夾住第一隻闖入的怪。':'擺好汽油桶：每晚第一隻怪闖入時爆炸，波及附近的怪。');},
+  searchlight(i){spend(1,DAY.searchlightCost);G.lights[i]=true;sfx.build();dayLog(ROOMS[i].name+'裝好探照燈：整晚看得見，不耗電，畏光者進不來。');},
   toggleWeapon(k){const i=G.loadout.indexOf(k);
     if(i>=0){if(G.loadout.length>1)G.loadout.splice(i,1);}
     else if(G.loadout.length<HG_DATA.maxLoadout)G.loadout.push(k);
@@ -41,6 +46,14 @@ const DAYACT={
   nextNight(){G.night++;sfx.wave();startNight();},
 };
 
+/* 搜刮到配件：隨機挑一把已持有且還裝得下的武器，裝上一個適用的配件 */
+function giveMod(got){
+  const opts=[];for(const k of G.owned){const have=G.mods[k]||[];if(have.length>=HG_DATA.maxMods)continue;
+    for(const m in MODS)if(have.indexOf(m)<0&&MODS[m].ok(WEAPONS[k])&&!(m==='laser'&&have.indexOf('slug')>=0))opts.push([k,m]);}
+  if(!opts.length)return false;
+  const[k,m]=opts[(Math.random()*opts.length)|0];(G.mods[k]=G.mods[k]||[]).push(m);rebuildWeapons();
+  got.push('配件【'+MODS[m].name+'】裝上'+WEAPONS[k].name);return true;
+}
 /* ---------------- 版面 ---------------- */
 const DL={left:{x:30,y:92,w:270,h:42,step:50},house:{x:330,y:92,w:196,h:206,gap:8},detail:{x:330,y:306,w:604,h:104}};
 function dayRoomRect(i){const h=DL.house;return{x:h.x+i*(h.w+h.gap),y:h.y,w:h.w,h:h.h};}
@@ -54,15 +67,17 @@ function dayButtons(){
   add(2,'休息','1 行動 · 回復 '+DAY.restHearts+' 心',ap&&G.hearts<G.maxHearts,DAYACT.rest);
   add(3,G.generator?'發電機（已建）':'建造發電機',G.generator?'每晚電力回滿':'1 行動 · '+DAY.generatorCost+' 零件',ap&&!G.generator&&G.scrap>=DAY.generatorCost,DAYACT.generator);
   // 選取中的門窗 / 房間
-  const D=DL.detail,sel=G.daySel,by=D.y+56,bw=292,bh=40;
+  const D=DL.detail,sel=G.daySel,by=D.y+56,bw=292,bh=40,tw=190,TR=BAL.portal.traps;
   if(sel.portal){const p=sel.portal,max=p.level>=BAL.portal.hp.length-1,c=BAL.portal.upgradeCost[p.level];
-    bs.push({x:D.x+8,y:by,w:bw,h:bh,label:max?'已升到最高級':'升級門窗',sub:max?'':'1 行動 · '+c+' 零件',on:ap&&!max&&G.scrap>=c,act:()=>DAYACT.upgrade(p)});
-    bs.push({x:D.x+8+bw+8,y:by,w:bw-12,h:bh,label:p.trap?'捕獸夾（已裝）':'裝捕獸夾',sub:p.trap?'':'1 行動 · '+BAL.portal.trapCost+' 零件',on:ap&&!p.trap&&G.scrap>=BAL.portal.trapCost,act:()=>DAYACT.trap(p)});
+    bs.push({x:D.x+8,y:by,w:tw,h:bh,label:max?'已升到最高級':'升級門窗',sub:max?'':'1 行動 · '+c+' 零件',on:ap&&!max&&G.scrap>=c,act:()=>DAYACT.upgrade(p)});
+    if(p.trap)bs.push({x:D.x+8+tw+8,y:by,w:tw*2+8,h:bh,label:TR[p.trap].name+'（已裝）',sub:'每晚觸發一次',on:false,act(){}});
+    else['bear','barrel'].forEach((kd,j)=>bs.push({x:D.x+8+(tw+8)*(j+1),y:by,w:tw,h:bh,label:'裝'+TR[kd].name,sub:'1 行動 · '+TR[kd].cost+' 零件',on:ap&&G.scrap>=TR[kd].cost,act:()=>DAYACT.trap(p,kd)}));
   }else{const i=sel.room,has=!!G.turrets[i];
-    bs.push({x:D.x+8,y:by,w:bw,h:bh,label:has?'自動砲塔（已架設）':'架設自動砲塔',sub:has?'':'1 行動 · '+DAY.turretCost+' 零件',on:ap&&!has&&G.scrap>=DAY.turretCost,act:()=>DAYACT.turret(i)});}
+    bs.push({x:D.x+8,y:by,w:bw,h:bh,label:has?'自動砲塔（已架設）':'架設自動砲塔',sub:has?'':'1 行動 · '+DAY.turretCost+' 零件',on:ap&&!has&&G.scrap>=DAY.turretCost,act:()=>DAYACT.turret(i)});
+    const hl=!!G.lights[i];bs.push({x:D.x+8+bw+8,y:by,w:bw-12,h:bh,label:hl?'探照燈（已裝）':'裝探照燈',sub:hl?'':'1 行動 · '+DAY.searchlightCost+' 零件',on:ap&&!hl&&G.scrap>=DAY.searchlightCost,act:()=>DAYACT.searchlight(i)});}
   // 攜帶武器
   G.owned.slice().sort((a,b)=>WORDER.indexOf(a)-WORDER.indexOf(b)).forEach((k,i)=>{
-    bs.push({x:330+i*101,y:440,w:96,h:30,label:WEAPONS[k].name,on:true,sel:G.loadout.indexOf(k)>=0,small:true,act:()=>DAYACT.toggleWeapon(k)});});
+    bs.push({x:330+i*101,y:440,w:96,h:30,label:WEAPONS[k].name+((G.mods[k]||[]).length?' +'+G.mods[k].length:''),on:true,sel:G.loadout.indexOf(k)>=0,small:true,act:()=>DAYACT.toggleWeapon(k)});});
   bs.push({x:724,y:484,w:210,h:44,label:'入夜 ▶',sub:G.ap>0?'還有 '+G.ap+' 行動沒用':'',on:true,go:true,act:DAYACT.nextNight});
   return bs;
 }
@@ -87,7 +102,7 @@ function drawDay(){
   for(let i=0;i<ROOMS.length;i++){const b=dayRoomRect(i),r=ROOMS[i],[tr,tg,tb]=r.tint,cur=G.daySel.room===i&&!G.daySel.portal;
     rect(b.x,b.y,b.w,b.h,'rgb('+tr+','+tg+','+tb+')');ctx.strokeStyle=cur?'#ffd24a':'#3a4458';ctx.lineWidth=cur?3:2;ctx.strokeRect(b.x,b.y,b.w,b.h);
     ctx.fillStyle='#dde';ctx.font='15px monospace';ctx.textAlign='center';ctx.fillText(r.name,b.x+b.w/2,b.y+22);
-    if(G.turrets[i]){ctx.fillStyle='#7fe0c0';ctx.font='12px monospace';ctx.fillText('▼ 砲塔',b.x+b.w/2,b.y+42);}
+    const eq=(G.turrets[i]?'▼ 砲塔 ':'')+(G.lights[i]?'☀ 探照燈':'');if(eq){ctx.fillStyle='#7fe0c0';ctx.font='12px monospace';ctx.fillText(eq,b.x+b.w/2,b.y+42);}
     ctx.textAlign='left';
     for(const p of r.portals){const q=dayPortalRect(p),sel=G.daySel.portal===p,max=portalMax(p);
       rect(q.x,q.y,q.w,q.h,p.broken?'#3a1010':p.type==='door'?'#0c1320':'#3a5f8a');
@@ -95,7 +110,7 @@ function drawDay(){
       for(let k=0;k<boardsOf(p);k++)rect(q.x-3,q.y+10+k*14,q.w+6,6,'#a8854c');
       rect(q.x,q.y-8,q.w,4,'#301010');rect(q.x,q.y-8,q.w*(p.hp/max),4,p.hp<max?'#e0a030':'#60c060');
       ctx.fillStyle='#fff';ctx.font='11px monospace';ctx.textAlign='center';ctx.fillText('Lv'+p.level,q.x+q.w/2,q.y+q.h-6);
-      if(p.trap){ctx.fillStyle='#ffb030';ctx.fillText('夾',q.x+q.w/2,q.y+q.h+13);}
+      if(p.trap){ctx.fillStyle='#ffb030';ctx.fillText(p.trap==='bear'?'夾':'桶',q.x+q.w/2,q.y+q.h+13);}
       ctx.textAlign='left';}}
   // 選取說明
   const D=DL.detail;rect(D.x,D.y,D.w,D.h,'#101522');ctx.strokeStyle='#2a3348';ctx.lineWidth=1;ctx.strokeRect(D.x+0.5,D.y+0.5,D.w,D.h);
@@ -106,8 +121,8 @@ function drawDay(){
     ctx.fillStyle='#889';ctx.font='12px monospace';
     const nx=p.level<BAL.portal.hp.length-1?'下一級：'+(p.type==='door'?BAL.portal.doorNames:BAL.portal.windowNames)[p.level+1]+'，耐久 '+Math.round(BAL.portal.hp[p.level+1]*(p.type==='door'?1:BAL.portal.windowMul)):'';
     ctx.fillText(nx,D.x+10,D.y+42);
-  }else{ctx.fillText(ROOMS[sel.room].name+'　'+(G.turrets[sel.room]?'已有自動砲塔':'沒有砲塔'),D.x+10,D.y+22);
-    ctx.fillStyle='#889';ctx.font='12px monospace';ctx.fillText('點門窗可升級或裝捕獸夾；砲塔會自動射擊闖進這間房的怪。',D.x+10,D.y+42);}
+  }else{ctx.fillText(ROOMS[sel.room].name+'　'+(G.turrets[sel.room]?'有自動砲塔':'沒有砲塔')+'　'+(G.lights[sel.room]?'有探照燈':'沒有探照燈'),D.x+10,D.y+22);
+    ctx.fillStyle='#889';ctx.font='12px monospace';ctx.fillText('點門窗可升級或裝陷阱。砲塔自動射擊闖進這間房的怪；探照燈讓這間房整晚看得見。',D.x+10,D.y+42);}
   // 今晚預告
   rect(30,300,270,110,'#15101c');ctx.strokeStyle='#4a2a4a';ctx.strokeRect(30.5,300.5,270,110);
   ctx.fillStyle='#ff8090';ctx.font='bold 15px monospace';ctx.fillText('今晚：第 '+(G.night+1)+' 夜「'+N.name+'」',40,324);
@@ -115,7 +130,9 @@ function drawDay(){
   const fresh=Object.keys(MONSTERS).filter(k=>MONSTERS[k].fromNight===G.night+1).map(k=>MONSTERS[k].name);
   if(fresh.length){ctx.fillStyle='#ffb030';ctx.fillText('新出現：'+fresh.join('、'),40,400);}
   // 攜帶武器
-  ctx.fillStyle='#9aa';ctx.font='13px monospace';ctx.fillText('攜帶武器（最多 '+HG_DATA.maxLoadout+' 把，點選切換）',330,432);
+  ctx.fillStyle='#9aa';ctx.font='13px monospace';ctx.fillText('攜帶武器（最多 '+HG_DATA.maxLoadout+' 把，點選切換）　投擲物：'+TORDER.map(k=>THROW[k].name+' '+G.throw[k]).join('　'),330,432);
+  const ml=G.owned.filter(k=>(G.mods[k]||[]).length).map(k=>WEAPONS[k].name+'〔'+G.mods[k].map(m=>MODS[m].name).join('、')+'〕');
+  if(ml.length){ctx.fillStyle='#8fb';ctx.font='12px monospace';ctx.fillText('配件：'+ml.join('　'),30,476);}
   // 按鈕
   const m=G.mouse;
   for(const b of dayButtons()){const hov=inBox(m.x,m.y,b)&&b.on;

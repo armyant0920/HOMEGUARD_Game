@@ -8,13 +8,14 @@ HG_DATA.balance={
   /* 門窗耐久：hp[等級]（窗戶再乘 windowMul）；breakDps＝怪物每秒對門窗的基礎傷害 */
   portal:{hp:[12,18,26,36],windowMul:0.8,breakDps:2.2,
     doorNames:['木門','加厚木門','鐵條門','鐵門'],windowNames:['玻璃窗','木條窗','鐵絲網窗','鐵窗'],
-    upgradeCost:[5,9,14],trapCost:6,trapDmg:2,trapStun:2.5},
+    upgradeCost:[5,9,14],
+    traps:{bear:{name:'捕獸夾',cost:6,dmg:2,stun:2.5},barrel:{name:'汽油桶',cost:8,dmg:4,r:220}}},
   barricade:{hold:1.1,maxBoards:3,boardHp:6},            // 按住秒數；每扇門窗木板上限；每片木板的耐久
   noise:{breakBoost:0.5,range:1440},                     // 噪音 1.0 在原地相當於多被破壞幾秒；影響距離(px)
   feel:{hitstopKill:0.05,hitstopCrit:0.035},
-  pickups:{max:2,every:14,planks:{amt:3,w:20},fuse:{amt:35,w:12}},
+  pickups:{max:2,every:14,planks:{amt:3,w:20},fuse:{amt:35,w:12},throwW:7},
   /* 白天 */
-  day:{ap:4,restHearts:2,generatorCost:12,turretCost:16,
-    scavenge:{scrap:[3,6],hurtChance:0.2,weaponChance:0.35,planks:4,fuse:35}},
+  day:{ap:4,restHearts:2,generatorCost:12,turretCost:16,searchlightCost:10,
+    scavenge:{scrap:[3,6],hurtChance:0.2,weaponChance:0.35,modChance:0.25,throwChance:0.2,planks:4,fuse:35}},
   storm:{thudVol:0.25,lightning:[6,11]},
 };

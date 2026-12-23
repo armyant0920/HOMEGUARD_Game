@@ -13,10 +13,11 @@ function render(){
   if(G.boss)drawBoss(G.boss);
   for(const id in G.threats){const t=G.threats[id];if(t.st!=='breaking')drawMonster(t);}
   for(const pk of G.pickups)drawCrate(pk);
-  drawParts();
+  drawFires();drawParts();
   drawDarkness();
   for(const i of vis)drawLightsOver(i);
   for(const id in G.threats){const t=G.threats[id];if(t.st!=='breaking')drawMonsterOver(t);}
+  if(G.boss)drawBossOver(G.boss);
   drawFx();
   ctx.setTransform(1,0,0,1,0,0);
   drawStorm();
@@ -55,6 +56,8 @@ window.addEventListener('keydown',e=>{
   const n=G.loadout[+e.key-1];if(n){selectWeapon(n);return;}
   const k=e.key.toLowerCase();
   if(k==='r')doReload();
+  if(k==='g')doThrow();
+  if(k==='q')cycleThrow();
   if(k==='f'||e.key===' '){e.preventDefault();doMelee();}
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();
     const cur=G.camTo!==null?roomAt(G.camTo+W/2):viewRoom(),d=e.key==='ArrowRight'?1:-1;

@@ -89,8 +89,21 @@ function drawLurker(s,t,flash,danger){
   ctx.fillStyle=danger?'#ff5050':'#e8e0ff';ctx.beginPath();ctx.ellipse(-4*s,-52*s,2.6*s,3.4*s,0,0,6.28);ctx.ellipse(4*s,-52*s,2.6*s,3.4*s,0,0,6.28);ctx.fill();
   ctx.restore();
 }
-const DRAWERS={normal:drawNormal,fast:drawFast,brute:drawBrute,screamer:drawScreamer,bloater:drawBloater,lurker:drawLurker};
-const ANIM_SPEED={fast:13,brute:6,bloater:5,screamer:8,lurker:11};
+/* 吐酸者：駝背長頸、下顎垂著綠色酸液 */
+function drawSpitter(s,t,flash,danger){
+  const Wc=flash?'#f4ffd0':'#d8e4c8',Sh=flash?'#d0e098':'#8a9a7a',A=danger?'#c8ff40':'#7ad030';
+  limb(-4*s,-16*s,-7*s,0,3*s,Sh);limb(4*s,-16*s,7*s,0,3*s,Wc);
+  ctx.fillStyle=Wc;ctx.beginPath();ctx.ellipse(-2*s,-26*s,9*s,13*s,0.25,0,6.28);ctx.fill();
+  ctx.fillStyle=Sh;ctx.beginPath();ctx.ellipse(2*s,-25*s,5*s,11*s,0.25,0,6.28);ctx.fill();
+  limb(1*s,-36*s,6*s,-46*s,4*s,Wc);
+  ctx.fillStyle=Wc;ctx.beginPath();ctx.ellipse(8*s,-51*s,7*s,6*s,0,0,6.28);ctx.fill();
+  ctx.fillStyle='#31420a';ctx.fillRect(5*s,-49*s,9*s,3.5*s);
+  ctx.fillStyle=A;ctx.fillRect(7*s,-46*s,2*s,(4+Math.sin(t*0.9)*2)*s);ctx.fillRect(11*s,-46*s,2*s,(6+Math.cos(t*0.7)*2)*s);
+  ctx.fillStyle='#ffe23a';ctx.fillRect(5*s,-55*s,2.4*s,2.4*s);ctx.fillRect(10*s,-55*s,2.4*s,2.4*s);
+  for(const d of[-1,1]){ctx.save();ctx.translate(d*6*s-2*s,-32*s);ctx.rotate(d*0.5+1.2+Math.sin(t)*0.1);limb(0,0,12*s,0,2.2*s,d<0?Sh:Wc);ctx.restore();}
+}
+const DRAWERS={spitter:drawSpitter,normal:drawNormal,fast:drawFast,brute:drawBrute,screamer:drawScreamer,bloater:drawBloater,lurker:drawLurker};
+const ANIM_SPEED={spitter:7,fast:13,brute:6,bloater:5,screamer:8,lurker:11};
 function drawMonster(t){
   const g=mGeom(t),M=MONSTERS[t.kind];
   let oy=0,rot=t.hitRot||0,al=1;
@@ -112,10 +125,19 @@ function drawMonsterOver(t){
   if(t.maxHp>=3){const b=mBox(t);rect(b.x,b.y-10,b.w,4,'#400');rect(b.x,b.y-10,b.w*(t.hp/t.maxHp),4,'#e23');}
 }
 function drawBoss(b){
-  const g=bGeom(b),danger=(1-b.attackT/b.attackDur)>0.5||b.lunge>0.2;
-  ctx.save();ctx.translate(g.cx,g.by);if(b.lunge>0.2)ctx.scale(1+b.lunge*0.1,1+b.lunge*0.1);
+  const g=bGeom(b),danger=b.st==='windup'||(1-b.attackT/b.attackDur)>0.5||b.lunge>0.2;
+  ctx.save();ctx.translate(g.cx+(b.st==='roar'?rand(-5,5):0),g.by);if(b.lunge>0.2)ctx.scale(1+b.lunge*0.1,1+b.lunge*0.1);
+  if(b.st==='windup')ctx.rotate(-0.12);else if(b.st==='recover'&&b.lunge<=0.2){ctx.rotate(0.16);ctx.globalAlpha=0.85;}
   let drew=false;
-  if(USE_SPRITE){const act=b.lunge>0.2?'attack':((1-b.attackT/b.attackDur)>0.5?'windup':'idle');drew=drawKindSprite(BOSS_SPRITE,act,G.time+b.wob,false,g.s);}
+  if(USE_SPRITE){const act=b.lunge>0.2?'attack':(danger?'windup':'idle');drew=drawKindSprite(BOSS_SPRITE,act,G.time+b.wob,false,g.s);}
   if(!drew)drawBrute(g.s,G.time*6+b.wob,b.hitFlash>0,danger);
   ctx.restore();
+}
+/* 遮罩之上：BOSS 的蓄力警示（可打斷進度）與破綻提示 */
+function drawBossOver(b){
+  const bb=bBox(b),cx=bb.x+bb.w/2,top=Math.max(112,bb.y-14);
+  if(b.st==='windup'){const k=1-b.stT/BOSS.windup;ctx.strokeStyle='#ff2020';ctx.lineWidth=6;ctx.beginPath();ctx.arc(cx,bb.y+bb.h*0.3,lerp(190,70,k),0,6.28);ctx.stroke();
+    ctx.fillStyle='#ff3030';ctx.font='bold 26px monospace';ctx.textAlign='center';ctx.fillText('！重擊打斷',cx,top);
+    rect(cx-80,top+8,160,8,'#300');rect(cx-80,top+8,160*clamp(b.poise/BOSS.poise,0,1),8,'#ffd24a');ctx.textAlign='left';}
+  else if(b.st==='recover'){ctx.fillStyle=Math.sin(G.time*14)>0?'#ffd24a':'#fff';ctx.font='bold 26px monospace';ctx.textAlign='center';ctx.fillText('破綻 ×'+BOSS.weakMul,cx,top);ctx.textAlign='left';}
 }

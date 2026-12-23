@@ -17,3 +17,20 @@ HG_DATA.maxLoadout=3;              // 夜晚最多攜帶幾把
 HG_DATA.melee={cooldown:2.5,minAdv:0.4,dmg:1,knock:0.3,stagger:0.9};
 /* 自動砲塔（工作台建造，每間房一座） */
 HG_DATA.turret={rate:1.0,dmg:1,knockback:0.3};
+/* 武器配件：白天搜刮取得，自動裝到一把適用的已持有武器上（每把最多 maxMods 個）。
+   ok(w)＝是否適用（看原始數值）；apply(w)＝改寫該武器的實際數值。 */
+HG_DATA.maxMods=2;
+HG_DATA.mods={
+  extmag  :{name:'擴充彈匣',ok:w=>w.mag>1,      apply:w=>{w.mag=Math.ceil(w.mag*1.5);}},
+  silencer:{name:'消音器',  ok:w=>w.noise>=0.05,apply:w=>{w.noise*=0.3;}},
+  laser   :{name:'雷射瞄具',ok:w=>!w.spread,    apply:w=>{w.critMul=3;}},                         // 爆頭 3 倍
+  slug    :{name:'獨頭彈',  ok:w=>w.spread>0,   apply:w=>{w.spread=0;w.dmg=7;w.pierce=true;}},    // 散彈改單點高傷貫穿
+};
+/* 投擲物：G 投擲、Q 切換。molotov 在落點留下火焰；flare 讓整間房亮起來（不耗電，畏光者會被定住）。 */
+HG_DATA.throwables={
+  molotov:{name:'汽油彈',max:4,dur:6,r:130,tick:0.5,dmg:1},
+  flare  :{name:'信號彈',max:4,dur:10},
+};
+HG_DATA.throwOrder=['molotov','flare'];
+/* 主動裝填：裝填進度落在 [from,to] 之間再按一次 R＝立刻完成；按錯多罰 penalty 秒 */
+HG_DATA.activeReload={from:0.45,to:0.64,penalty:0.35};

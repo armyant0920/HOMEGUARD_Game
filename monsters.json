@@ -216,6 +216,182 @@
      ]
     }
    ]
+  },
+  "screamer": {
+   "name": "尖叫者",
+   "desc": "細長、高舉雙臂，整張臉是圓洞般的嘴；闖入後尖叫。",
+   "cell": {
+    "w": 30,
+    "h": 32
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "fps": 4,
+   "scale": 1,
+   "actions": [
+    {
+     "name": "idle",
+     "desc": "待機/接近",
+     "trigger": "idle",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAABPElEQVR4AeyWMQ4BQRSGh0apVLiIOAGF3vb0juAEQil0CjqFBEdwDolChwuM/SWzeTa7dv63EtlY8e/+82bmffMmYqZqfvRRge/Xk3XSrpsC23PbQhKGBcRjsj/NU+BHbWKgeDLEsIB4/FObAstEQbNjIBljvAosgfvFluFFY1XgaHZoVuN5+OS/3uDNcmRd+vXl6KyRPgp6GG8wctUbrQreEIAQPCT70M6SN9iG9aLqJEBS7GvgYDiNqgXosNsYCD4LktTvXXHS5DwxCtwfTCvY7jxAN5cCu0n4l+r2+gaCd3HmTYNRNQNIG0uD0xKx8RLM7ph6fLnV6q1jJxZrq93hoD0gsDvFqXgtbiJYuVZ0xTiULW4FgngLL/ii6WVpMLIGwxn4sC+9NV6R7IcKLNNqf2C5wXIRjP8/8BMAAP//W9HYjQAAAAZJREFUAwDfUFqVZNg+BAAAAABJRU5ErkJggg==",
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAABOElEQVR4AeyWsQ4BQRCGl0apVHgR8QQUenp6j+AJhFLoFK5TSPAInkOi0OEFln9lkrXJMf+eRC5O8t/OzO7NtzOR2y2bH/2iwNfzwYpi902B7bFpIR+GDYQxfz7NpsC3ythAYTLEsIEw/s6nwJKoV28Z0Xa+ljA1RoF9wnI08121nRmsJgULVeBkMbTBe5ldFVgo1VqjBHt12mNwElvmXFDxUIG7/UlJqhYAgBAYEoOtlQosyZL5s+UA7TaJgWDLPDOqwajauEYz6dPXqsFIAbi0HH4WUWAB4SvV7nQNBFvizEiDUTUDSFtLg9MSsfECzHYsen3R6ujWsS/mq9VyOMQeEOhOfipefek2QleMk9Ha15vQ5XHBR/sY0WAk7w2m4MN0enFc5PMjCuynjf2DZQb7m2Ds/wPfAQAA///rTo/FAAAABklEQVQDAEf/XJWYUkqUAAAAAElFTkSuQmCC"
+     ]
+    },
+    {
+     "name": "windup",
+     "desc": "蓄力/危險",
+     "trigger": "windup",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAABU0lEQVR4AeyWv2oCQRDG59KkTJkir5EipEkVSIrUUQghRQKBFAnkPSTpLOy93kIfwecQRAQR9QVWv4U51j/nzbcniOjBuLPf7M5vZ5DbO5M9PVHg6bDr1GLPTYFd79bBQhgOsKqF8TyfAs/OawKrXj1IaNBwgDzIJp0CI8F4MMJQ2mjw1/XLGhTVr4kFAg0uyGcOm8Bp48dty/hZ+90W3hgzgXXnxeVN0ux3dJqNd8/3glgmGBwTuPL+l2jVAIRw+NAMrKUlJrDuSBvfvuUAvdbfBAZf48xoBqNqkUR29ZjBAAKuLce8jFFgBeEt9fhUERh81ZmRBqNqBpC3lgbnJWL1E5jtWPT6U6ujW8duPKxWt1upvwZjLwh053AqbhZ8jaAai9EV42J0zl/LWf7J4gM/mxgdGoy81Y9/8OF6W5p4pfgnChymjf2DlQaHh2D84wPPAQAA///jF6nCAAAABklEQVQDALMXXJU2p0p8AAAAAElFTkSuQmCC"
+     ]
+    },
+    {
+     "name": "attack",
+     "desc": "攻擊",
+     "trigger": "attack",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAABUklEQVR4AeyWsYrCQBCGd6+58sor7jWuOK656kALaxVELBQECwXfQ7QTtDe9hb6BPocgIoioL7D6BwIb4zozG0FEhTG7M5P/mxlCNm/qTj8v8H49N5H51i0Cm8WvgdkwFHDus+OutQh8eO8oWPEro2yDDwW4IJf8IjAEtqsNLqlNDG58lxJQdJ9wEg4xmNBjh1ngYNgywaBpXKr1TtsVcvpZ4EK1q5XW6uPzR4+W04TYX/4/jCUCVxwssH3/ORyFwGfncNZsMLrGyCEKULlfUTCs4ZMaGywVpvJFYLtrSpiKi8CRGN5S2VxBwfbrmfNpj/IvXcVgdB0X0vEtcycGM3XJtBeYHNGtEl6jvtUkSZ3HGvVkHITHoO8BgXE8Tsej09cIKk5r4o7xZjYmfi7sTh/40kLEYACKtR74WIYW24Qe+s8LbMv6PmCpwXYRkvXzgY8AAAD//3KWCAMAAAAGSURBVAMAemFclW2e/xIAAAAASUVORK5CYII="
+     ]
+    }
+   ]
+  },
+  "bloater": {
+   "name": "膨脹者",
+   "desc": "鼓脹的球狀身體佈滿膿皰；死亡爆炸。",
+   "cell": {
+    "w": 30,
+    "h": 32
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "fps": 4,
+   "scale": 1,
+   "actions": [
+    {
+     "name": "idle",
+     "desc": "待機/接近",
+     "trigger": "idle",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAACAUlEQVR4AeyWPUsDQRCG9yy0UCytI4ooCJLYiJV2YmFtGRGsRRDEHyCCINZa5LSythC7JH6hAV3BQlHQRfAXiIUKd97sZc7jbj/mjqCNgbmZnX13nt29zSZt7I8+/+Bf2/hcW82F63PxY3lmmxnMhesnQVykc0lNsp0ZDAXapxfBSYvHMkF85AJ/Hm5F5eNxlCQEmcHFQtnZGFhgaMCAHPgslgnMRXiglh+2GRrAuAjzEFONBOaiIk+xrSgX9ENmBV8/V4JT7GiZH6srDKx6UWNgjcedQK+VRx1WsOPooZ7nRYUwOL06Y1y4VrgRzEVYwLu/k6vC4ujrjWN2PjMlDXPgYeXhTkFLbUYwDvna25UhbKkMCA/H0e8UDCeBQZg0WFUyF2/XLuvxZiomgTvW1hlaqoIm4fvm16wF296RhkdOa8HkCjmFWnCpd055OuCAgY0fHOVEhsO04LCbya8RgLBt8iPVE9bz8mqSRH1WcKQkBJ1v76z/5pagZMwILga/RMnTjO2n+bIRsDTrOiaBEWwaONQ3mOpW3WIpUTNhBReDVTe1LXVWMNB08MmxCehOmW2bYQAJDEKAq65JgHd3dYOEARBMNiwPMhjrABwmEbfR4RKDCaCG4jODKUUpGjJ4c78sb331Vsou0h8AnBQZjANUvlhQX68qLeZaAsZiWfw3AAAA//9lDzDNAAAABklEQVQDANCRrgfCBwT0AAAAAElFTkSuQmCC",
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAAB9klEQVR4AeyVv0sDMRTHc6XWv0DnurhfhaKbbuLgpOBYF2ctCOJaEEEQZ6eO7kJRBHWxuGi2DrpkVXAs4qmc/abNNebyq1dRhBa+l/deXt4n7y69y5E/+o3Av3bjM91qyuoxZX1l2e3AYMrqsQqiLB1Tc1R/YDAKFJY2MXDJNg94XjKBo8ZRUl62k6CHkQl8ML1BhDwY2hRvMGXdw4Qq2w/HRAg+RFl/Hr5LXmDK7Ien/domV7fXnEWZPZcndS5OMGX2Qm+7OyRfq3VKEQ7HBiizr0GyFXzvKAAIiqi6uWuqoZRvBQe9dHQF9dxvQ3N5kUByMHqPCGX2rq1guRhsGW7qFnnQ08szBqOMYMrSO86VZoyF1InWY4vYHpURLBca39sn0NjKqhx22uJR6RK9wLqFw8b+DxgHDJo7PR+qaWPHcdz9+gECqZSgNy/H81FEyo2LJBQWK0HiKIYRXJpaTxYVtqrKMr1bPrsk+Y9P/aQSNYJFHk5zMDEpXH66EVNfGkmCp2EFh5ZbtTA7n0JgMxAmqmv1AKNJVjAWhRY45rPKCUZhE1zXNfJd3SLHC4xEX7gPFPW8wUjGhwESm8AfDjY6h3yhqDUQGAuEACwN8fxzopBrPDypoEGi74pPOb/BMsMbLC9S7bDYf9mocyb/R8Cm4rb4FwAAAP//1x26tAAAAAZJREFUAwDZIa8HY0qELwAAAABJRU5ErkJggg=="
+     ]
+    },
+    {
+     "name": "windup",
+     "desc": "蓄力/危險",
+     "trigger": "windup",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAAB4klEQVR4AeyVsUsDMRTGcw63uQgidLGCVFAR6yS61LXg7lhBOqvg3l1Q5y7e6C50tZtOPnFQEMHnn6EO1S8lbbi7vOQOUQQL3+Xl5b3vl1xLOqF+6fMP/rEXX+pVEycD4rHK7LYwmDgZpEHE2Vy6Jj0vDIZB3NzHoGXHOhH4KAV+752N7O14lAwICoGJh6/0uNZWRoZBPFwzc98YDCYeGx89dZWRDSAe19j5vDgITCwbXt30lRGxXGs24QUTy0ar3Y46uO8bP70BYrkHxSKYWDbAKWGSFvLEcq8INoY4FWTm9ni60lCQnQuJnWDi7I5tOE4lAbB++3KeuWxMjxNsCuzxrt2xp944iiJnTRAYQMjpUmIhCFzC19vyd8D4gUF7j9feU0kF4onnLxMFCJQ2mfx4S6f03L5MdMLxcILr1Vb0vN3SbaE/LANtvj7oPnjoIOfhBJvaNBRzSLo0erOLpt05imBpx5WZSsYUm4GwcLiTRBhdEsGuJuQX5moYSssLrn991y73zbWN3CXfadHkBaMIcAixrTiO1XJtyU6pECgagsAohHDxQ4iNpqem1dZ6QysUit5CYDRAOL0t5IoqGHxy0dJ/cfmn0kuKOBkGAbsIBkte9epuJK3nrX0LOM/Yl/sEAAD//6bj4a0AAAAGSURBVAMACKemB8nYhqgAAAAASUVORK5CYII="
+     ]
+    },
+    {
+     "name": "attack",
+     "desc": "攻擊",
+     "trigger": "attack",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAAB6ElEQVR4AeyWsUoDQRCG9yQk4AsICvFIYSmejcbG2IlPYBktYquCnUV6Qa1TpfQJxM5Uxm7UwsJqGgtfIQjRf8Mmy97u3t5FFCGBf3d2dma+mSNcMif+6DMD/9qDL/SoibtD4omKdJsbTNwdmiDitM+MMc+5wShQ3jvGJqXb0hG4FAIPbq/H5XV77AwwcoGJR4/0YqUllBSDeHSnzll7MJh4UvjsrSOUdADxJEb32+wgMLG/4P1jTygR+2NVE5lgYn+htU5bnLz0VD3ZALE/B8FeMLG/AKZEEVPwE/tzvWBVEFNB6qzvV6sNAem+ENsJJk53rMMxlQ+Qde8E24o+H57b3E4fcbp5FRwEfmq1BTQslVTe1HsQeGqKpcD/AeMLBh29PljmCHd5J17q3wlAILPk/OfAdMmz/jKRDsfiBCdxM3qv78o0fLGkkbEoaP2DZSRqSMOyOMEq1oTiDPleGv2FWKU7dy/Y13GtWksVRTMQLk73uxF2l7xgVxL8y4tVbIWVCU7iZuSq3tjYtl5lTYukTDCCkm84BFtXFEVia72uu0QIFAlBYARCePFDsJUq5YrY2WxIhUKRmwuMBAjT64Ivr4LBlzdN+X/aPpW8EsTuXyOzsWCwmaifk/gg0s8h9o+AQ0BmzBcAAAD//yeqcbgAAAAGSURBVAMAEJqnB2ndvloAAAAASUVORK5CYII="
+     ]
+    }
+   ]
+  },
+  "lurker": {
+   "name": "畏光者",
+   "desc": "近乎全黑的剪影，只有一雙大眼；被光照到就不動。",
+   "cell": {
+    "w": 30,
+    "h": 32
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "fps": 4,
+   "scale": 1,
+   "actions": [
+    {
+     "name": "idle",
+     "desc": "待機/接近",
+     "trigger": "idle",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAAB0UlEQVR4AcSVPUsDQRCG51KIkQhJihAFlYilpEjpr/APKjZiY6GNjdamSxGClRiMYI4IF9CgAcHz3g0bNsfu7c7eieFmd2Y/5pnZy86V6J9+zuCjw+NYlbzxOoEBfHztkSqN+q4IxDcAK1hCdQAEgnndnG3MCg6jofDR7z2LHg10CHRfsYJn8ylJiOwl7OzkkqL3sTRZvRWc5e384pSi2R+C2509wVd76Ld3N9SstsQct7FmfLDdET4BEkqqqWzUUiNuphV8P7gKTK7KaxXKmjftw7gVjEXrCWCrvg91Ka1mm+bfn0ubqziBR+FDMI6eqFZpEo5+s1ynYdinOP4hFBIuFOudwFgImc5CUb0+viKYuYQF1pEm0SjwyTo3GMH4wN3BcQxGpnAydwZPpi/Ga4VokDX6RnXHHmGy0BmcrLU+Al7KjG/po1AwvALu8qksHAw4zhpwCGydsMDIRuckPdZNyixKaUwIIT27sFngxRa3Ftl2B9fGF84Cy+uCzCEIQY5BVwUZq3ZaZ4HTm/PYucAya58A2OBYU8EaNbeioQbIBr/pKlhg/A+prBWdDV7ZnRi+x50bnLC9nsLApmtlisoZzHVsAspxZ7DcoOt93vMvAAAA//+lY+a0AAAABklEQVQDAG4hpBCDyK4AAAAAAElFTkSuQmCC",
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAABt0lEQVR4AcSVsUoDQRCG5yzESAQvRYiCSsROSZEuPkVeULERGwttbLTWLkUIVmowgjkiXECDBgTX/AsbwuVud2Zz4sHszs5m55uZ3M0u0T89bPDhQVPNSmOybuw3lW/cLDCAD68tmpXHyToIfLFETrCBpiEQSJqdY3OCo7ir/bRbz3rGAB0CHYFhlooTPBoPyUDMbCAnR+cUv/fNUjQ7wTZvp2fHFI/+EFyr72j+7Az9+uaKKutVvScdnBnvbda1T4C0khiKq2HCwls6wbediyDLVWG5SLb9rHOwO8H40coEsFHahTqVaqVG4+/P6VqqsMC96D7ox08UFiuE0q8VStSN2qTUD5XDLa/uxQKbbIajSHevj6/YmIg825cITDk+C4MHcS8ol7bF5eaDldi3tT5s8GD4kvlZgVAOZVmzwXCeJSg3WcOaP5kLeN6t25IbGFlLXjIRGM5tuaC5cO9nEdgGNXuKFHHgIrApJTKHAGZs0CF3ncuAc3GIwHBsEw7QnF8IbLI2ziSzGKxSOpjPDSUGv6V1MI8bSgxOltO33AuDk4Fw17mBk5+VKwA2WOo4N7DNkc///AsAAP///FTSzgAAAAZJREFUAwACApoQifYFfwAAAABJRU5ErkJggg=="
+     ]
+    },
+    {
+     "name": "windup",
+     "desc": "蓄力/危險",
+     "trigger": "windup",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAABsUlEQVR4AcSVwUoDMRCGZz2olQp2pbUKFSriQUTBowefwefzKUR8Ag8eexDxJBYq2rWVVLRoQTD6R1Jk2SQzuysuzGYySf5vkuwmM/RPDxt8sHOk01YkZxYYwJuHDqUN8bzwIBjiAGYBXPGsvulYEJyorhnzeLhvSrzgw+AjMZRSC4LHkxFZiC0t5HRvi9RL31ZFZRDsUzu+H5Aa/yF45bxj+L9L+GdPz9Rcaps26Ss44821n70FKEu8ulDLCgdjQfDF1UnkUqnMVsnX7hqHeBCMTvPfgNV4A+7U2s1dmny8TetShwXuJddRX91SrdokLP1iJaZucklaf1K91tJSKPqzwOgIG40Tc3q9vitUjUWRcydMu+slArtE8sQLgweqFzXidfFy88FarO1dCDZ4MLpzbqYmTdJZs8G+9IfKnZRrXClgK16P+b9WaWB8ZK3lbZtDsBSBIe5TnJ+rEPd+FoF9UGmbCGy/XMwcBpiNwYdxLw0RGMI+40KhUQhsZw0hqYnBOuMEa+S4ocTgYdYJluOGEoPTS5p3uQuD04lw66WB079VKAE2WCpcGtgnlGefvwAAAP//k0WJVgAAAAZJREFUAwAq/5YQ/dktIQAAAABJRU5ErkJggg=="
+     ]
+    },
+    {
+     "name": "attack",
+     "desc": "攻擊",
+     "trigger": "attack",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAABwUlEQVR4AcSVwUrDQBCGJx7ESgWbQ60FhUrxoijoSQ++gj6fT6HiE3jQWw+insRCRRurpKJFC4Kxf8yG0G52dpKIpZOZ3Z2db2Z3s5mif/pZg3fXD4Kk5M3XCgzg7WOLklJ1l+NEsiTBghVUFxyJnF8dOfDRjZv6WLDnt8P5T3tbocYDNgQ2oIDDlggLHgz7pCBKK8DJ5ir5b13VFGkWbIp2+NAjf/CH4IWzVshPatinL69Um2+EY9IHW3Gz/ru3AOmCl2crum62jwWbDk5pukymcROdBWPyzAiw6K7AjKVR26Dh10fclhpW4I5343T9O6qUa4Slnyu51PYuKQi+CReJFAp/KzAcIf2BF95e758+mrlEBNaRen7HyVJ1brBKRgq3BweBYkxoVD3RyXRYg3v9e8cUC3BJ1dZgE1SNSeCFglUCVXcpfV8ip8LBqLpZ3yZ8LnfW9lMTEIERNErYSl1cH6eeCxHYijZywv0NGZmpfxFYnVpUDkFU1QdbIiKwJDDnmwusquYgunExONDcYNUK//qMw8XgZ90N5qQe3nFe3BaD45mRkXW5c4MjvlgVBpa+VtZgaWBuCazBpkBZ9vkHAAD//8ajsWwAAAAGSURBVAMA1cmlEPdR18IAAAAASUVORK5CYII="
+     ]
+    }
+   ]
+  },
+  "spitter": {
+   "name": "吐酸者",
+   "desc": "駝背長頸、下顎垂著酸液；停在窗外吐酸。",
+   "cell": {
+    "w": 30,
+    "h": 32
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "fps": 4,
+   "scale": 1,
+   "actions": [
+    {
+     "name": "idle",
+     "desc": "待機/接近",
+     "trigger": "idle",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAABoElEQVR4AeyWMUvDQBTH3xUS8iF01aCLozg4CCLR0l0ERz+Ag6DgWlCku4KLi3sHx1Jw6aZjXdVPUEFCBmP/CVdymtzduxN0sPSfe3fX9355717TtuiXXv9gp8KPX0e5lG0A71IDuPhxSBCg+fNacROwdfIGI/hTq0eQtDGa5AUev4xyE6Bp3wscz68KBN7d36CvwrpOXmAEjudKOGyOvMFortubASW9BXoYvAs5mm7CG2wCNO17gZGtDNxdeSzOW85NozO4CnU5ZzYYQKgpI9vMWeA6YP+uT+dXJ+zvszX44vo0H94PlUQB7Wx3KIoiOrs8ZsGtwe2tHZq8TQgw0OUIO01TEoLVW2QNBgDZYaxCMXeRFbh6toCHYejCUnyswIrHdJJl2fSqvo8OuqxaO4FVpNvsb4N1TyY0GrfMqJFTxslmAt+Zqs03WzQY1uBq1kEQ0FK8TMgUXW5g1G5bg+ENOEqLsb2+V3QxbOxxxQJzg+s+zwJzn8c/BhaiqG5tPG6DsTKuJToussHo5G8s1g9i6c0Gl27qVf6/Vlf1s08AAAD//xbaSlcAAAAGSURBVAMAaJSGYeWGyq0AAAAASUVORK5CYII=",
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAABsklEQVR4AeyWv0rDUBTGT0LzDCroqkEXQRRxcBAEI6G7CI4+gIOgD1DQobuOLu4dHDt3M2CxLcUiqc/gFIx8CbckmuSek1twsfD1/v9+99x7msamP/r8g2sd/PCjFytxDYyPGsC1rwuCAI3DvWQTqFfJGAzzkd0mSNVR6mQEHk57sQ5QNm4Edld2LRifnB3QT6G/SkZgGLvLKRx1iYzBSK7Hhy557VV67n5aqtRtwhisA5SNG4ERbZmxrr82OAvFPbc2gyTRVDl3MICQzlg3Loq4CNh56tDt/bX498wGwzx4CXKBAOof+dRoNOjm7koEZ4Obx00KpyH1X/sJHFBUbNumKIrIspIrRhdLbDDcAJ+8T2j8NkbTSCxw9m4BH4wGRlAsZoExsUhLC4uz7svzluisjcDbWzuk7nq2A2bFCMxkFE5jgfFkKlqtopUeM7xYYEzMyjv0sk3KJl9uoKLBBmejdhyH1t0NQqTI8gr/0iE2GA6A43hR+vunSRajjjGpRGCpedV8EVj6PJ4b2LKS0y30kyaYKOJCYs1OMRiZ/Isl+kNMV4vB6bL8t3q/zvdWt74BAAD//0Z2NgYAAAAGSURBVAMAWz6MYSkYrd4AAAAASUVORK5CYII="
+     ]
+    },
+    {
+     "name": "windup",
+     "desc": "蓄力/危險",
+     "trigger": "windup",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAABuUlEQVR4AeyWPUsDQRCGZw8C53/Q2qC9BAuLQNTokV4ES3+AhaBgKyhiKwo2NvYp7BLSJQbEgE1sE4tIsExI5cl7YcOeXvZmsoKNgTc7+zXPztzch0d/9PsHz5T49lsj1OI6cE41gIufBwQBGnZWo0PAtskZDOev3iVB2kabJidwu9sI0wDT5p3A2YWcguOdvTx9F8ZtcgLDcXZ+DIctkTMYxXV/V6Wrygo9V4dKt2mHcAanAabNO4ERrXacUzWlbU47M9iEmteZewAxGECIE5VtjQicBCw/lOn85lh8P7PBF7cnYeulFQsC0GAzIN/36ez6SARng4ONbep0O9R8akZwQGF4nkej0YiUEtUWscGAlLZK1HvvUf2xjq6TWGDz2gLe/+g7QbGZBcbCJPn+3GT4cP9UlGsn8Hq+QJVaZQKXGE5ggAbDARqxWGDzyWQSdGVL0wwfLDAWmioWimaXzOKLTVg6bLAZdSaToaXsMiFSVLnF/9QpNhgeAEd60QZru1EVw8acVCKw1LltvQgsfR7/GlipKLuJ/qQFJoo4kTjjoBiMSv7BEr0Qx7vF4PG2+L/+vo6P2ntfAAAA//+aB8OfAAAABklEQVQDAA2Rj2E+d7Q+AAAAAElFTkSuQmCC"
+     ]
+    },
+    {
+     "name": "attack",
+     "desc": "攻擊",
+     "trigger": "attack",
+     "refImg": null,
+     "frames": [
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAgCAYAAAAFQMh/AAABoElEQVR4AeyWsUoDQRCGZwPX3L2C1h7aS7CwECwikl4ESx/AQtAHELSwFS1t7FPYGQxYpLONrfoCEe5KT/6Vlc1lb29mV0iTwM/M7tzNt7M7t6RDC/otwUEbP/kcV0bcBNFbDeDa9wlBgFbvW3oR8H2KBiP5W+eaIOPDtikKPPkYV22ApngUOF/tKiQ+ONqhujDvUxQYifOVXzh8iaLBaK6H+yHdPG3S67BUxrYtIhrcBmiKR4FRrUncVc8KvrHwfQoG29CQcxaDAYR81XBiIrALOHgc0NXdufh7ZoORfPQymikG0P5en7I0o8vbMxGcDQZg+jUlwEA3Fn5RFqSU7i0MWWKDkQ1wWBuKcYhYYPtsDTwEZr/DAtsvGL+qnejp8YVor4PBwiM16/2zwWBkyNIUJkgscNPNVJSl7nLpNmOlLDAetNXb7dlDsptvJuAZsMF21UmS0Hq+Qag0tMvZYCwecHzDsPvbh7qL4SMmlQgsTe57XgSW3sf/BlZK764zn7TBRBU7iYGTYjA6eY5Vuz7n4o4JMdiRg8z/a1esae4HAAD//9XPwS4AAAAGSURBVAMAafqIYYHwZmwAAAAASUVORK5CYII="
+     ]
+    }
+   ]
   }
  }
 }

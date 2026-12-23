@@ -3,6 +3,8 @@
 function render(){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);
   if(state==='title'){drawTitle();drawCross();return;}
+  if(state==='victory'){drawVictory();drawCross();return;}
+  if(state==='day'||(state==='paused'&&pausedFrom==='day')){drawDay();if(state==='paused')drawPause();drawCross();return;}
   const playing=state==='playing';
   let sx=0,sy=0;if(playing&&G.shake>0){const s=G.shake*8;sx=rand(-s,s);sy=rand(-s,s);}
   ctx.translate(Math.round(sx-G.camX),Math.round(sy));
@@ -17,6 +19,7 @@ function render(){
   for(const id in G.threats){const t=G.threats[id];if(t.st!=='breaking')drawMonsterOver(t);}
   drawFx();
   ctx.setTransform(1,0,0,1,0,0);
+  drawStorm();
   if(G.flash>0){ctx.fillStyle='rgba(180,0,0,'+(G.flash*0.5)+')';ctx.fillRect(0,0,W,VIEW_H);}
   if(playing)drawEdgeAlerts();
   drawHUD();drawBanner();
@@ -46,10 +49,10 @@ document.getElementById('spriteFile').addEventListener('change',e=>{if(e.target.
 function panKey(e){const k=e.key.toLowerCase();return k==='a'?'left':k==='d'?'right':null;}
 window.addEventListener('keyup',e=>{const k=panKey(e);if(k&&G)G.keys[k]=false;});
 window.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(state==='playing'){state='paused';menuView='main';G.keys={};G.holdFire=false;G.holdBar=false;}else if(state==='paused')state='playing';return;}
+  if(e.key==='Escape'){if(state==='playing'||state==='day'){pausedFrom=state;state='paused';menuView='main';G.keys={};G.holdFire=false;G.holdBar=false;}else if(state==='paused')state=pausedFrom;return;}
   if(state!=='playing')return;
   const pk=panKey(e);if(pk){G.keys[pk]=true;return;}
-  const n=WORDER[+e.key-1];if(n){selectWeapon(n);return;}
+  const n=G.loadout[+e.key-1];if(n){selectWeapon(n);return;}
   const k=e.key.toLowerCase();
   if(k==='r')doReload();
   if(k==='f'||e.key===' '){e.preventDefault();doMelee();}
@@ -57,4 +60,4 @@ window.addEventListener('keydown',e=>{
     const cur=G.camTo!==null?roomAt(G.camTo+W/2):viewRoom(),d=e.key==='ArrowRight'?1:-1;
     G.camTo=ROOMS[clamp(cur+d,0,ROOMS.length-1)].ox;}
 });
-newGame();requestAnimationFrame(loop);
+newGame();state='title';requestAnimationFrame(loop);

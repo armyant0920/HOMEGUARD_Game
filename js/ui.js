@@ -11,22 +11,25 @@ function hoverHint(mx,my){
   for(const pk of G.pickups)if(Math.abs(wx-pk.x)<34&&Math.abs(my-pk.y)<26)return{x:pk.x,y:pk.y-30,text:pk.kind==='planks'?'撿取木板':pk.kind==='fuse'?'撿取保險絲':'撿取彈藥'};
   const p=portalAt(wx,my);
   if(p){const t=G.threats[p.id];if(t&&t.st!=='breaking')return null;
-    if(p.boards>=BAL.barricade.maxBoards)return{x:p.x+p.w/2,y:p.y-26,text:'木板已釘滿'};
-    return{x:p.x+p.w/2,y:p.y-26,text:G.planks>0?'按住右鍵釘木板':'沒有木板'};}
+    if(boardsOf(p)>=BAL.barricade.maxBoards)return{x:p.x+p.w/2,y:p.y-26,text:'木板已釘滿'};
+    return{x:p.x+p.w/2,y:p.y-26,text:G.planks>0?(p.broken&&p.boardHp<=0?'破口！按住右鍵釘木板堵住':'按住右鍵釘木板'):'沒有木板'};}
   return null;
 }
 function drawHint(h){if(!h)return;const x=clamp(h.x-G.camX,70,W-70);ctx.font='14px monospace';const w=ctx.measureText(h.text).width+16;ctx.fillStyle='rgba(10,12,20,0.9)';ctx.fillRect(x-w/2,h.y-18,w,22);ctx.strokeStyle='#ffd24a';ctx.lineWidth=1.5;ctx.strokeRect(x-w/2,h.y-18,w,22);ctx.fillStyle='#ffd24a';ctx.textAlign='center';ctx.fillText(h.text,x,h.y-2);ctx.textAlign='left';}
 
 function drawHUD(){
   ctx.fillStyle='#fff';ctx.font='20px monospace';ctx.textAlign='left';
-  ctx.fillText('擊殺 '+G.score,20,34);ctx.fillText('第 '+G.wave+' 波',176,34);
-  if(!G.boss){ctx.fillStyle='#9aa';ctx.fillText(G.waveKills+'/'+killsNeeded(),296,34);}
+  ctx.fillText('第 '+G.night+' 夜',20,34);
+  // 時鐘：22:00 → 06:00
+  const N=NIGHT(),hrs=22+8*(1-G.nightT/N.duration),hh=Math.floor(hrs)%24,mm=Math.floor(hrs%1*6)*10;
+  ctx.fillStyle=G.dawn?'#ffd24a':'#9cc';ctx.fillText((hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm,120,34);
+  rect(196,22,150,8,'#1a1e2a');rect(196,22,150*(1-G.nightT/N.duration),8,G.dawn?'#ffd24a':'#5a7ab0');
   ctx.textAlign='center';ctx.fillStyle='#9fb';ctx.fillText('— '+ROOMS[viewRoom()].name+' —',480,34);
   ctx.fillStyle='#667';ctx.font='13px monospace';ctx.fillText('ESC 選單',W-120,20);
-  ctx.fillStyle='#889';ctx.font='20px monospace';ctx.fillText('存活 '+G.time.toFixed(0)+'s',W-150,38);ctx.textAlign='left';
+  ctx.fillStyle='#889';ctx.font='20px monospace';ctx.fillText('擊殺 '+G.score,W-150,38);ctx.textAlign='left';
   if(G.boss){const b=G.boss;rect(280,60,400,18,'#200');rect(280,60,400*(b.hp/b.maxHp),18,'#cc1818');ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(280,60,400,18);ctx.fillStyle='#fff';ctx.font='14px monospace';ctx.textAlign='center';ctx.fillText('BOSS · '+ROOMS[b.room].name,480,74);ctx.textAlign='left';}
   rect(0,460,W,80,'#000');
-  for(let i=0;i<WORDER.length;i++)drawWeaponSlot(10+i*120,WORDER[i]);
+  for(let i=0;i<G.loadout.length;i++)drawWeaponSlot(10+i*120,G.loadout[i],i);
   for(let k=0;k<G.maxHearts;k++){ctx.fillStyle=k<G.hearts?'#ff2d3d':'#3a0d12';heart(384+k*28,480,8);}
   drawResources();drawMinimap();
 }
@@ -35,6 +38,7 @@ function drawResources(){
   ctx.font='13px monospace';ctx.textAlign='left';
   rect(372,506,18,6,'#8a6a3a');rect(372,506,18,2,'#a8854c');
   ctx.fillStyle=G.planks>0?'#d8a850':'#733';ctx.fillText('木板 '+G.planks,396,514);
+  ctx.fillStyle='#ffd24a';ctx.textAlign='right';ctx.fillText('零件 '+G.scrap,680,514);ctx.textAlign='left';
   // 推擊冷卻
   const mk=1-G.meleeCd/MELEE.cooldown;ctx.fillStyle=mk>=1?'#cfe':'#667';ctx.fillText('F 推擊',468,514);
   rect(520,507,40,6,'#1a1e2a');rect(520,507,40*mk,6,mk>=1?'#7fe0c0':'#4a6a80');
@@ -52,25 +56,29 @@ function drawMinimap(){
     for(const p of r.portals){const t=G.threats[p.id],px=x+(p.x+p.w/2-r.ox)/ROOM_W*(M.cw-2);
       let c='#3a4458';if(t){if(t.st==='breaking')c=Math.sin(G.time*10)>0?'#ff9030':'#7a4010';else if(t.st!=='dead')c=Math.sin(G.time*16)>0?'#ff2020':'#ffffff';}
       rect(px-6,M.y+24,12,p.type==='door'?20:13,c);
-      for(let k=0;k<p.boards;k++)rect(px-8,M.y+27+k*5,16,3,'#d8a850');}
+      if(!t&&p.broken&&p.boardHp<=0)rect(px-6,M.y+24,12,p.type==='door'?20:13,'#601818');   // 破口
+      for(let k=0;k<boardsOf(p);k++)rect(px-8,M.y+27+k*5,16,3,'#d8a850');}
     if(G.boss&&G.boss.room===i){ctx.fillStyle=Math.sin(G.time*12)>0?'#ff2020':'#800';ctx.font='bold 12px monospace';ctx.fillText('BOSS',x+M.cw/2-1,M.y+M.h-4);}
   }
   ctx.textAlign='left';
   ctx.strokeStyle='#ffd24a';ctx.lineWidth=2;ctx.strokeRect(M.x+G.camX/WORLD_W*(n*M.cw)-1,M.y-1,M.cw,M.h+2);   // 鏡頭範圍
 }
-function drawWeaponSlot(x,wkey){const cur=G.weapon===wkey,w=WEAPONS[wkey],s=G.weapons[wkey];
+function drawWeaponSlot(x,wkey,idx){const cur=G.weapon===wkey,w=WEAPONS[wkey],s=G.weapons[wkey];
   ctx.fillStyle=cur?'#1c2030':'#0a0d14';ctx.fillRect(x,472,116,62);ctx.strokeStyle=cur?'#ffd24a':'#556';ctx.lineWidth=3;ctx.strokeRect(x,472,116,62);
   ctx.fillStyle='#fff';
   if(w.icon==='pistol'){rect(x+10,486,30,9,'#fff');rect(x+10,495,9,12,'#fff');rect(x+36,488,7,5,'#fff');}
   else if(w.icon==='shotgun'){rect(x+8,488,48,7,'#fff');rect(x+8,495,14,7,'#fff');}
+  else if(w.icon==='revolver'){rect(x+10,486,36,7,'#fff');rect(x+14,484,12,12,'#fff');rect(x+10,495,9,12,'#fff');}
+  else if(w.icon==='nailgun'){rect(x+8,484,30,14,'#fff');rect(x+38,489,10,4,'#fff');rect(x+12,498,9,10,'#fff');}
+  else if(w.icon==='crossbow'){rect(x+8,492,44,4,'#fff');rect(x+40,482,4,24,'#fff');rect(x+8,496,10,8,'#fff');}
   else{rect(x+8,487,40,7,'#fff');rect(x+8,494,8,10,'#fff');rect(x+44,484,5,12,'#fff');}
   ctx.font='12px monospace';ctx.fillStyle=cur?'#ffd24a':'#99a';ctx.textAlign='right';
   ctx.fillText((cur&&G.reloading>0)?'裝填..':(s.mag+'/'+s.reserve),x+110,494);ctx.textAlign='left';
-  ctx.fillStyle='#778';ctx.font='11px monospace';ctx.fillText((WORDER.indexOf(wkey)+1)+' '+w.name,x+8,528);
+  ctx.fillStyle='#778';ctx.font='11px monospace';ctx.fillText((idx+1)+' '+w.name,x+8,528);
 }
 function heart(x,y,r){ctx.beginPath();ctx.moveTo(x,y+r*0.4);ctx.bezierCurveTo(x,y,x-r,y-r*0.3,x-r,y+r*0.1);ctx.bezierCurveTo(x-r,y+r*0.7,x,y+r,x,y+r*1.2);ctx.bezierCurveTo(x,y+r,x+r,y+r*0.7,x+r,y+r*0.1);ctx.bezierCurveTo(x+r,y-r*0.3,x,y,x,y+r*0.4);ctx.fill();}
 function bottomClick(mx,my){
-  if(my>=472&&my<=534){for(let i=0;i<WORDER.length;i++){const x=10+i*120;if(mx>=x&&mx<=x+116){const w=WORDER[i];if(G.weapon===w)doReload();else selectWeapon(w);return;}}}
+  if(my>=472&&my<=534){for(let i=0;i<G.loadout.length;i++){const x=10+i*120;if(mx>=x&&mx<=x+116){const w=G.loadout[i];if(G.weapon===w)doReload();else selectWeapon(w);return;}}}
   if(mx>=MAP.x&&mx<MAP.x+ROOMS.length*MAP.cw&&my>=MAP.y){G.camTo=ROOMS[((mx-MAP.x)/MAP.cw)|0].ox;sfx.toggle();}
 }
 function drawCross(){
@@ -92,14 +100,21 @@ function drawEdgeAlerts(){
 /* ---------------- 標題 / 結束 / 暫停選單 ---------------- */
 function drawTitle(){rect(0,0,W,H,'#05060a');for(let k=0;k<60;k++){const sx=(k*137)%W,sy=(k*89)%240;rect(sx,sy,2,2,'#234');}rect(0,300,W,240,'#1a1450');rect(0,440,W,100,'#000');
   ctx.fillStyle='#cc1818';ctx.font='bold 86px monospace';ctx.textAlign='center';ctx.fillText('HOMEGUARD',480,142);
-  ctx.fillStyle='#8aa';ctx.font='17px monospace';ctx.fillText('TRIGGORE 風格防守射擊 · 原型 v8',480,186);
+  ctx.fillStyle='#8aa';ctx.font='17px monospace';ctx.fillText('TRIGGORE 風格防守射擊 · 原型 v9',480,186);
   ctx.fillStyle='#fff';ctx.font='16px monospace';
-  ctx.fillText('左鍵射擊 · 瞄頭部爆頭 · 1/2/3 切武器 · R 裝填 · F 推擊',480,250);
-  ctx.fillText('A/D 平移視角（←→ 跳一間）· 按住右鍵在門窗釘木板',480,276);
-  ctx.fillText('開燈拖慢破門但耗電 · 槍聲會刺激門外的怪 · ESC 選單',480,302);
-  if(BEST.score>0){ctx.fillStyle='#ffd24a';ctx.fillText('最佳：擊殺 '+BEST.score+' · 第 '+BEST.wave+' 波',480,336);}
+  ctx.fillText('守住這棟房子 '+NIGHTS.length+' 個夜晚。夜裡防守，白天修補、升級、搜刮。',480,236);
+  ctx.fillText('左鍵射擊 · 瞄頭部爆頭 · 1/2/3 切武器 · R 裝填 · F 推擊',480,266);
+  ctx.fillText('A/D 平移視角（←→ 跳一間）· 按住右鍵在門窗釘木板',480,292);
+  ctx.fillText('開燈拖慢破門但耗電 · 槍聲會刺激門外的怪 · ESC 選單',480,318);
+  if(BEST.night>0||BEST.score>0){ctx.fillStyle='#ffd24a';ctx.fillText('最佳：撐過 '+(BEST.night||0)+' 夜 · 擊殺 '+BEST.score,480,350);}
   ctx.fillStyle=Math.sin(Date.now()/300)>0?'#ffd24a':'#996';ctx.font='bold 26px monospace';ctx.fillText('▶ 點擊開始',480,398);ctx.textAlign='left';}
-function drawOver(){ctx.fillStyle='rgba(40,0,0,0.85)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='bold 58px monospace';ctx.textAlign='center';ctx.fillText('YOU DIED',480,210);ctx.font='22px monospace';ctx.fillText('第 '+G.wave+' 波 · 擊殺 '+G.score+' · 存活 '+G.time.toFixed(0)+'s',480,262);ctx.fillStyle='#ffd24a';ctx.fillText('最佳：擊殺 '+BEST.score+' · 第 '+BEST.wave+' 波',480,296);ctx.fillStyle=Math.sin(Date.now()/300)>0?'#ffd24a':'#996';ctx.fillText('點擊重新開始',480,348);ctx.textAlign='left';}
+function drawOver(){ctx.fillStyle='rgba(40,0,0,0.85)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='bold 58px monospace';ctx.textAlign='center';ctx.fillText('YOU DIED',480,210);ctx.font='22px monospace';ctx.fillText('倒在第 '+G.night+' 夜 · 擊殺 '+G.score,480,262);ctx.fillStyle='#ffd24a';ctx.fillText('最佳：撐過 '+(BEST.night||0)+' 夜 · 擊殺 '+BEST.score,480,296);ctx.fillStyle=Math.sin(Date.now()/300)>0?'#ffd24a':'#996';ctx.fillText('點擊重新開始',480,348);ctx.textAlign='left';}
+
+function drawVictory(){rect(0,0,W,H,'#1a1420');rect(0,300,W,240,'#3a2a20');rect(0,292,W,10,'#ffb060');
+  ctx.fillStyle='#ffd9a0';ctx.beginPath();ctx.arc(480,300,70,3.14,6.28);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='bold 54px monospace';ctx.textAlign='center';ctx.fillText('天亮了，救援抵達',480,150);
+  ctx.font='20px monospace';ctx.fillStyle='#ffe8c0';ctx.fillText('你守住了這棟房子 '+NIGHTS.length+' 個夜晚 · 擊殺 '+G.score+' · 剩餘 '+G.hearts+' 心',480,200);
+  ctx.fillStyle=Math.sin(Date.now()/300)>0?'#ffd24a':'#996';ctx.fillText('點擊再來一次',480,400);ctx.textAlign='left';}
 
 const BTN={resume:[340,184,280,46],help:[340,238,280,46],restart:[340,292,280,46],sprite:[340,348,280,42],importSp:[340,398,280,42],clearLS:[340,446,280,40]};
 const BACKBTN=[340,484,280,40];
@@ -109,22 +124,22 @@ function drawPause(){
   if(menuView==='help'){
     ctx.fillStyle='#ffd24a';ctx.font='bold 32px monospace';ctx.textAlign='center';ctx.fillText('玩法說明',480,70);
     ctx.fillStyle='#dde';ctx.font='15px monospace';ctx.textAlign='left';
-    const lines=['• 三間房連成一張長景：A/D 或滑鼠貼邊平移，←→ 或點小地圖跳到該房',
-      '• 聽聲辨位：撞門聲從哪一側傳來，怪就在哪一側；越急促越快破門',
-      '• 按住右鍵在門窗釘木板（耗 1 片、約 1 秒、期間不能開槍），每片多撐一段時間',
-      '• 木板只是拖時間：怪終究要用槍解決。闖入後在牠咬到你之前射殺',
-      '• 瞄準頭部 = 爆頭兩倍傷害｜F 推擊：無聲、免彈藥，把貼臉的怪推回（有冷卻）',
-      '• 手槍安靜精準｜散彈範圍大擊退強但很吵｜衝鋒射速高、連射也吵',
-      '• 噪音：槍聲會讓附近門外的怪加速破門（門窗外框閃橘光）',
-      '• 開燈的房間破門慢 25%，但每盞燈都在耗電；電力歸零全屋停電',
-      '• 暗房只看得到蠟燭與準心周圍，以及怪物的紅眼；被咬會震熄該房蠟燭',
-      '• 補給箱：彈藥／木板／保險絲（補電力）｜每 3 波出現 BOSS',
+    const lines=['• 目標：撐過 '+NIGHTS.length+' 夜。夜裡時鐘走到 06:00 就天亮，門外的怪會退去，屋裡的要清掉',
+      '• 白天有 4 個行動：修補門窗／搜刮（零件、彈藥、新武器）／休息／升級門窗、捕獸夾、砲塔、發電機',
+      '• 門窗有耐久，被打穿就整夜敞開；按住右鍵釘木板（耗 1 片）可以暫時堵住破口',
+      '• 擊殺掉零件，零件用來升級。A/D 或滑鼠貼邊平移，←→ 或點小地圖跳房間',
+      '• 聽聲辨位：撞門聲從哪一側來，怪就在哪一側｜瞄頭 = 兩倍傷害｜F 推擊：無聲免彈藥',
+      '• 噪音：槍聲會讓門外的怪加速破門。散彈、左輪最吵；十字弓、推擊無聲',
+      '• 開燈的房間破門慢 25% 但耗電，電力歸零全屋停電；暗房只看得到蠟燭、準心周圍與紅眼',
+      '• 膨脹者：死掉會爆炸，炸怪也炸門，別讓牠貼到你｜尖叫者：尖叫時所有門窗一起受損，優先殺',
+      '• 畏光者：被燈或準心照到就不動，暗處則又快又兇',
+      '• 左輪貫穿｜釘槍打在門窗上可補木板｜十字弓無聲、擊殺常可回收箭矢',
       '• 貼圖：「使用貼圖」載入內建範例；sprite_editor.html 編輯後可「匯入貼圖檔」'];
     let y=112;for(const l of lines){ctx.fillText(l,90,y);y+=32;}
     btn(BACKBTN,'返回',false);
   }else{
     ctx.fillStyle='#fff';ctx.font='bold 38px monospace';ctx.textAlign='center';ctx.fillText('暫停',480,150);
-    ctx.fillStyle='#9aa';ctx.font='15px monospace';ctx.fillText('擊殺 '+G.score+' · 第 '+G.wave+' 波 · 最佳 '+BEST.score,480,172);ctx.textAlign='left';
+    ctx.fillStyle='#9aa';ctx.font='15px monospace';ctx.fillText('第 '+G.night+' 夜 · 擊殺 '+G.score+' · 最佳撐過 '+(BEST.night||0)+' 夜',480,172);ctx.textAlign='left';
     btn(BTN.resume,'繼續遊戲',false);btn(BTN.help,'玩法說明',false);btn(BTN.restart,'重新開始',false);
     btn(BTN.sprite,'使用貼圖：'+(USE_SPRITE?'開':'關'),USE_SPRITE);
     btn(BTN.importSp,'匯入貼圖檔(JSON)',false);
@@ -134,9 +149,9 @@ function drawPause(){
 function hitBtn(mx,my,b){return inBox(mx,my,{x:b[0],y:b[1],w:b[2],h:b[3]});}
 function pauseClick(mx,my){
   if(menuView==='help'){if(hitBtn(mx,my,BACKBTN))menuView='main';return;}
-  if(hitBtn(mx,my,BTN.resume)){state='playing';return;}
+  if(hitBtn(mx,my,BTN.resume)){state=pausedFrom;return;}
   if(hitBtn(mx,my,BTN.help)){menuView='help';return;}
-  if(hitBtn(mx,my,BTN.restart)){newGame();state='playing';return;}
+  if(hitBtn(mx,my,BTN.restart)){newGame();return;}
   if(hitBtn(mx,my,BTN.sprite)){
     if(!USE_SPRITE&&!hasSprites()&&window.HG_DEFAULT_SPRITES)loadSpriteSet(window.HG_DEFAULT_SPRITES);  // 沒載過就用內建範例
     else USE_SPRITE=!USE_SPRITE; sfx.toggle();return;}

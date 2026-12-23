@@ -18,21 +18,39 @@ function drawRoom(i){
   for(const p of r.portals){drawPortal(p);drawProgress(p);}
   rect(ox,0,12,VIEW_H,'#06070b');rect(ox+ROOM_W-12,0,12,VIEW_H,'#06070b');      // 房間之間的隔牆
   for(const c of r.candles)rect(c.x,c.y,10,40,'#cfcfd6');
+  drawTurret(i);
 }
 function drawPortal(p){
-  const t=G.threats[p.id],breaking=t&&t.st==='breaking',prog=breaking?clamp(t.breakT/t.breakDur,0,1):0;
-  if(p.type==='door'){rect(p.x-8,p.y-8,p.w+16,p.h+16,'#1b2230');rect(p.x,p.y,p.w,p.h,breaking?'rgb('+(40+prog*150|0)+',20,20)':'#0c1320');for(let k=0;k<3;k++)rect(p.x+12,p.y+20+k*(p.h/3),p.w-24,p.h/4,'#0a0f1a');rect(p.x+p.w-26,p.y+p.h/2-4,10,12,'#caa23a');}
-  else{rect(p.x-8,p.y-8,p.w+16,p.h+16,'#1b2230');rect(p.x,p.y,p.w,p.h,breaking?'rgb('+(40+prog*150|0)+',20,20)':'#3a5f8a');for(let yy=p.y+6;yy<p.y+p.h-4;yy+=12)rect(p.x+4,yy,p.w-8,5,breaking?'rgb('+(60+prog*120|0)+',30,30)':'#7fa8d8');}
+  const t=G.threats[p.id],breaking=t&&t.st==='breaking',max=portalMax(p),prog=1-clamp(p.hp/max,0,1),open=p.broken&&p.boardHp<=0;
+  const red=breaking||open;
+  if(p.type==='door'){rect(p.x-8,p.y-8,p.w+16,p.h+16,p.level>=2?'#39404e':'#1b2230');rect(p.x,p.y,p.w,p.h,open?'#050406':red?'rgb('+(40+prog*150|0)+',20,20)':'#0c1320');
+    if(!open){for(let k=0;k<3;k++)rect(p.x+12,p.y+20+k*(p.h/3),p.w-24,p.h/4,p.level>=3?'#2a303c':'#0a0f1a');rect(p.x+p.w-26,p.y+p.h/2-4,10,12,'#caa23a');}
+    else{rect(p.x,p.y,18,p.h,'#141a26');rect(p.x+p.w-12,p.y+p.h*0.55,12,p.h*0.45,'#141a26');}}   // 破口：只剩門框殘片
+  else{rect(p.x-8,p.y-8,p.w+16,p.h+16,p.level>=2?'#39404e':'#1b2230');rect(p.x,p.y,p.w,p.h,open?'#050406':red?'rgb('+(40+prog*150|0)+',20,20)':'#3a5f8a');
+    if(!open)for(let yy=p.y+6;yy<p.y+p.h-4;yy+=12)rect(p.x+4,yy,p.w-8,5,breaking?'rgb('+(60+prog*120|0)+',30,30)':'#7fa8d8');
+    else{ctx.fillStyle='#7fa8d8';for(const[ax,ay]of[[0,0],[0.8,0],[0,0.8],[0.85,0.85]]){ctx.beginPath();ctx.moveTo(p.x+ax*p.w,p.y+ay*p.h);ctx.lineTo(p.x+ax*p.w+p.w*0.15,p.y+ay*p.h+(ay?p.h*0.2:0));ctx.lineTo(p.x+ax*p.w+(ax?p.w*0.15:0),p.y+ay*p.h+p.h*0.15);ctx.fill();}}}
+  // 升級外觀：鐵條 / 鐵絲網
+  if(p.level>=1&&!open){ctx.strokeStyle=p.level>=2?'#9aa4b4':'#6a5230';ctx.lineWidth=p.level>=2?4:5;const n=p.level>=3?5:p.level>=2?3:2;
+    for(let k=1;k<=n;k++){const xx=p.x+p.w*k/(n+1);ctx.beginPath();ctx.moveTo(xx,p.y);ctx.lineTo(xx,p.y+p.h);ctx.stroke();}}
   if(breaking){ctx.strokeStyle='rgba(200,30,30,'+(0.5+prog*0.5)+')';ctx.lineWidth=2;for(let k=0;k<3+prog*4;k++){ctx.beginPath();const sx=p.x+rand(0,p.w),sy=p.y+rand(0,p.h);ctx.moveTo(sx,sy);ctx.lineTo(sx+rand(-30,30),sy+rand(-30,30));ctx.stroke();}}
   // 木板（加固）：每片橫釘在門窗上
-  for(let k=0;k<p.boards;k++){const by=p.y+p.h*(0.22+0.26*k),jit=breaking?rand(-1.5,1.5):0;
+  for(let k=0;k<boardsOf(p);k++){const by=p.y+p.h*(0.22+0.26*k),jit=breaking?rand(-1.5,1.5):0;
     rect(p.x-12,by+jit,p.w+24,16,'#8a6a3a');rect(p.x-12,by+jit,p.w+24,3,'#a8854c');rect(p.x-6,by+6+jit,4,4,'#2a2018');rect(p.x+p.w+2,by+6+jit,4,4,'#2a2018');}
-  // 被噪音刺激：外框閃一下
-  if(t&&t.noiseFlash>0){ctx.strokeStyle='rgba(255,170,60,'+(t.noiseFlash/0.35)+')';ctx.lineWidth=4;ctx.strokeRect(p.x-10,p.y-10,p.w+20,p.h+20);}
+  // 捕獸夾
+  if(p.trap){const tx=p.x+p.w/2,ty=p.type==='door'?p.y+p.h-4:p.y+p.h+14,c=p.trapArmed?'#c8ccd8':'#4a4e5a';
+    rect(tx-22,ty,44,5,c);ctx.fillStyle=c;for(let k=0;k<6;k++){ctx.beginPath();ctx.moveTo(tx-20+k*7,ty);ctx.lineTo(tx-17+k*7,ty-(p.trapArmed?9:3));ctx.lineTo(tx-14+k*7,ty);ctx.fill();}}
+  // 被噪音刺激 / 被炸到：外框閃一下
+  const nf=Math.max(t?t.noiseFlash:0,p._flash||0);
+  if(nf>0){ctx.strokeStyle='rgba(255,170,60,'+(nf/0.35)+')';ctx.lineWidth=4;ctx.strokeRect(p.x-10,p.y-10,p.w+20,p.h+20);}
   // 正在釘木板的進度
   if(G.barPortal===p&&G.barT>0){const k=G.barT/BAL.barricade.hold;rect(p.x,p.y+p.h+6,p.w,6,'#221a10');rect(p.x,p.y+p.h+6,p.w*k,6,'#d8a850');}
 }
-function drawProgress(p){const t=G.threats[p.id];if(!t||t.st!=='breaking')return;const prog=clamp(t.breakT/t.breakDur,0,1);rect(p.x,p.y-18,p.w,8,'#220');rect(p.x,p.y-18,p.w*prog,8,'rgb(200,'+(60-prog*60|0)+',40)');}
+/* 門窗耐久條：受損或正被破壞時顯示（在暗處會被黑暗蓋住，要用光照才看得到） */
+function drawProgress(p){const t=G.threats[p.id],max=portalMax(p);if(!(t&&t.st==='breaking')&&p.hp>=max)return;
+  const k=clamp(p.hp/max,0,1);rect(p.x,p.y-18,p.w,8,'#220');rect(p.x,p.y-18,p.w*k,8,k>0.5?'#60c060':k>0.25?'#e0a030':'#d83030');}
+function drawTurret(i){const tu=G.turrets[i];if(!tu)return;const q=turretPos(i);
+  rect(q.x-5,0,10,q.y-8,'#2a303c');rect(q.x-16,q.y-12,32,20,'#4a5468');rect(q.x-4,q.y+8,8,14,'#8a94a8');
+  rect(q.x-12,q.y-8,6,6,tu.flash>0?'#fff0a0':'#7fe0c0');}
 function drawCrate(pk){const bob=Math.sin(pk.t*3)*4;
   const col=pk.kind==='planks'?'#d8a850':pk.kind==='fuse'?'#9cff7a':pk.wep==='shotgun'?'#ff8a3a':pk.wep==='smg'?'#7ad0ff':'#ffd24a';
   const label=pk.kind==='planks'?'木板':pk.kind==='fuse'?'保險絲':'AMMO';
@@ -44,7 +62,7 @@ function drawCrate(pk){const bob=Math.sin(pk.t*3)*4;
 const LM=document.createElement('canvas');LM.width=W;LM.height=VIEW_H;const lx=LM.getContext('2d');
 function punch(x,y,r){const g=lx.createRadialGradient(x,y,r*0.25,x,y,r);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');lx.fillStyle=g;lx.beginPath();lx.arc(x,y,r,0,6.28);lx.fill();}
 function drawDarkness(){
-  const rooms=visibleRooms().filter(i=>!ROOMS[i].lightOn);if(!rooms.length)return;
+  const rooms=visibleRooms().filter(i=>!isLitRoom(i));if(!rooms.length)return;
   lx.globalCompositeOperation='source-over';lx.clearRect(0,0,W,VIEW_H);lx.fillStyle='rgba(0,0,6,'+BAL.light.dark+')';
   for(const i of rooms)lx.fillRect(ROOMS[i].ox-G.camX,0,ROOM_W,VIEW_H);
   lx.globalCompositeOperation='destination-out';
@@ -62,4 +80,14 @@ function drawParts(){for(const q of G.parts){ctx.globalAlpha=clamp((q.life-q.t)/
 function drawFx(){for(const f of G.fx){const k=f.t/f.life;
   if(f.kind==='blast'){ctx.strokeStyle='rgba(255,200,120,'+(1-k)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(f.x,f.y,lerp(12,f.r,k),0,6.28);ctx.stroke();}
   else if(f.kind==='shove'){ctx.strokeStyle='rgba(255,255,255,'+(1-k)*0.8+')';ctx.lineWidth=10*(1-k)+2;ctx.beginPath();ctx.arc(f.x,560,lerp(180,420,k),-2.5,-0.64);ctx.stroke();}
+  else if(f.kind==='tracer'){ctx.strokeStyle='rgba(255,240,160,'+(1-k)+')';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(f.x0,f.y0);ctx.lineTo(f.x,f.y);ctx.stroke();}
+  else if(f.kind==='text'){ctx.fillStyle='rgba(255,210,74,'+(1-k*k)+')';ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.fillText(f.text,f.x,f.y-k*26);ctx.textAlign='left';}
+  else if(f.kind==='nail'){rect(f.x-2,f.y-2,4,4,'#d8dce8');}
   else{ctx.fillStyle='rgba(255,240,180,'+(1-k)+')';ctx.beginPath();ctx.arc(f.x,f.y,lerp(2,10,k),0,6.28);ctx.fill();}}}
+/* 暴雨夜：雨絲與閃電（螢幕座標） */
+function drawStorm(){
+  if(NIGHT().theme!=='storm')return;
+  ctx.strokeStyle='rgba(150,180,220,0.16)';ctx.lineWidth=1;ctx.beginPath();
+  for(let k=0;k<46;k++){const x=(k*97+G.time*900)%(W+120)-60,y=(k*53+G.time*1300)%VIEW_H;ctx.moveTo(x,y);ctx.lineTo(x-8,y+22);}ctx.stroke();
+  if(G.lightning>0){ctx.fillStyle='rgba(220,230,255,'+(G.lightning/0.3*0.35)+')';ctx.fillRect(0,0,W,VIEW_H);}
+}

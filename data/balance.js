@@ -3,16 +3,18 @@ window.HG_DATA=window.HG_DATA||{};
 HG_DATA.balance={
   camera:{keySpeed:1500,edge:36,edgeSpeed:800},          // A/D 平移速度；滑鼠貼邊平移的邊寬與速度(px/s)
   planks:{start:5,max:12},
-  power:{start:100,max:100,drainPerRoom:0.45},           // 每間開著的燈每秒耗電
+  power:{start:100,max:100,drainPerRoom:0.45,nightly:40,generatorDrain:0.6}, // nightly＝每天入夜回復；有發電機則回滿且耗電打折
   light:{breakMul:0.75,flashR:140,candleR:180,dark:0.9}, // 亮燈時破門速度倍率；手電筒/蠟燭照明半徑；黑暗濃度
-  barricade:{hold:1.1,maxBoards:3,boardTime:0.6},        // 按住秒數；每扇門窗木板上限；每片木板多撐的比例(×破門時間)
-  noise:{breakBoost:0.5,range:1440},                     // 噪音 1.0 在原地讓破門進度前進的秒數；影響距離(px)
+  /* 門窗耐久：hp[等級]（窗戶再乘 windowMul）；breakDps＝怪物每秒對門窗的基礎傷害 */
+  portal:{hp:[12,18,26,36],windowMul:0.8,breakDps:2.2,
+    doorNames:['木門','加厚木門','鐵條門','鐵門'],windowNames:['玻璃窗','木條窗','鐵絲網窗','鐵窗'],
+    upgradeCost:[5,9,14],trapCost:6,trapDmg:2,trapStun:2.5},
+  barricade:{hold:1.1,maxBoards:3,boardHp:6},            // 按住秒數；每扇門窗木板上限；每片木板的耐久
+  noise:{breakBoost:0.5,range:1440},                     // 噪音 1.0 在原地相當於多被破壞幾秒；影響距離(px)
   feel:{hitstopKill:0.05,hitstopCrit:0.035},
-  pickups:{max:2,every:14,table:[
-    {kind:'ammo',wep:'pistol', amt:14,w:33},
-    {kind:'ammo',wep:'smg',    amt:40,w:20},
-    {kind:'ammo',wep:'shotgun',amt:4, w:15},
-    {kind:'planks',amt:3,w:20},
-    {kind:'fuse',  amt:35,w:12},
-  ]},
+  pickups:{max:2,every:14,planks:{amt:3,w:20},fuse:{amt:35,w:12}},
+  /* 白天 */
+  day:{ap:4,restHearts:2,generatorCost:12,turretCost:16,
+    scavenge:{scrap:[3,6],hurtChance:0.2,weaponChance:0.35,planks:4,fuse:35}},
+  storm:{thudVol:0.25,lightning:[6,11]},
 };

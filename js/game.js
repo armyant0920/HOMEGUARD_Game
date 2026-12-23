@@ -1,13 +1,15 @@
 "use strict";
-/* 遊戲狀態與規則：資料表載入、生成、傷害、主更新、玩家動作。
-   座標一律用「世界座標」：三間房橫向接成一張長景，鏡頭 G.camX 在其上平移。 */
-const WEAPONS=HG_DATA.weapons,WORDER=HG_DATA.weaponOrder,MELEE=HG_DATA.melee;
-const MONSTERS=HG_DATA.monsters,BOSS=HG_DATA.boss,BAL=HG_DATA.balance;
+/* 遊戲狀態與夜晚規則：資料表載入、生成、傷害、主更新、玩家動作。
+   座標一律用「世界座標」：三間房橫向接成一張長景，鏡頭 G.camX 在其上平移。
+   流程：夜晚(state='playing') → 天亮 → 白天(state='day'，見 js/day.js) → 下一夜 … 全部撐過＝通關。 */
+const WEAPONS=HG_DATA.weapons,WORDER=HG_DATA.weaponOrder,MELEE=HG_DATA.melee,TURRET=HG_DATA.turret;
+const MONSTERS=HG_DATA.monsters,BOSS=HG_DATA.boss,BAL=HG_DATA.balance,NIGHTS=HG_DATA.nights;
 const BOSS_SPRITE=BOSS.sprite;
+for(const k in WEAPONS)WEAPONS[k].key=k;
 const ROOMS=HG_DATA.rooms.map((r,i)=>{const ox=i*ROOM_W;return{
   name:r.name,tint:r.tint,ox,lightOn:true,
   sw:{x:r.sw.x+ox,y:r.sw.y,w:36,h:46},
-  portals:r.portals.map(p=>({id:p.id,type:p.type,x:p.x+ox,y:p.y,w:p.w,h:p.h,room:i,boards:0})),
+  portals:r.portals.map(p=>({id:p.id,type:p.type,x:p.x+ox,y:p.y,w:p.w,h:p.h,room:i,level:0,hp:0,boardHp:0,broken:false,trap:false,trapArmed:false})),
   candles:r.candles.map(c=>({x:c.x+ox,y:c.y,lit:true})),
   furniture:r.furniture.map(f=>Object.assign({},f,{x:f.x+ox}))};});
 const WORLD_W=ROOMS.length*ROOM_W,CAM_MAX=WORLD_W-W;
@@ -17,68 +19,111 @@ function roomAt(wx){return clamp(Math.floor(wx/ROOM_W),0,ROOMS.length-1);}
 function viewRoom(){return roomAt(G.camX+W/2);}
 function roomCx(i){return ROOMS[i].ox+ROOM_W/2;}
 function portalAt(wx,wy){for(const p of PORTALS)if(wx>=p.x&&wx<=p.x+p.w&&wy>=p.y&&wy<=p.y+p.h)return p;return null;}
-function canBoard(p){const t=G.threats[p.id];return p.boards<BAL.barricade.maxBoards&&(!t||t.st==='breaking');}
-function pickKind(){let tot=0;const ok=[];for(const k in MONSTERS){const M=MONSTERS[k];if(G.wave>=M.fromWave){ok.push(k);tot+=M.weight;}}
-  let r=Math.random()*tot;for(const k of ok){r-=MONSTERS[k].weight;if(r<=0)return k;}return ok[0];}
+
+/* ---------------- 門窗耐久 / 木板 ---------------- */
+function portalMax(p){return Math.round(BAL.portal.hp[p.level]*(p.type==='door'?1:BAL.portal.windowMul));}
+function portalName(p){return(p.type==='door'?BAL.portal.doorNames:BAL.portal.windowNames)[p.level];}
+function boardsOf(p){return Math.ceil(p.boardHp/BAL.barricade.boardHp-1e-6);}
+function canBoard(p){const t=G.threats[p.id];return boardsOf(p)<BAL.barricade.maxBoards&&(!t||t.st==='breaking');}
+function addBoardHp(p,amt){p.boardHp=Math.min(BAL.barricade.boardHp*BAL.barricade.maxBoards,p.boardHp+amt);if(p.boardHp>0)p.broken=false;}
+/* 傷害先吃木板，再吃門窗本體；本體歸零＝破口（整夜敞開，除非再釘木板或隔天修補） */
+function damagePortal(p,d){
+  if(p.boardHp>0){const b0=boardsOf(p);p.boardHp=Math.max(0,p.boardHp-d);if(boardsOf(p)<b0){sfxAt(p.x+p.w/2,'crack');spawnPlankBits(p);}return;}
+  p.hp=Math.max(0,p.hp-d);if(p.hp<=0)p.broken=true;
+}
 
 /* ---------------- 狀態 ---------------- */
-let state='title',menuView='main',G;
+let state='title',menuView='main',pausedFrom='playing',G;
 function newGame(){
   const weapons={};for(const k of WORDER)weapons[k]={mag:WEAPONS[k].mag,reserve:WEAPONS[k].startReserve};
-  G={camX:0,camTo:null,hearts:6,maxHearts:6,weapon:WORDER[0],weapons,
+  const owned=HG_DATA.startWeapons.slice();
+  G={camX:0,camTo:null,hearts:6,maxHearts:6,weapon:owned[0],weapons,owned,loadout:owned.slice(),
     reloading:0,reloadFor:null,fireCd:0,emptyCd:0,holdFire:false,
     holdBar:false,barT:0,barPortal:null,hammerT:0,           // 加固（按住右鍵）
-    planks:BAL.planks.start,power:BAL.power.start,meleeCd:0,
+    planks:BAL.planks.start,power:BAL.power.start,scrap:0,meleeCd:0,
+    generator:false,turrets:{},                              // turrets[房間索引]={cd}
+    night:1,nightT:0,dawn:false,bossDone:false,ending:false,lightning:0,lightningT:8,
+    ap:0,dayLog:[],daySel:{room:0,portal:null},firstScavenge:true,
     score:0,time:0,spawnT:2.5,mouse:{x:480,y:300},mouseIn:true,keys:{},
     threats:{},pickups:[],boss:null,fx:[],parts:[],
-    wave:1,waveKills:0,intermission:0,banner:'',bannerT:0,
-    shake:0,flash:0,hitstop:0,recoil:0};
-  for(const r of ROOMS){r.lightOn=true;for(const c of r.candles)c.lit=true;for(const p of r.portals)p.boards=0;}
+    intermission:0,banner:'',bannerT:0,shake:0,flash:0,hitstop:0,recoil:0};
+  for(const p of PORTALS){p.level=0;p.hp=portalMax(p);p.boardHp=0;p.broken=false;p.trap=false;p.trapArmed=false;}
+  startNight();
+}
+const NIGHT=()=>NIGHTS[G.night-1];
+function startNight(){
+  const N=NIGHT();
+  G.nightT=N.duration;G.dawn=false;G.bossDone=false;G.ending=false;G.spawnT=2.5;G.intermission=0;
+  G.threats={};G.pickups=[];G.boss=null;G.fx=[];G.parts=[];G.keys={};G.holdFire=false;G.holdBar=false;
+  G.reloading=0;G.reloadFor=null;G.lightning=0;G.lightningT=rand(4,8);
+  if(G.night>1)G.power=G.generator?BAL.power.max:Math.min(BAL.power.max,G.power+BAL.power.nightly);
+  if(N.theme==='blackout')G.power=0;
+  for(const r of ROOMS){r.lightOn=G.power>0;for(const c of r.candles)c.lit=true;}
+  for(const p of PORTALS)p.trapArmed=p.trap;
+  for(const i in G.turrets)G.turrets[i].cd=1;
+  if(G.loadout.indexOf(G.weapon)<0)G.weapon=G.loadout[0];
+  state='playing';setBanner('第 '+G.night+' 夜 — '+N.name,2.4);
 }
 const wpDef=()=>WEAPONS[G.weapon],wpState=()=>G.weapons[G.weapon];
 const mouseW=()=>({x:G.mouse.x+G.camX,y:G.mouse.y});
 function setBanner(text,t){G.banner=text;G.bannerT=t;}
-function killsNeeded(){return 4+G.wave*2;}
-function difficulty(){return 1+G.time/50;}
-function die(){state='gameover';if(G.score>BEST.score)BEST={score:G.score,wave:G.wave};saveBest();}
-function selectWeapon(w){if(G.weapon===w)return;G.weapon=w;G.reloading=0;G.reloadFor=null;sfx.swap();}
+function isLitRoom(i){return ROOMS[i].lightOn||G.lightning>0;}
+function saveRecord(n){if(n>(BEST.night||0)||(n===(BEST.night||0)&&G.score>BEST.score))BEST={score:G.score,night:n};saveBest();}
+function die(){state='gameover';saveRecord(G.night-1);}   // 紀錄＝撐過幾夜
+function selectWeapon(w){if(G.weapon===w||G.loadout.indexOf(w)<0)return;G.weapon=w;G.reloading=0;G.reloadFor=null;sfx.swap();}
 
 /* ---------------- 生成 ---------------- */
-function spawnThreat(){
-  const free=PORTALS.filter(p=>!G.threats[p.id]);if(!free.length)return;
-  const p=free[(Math.random()*free.length)|0],kind=pickKind(),M=MONSTERS[kind],d=difficulty();
+function pickKind(){let tot=0;const ok=[];for(const k in MONSTERS){const M=MONSTERS[k];if(G.night>=M.fromNight){ok.push(k);tot+=M.weight;}}
+  let r=Math.random()*tot;for(const k of ok){r-=MONSTERS[k].weight;if(r<=0)return k;}return ok[0];}
+function spawnThreat(kindOverride){
+  const free=PORTALS.filter(p=>!G.threats[p.id]);if(!free.length)return null;
+  const p=free[(Math.random()*free.length)|0],kind=kindOverride||pickKind(),M=MONSTERS[kind];
   const hp=p.type==='door'?M.hpDoor:M.hpWin;
-  G.threats[p.id]={portalId:p.id,p,room:p.room,type:p.type,kind,
-    st:'breaking',stT:0,breakT:0,breakDur:(p.type==='door'?5.5:4.5)/(d*M.breakMul),thudT:0.4,noiseFlash:0,
+  const t=G.threats[p.id]={portalId:p.id,p,room:p.room,type:p.type,kind,
+    st:'breaking',stT:0,thudT:0.4,noiseFlash:0,litT:0,frozen:false,screamT:M.scream?M.scream.every*0.6:0,
     adv:0,advSpeed:1/M.atkDur,atkDur:M.atkDur,
     hp,maxHp:hp,wob:Math.random()*6.28,hitFlash:0,hitRot:0};
-  sfxAt(p.x+p.w/2,'alert');
+  sfxAt(p.x+p.w/2,'alert');return t;
 }
 function spawnPickup(){
   if(G.pickups.length>=BAL.pickups.max)return;
-  const tb=BAL.pickups.table;let tot=0;for(const e of tb)tot+=e.w;let r=Math.random()*tot,pick=tb[0];
+  const tb=G.loadout.map(k=>({kind:'ammo',wep:k,amt:WEAPONS[k].pickupAmt,w:WEAPONS[k].pickupW}));
+  tb.push({kind:'planks',amt:BAL.pickups.planks.amt,w:BAL.pickups.planks.w},{kind:'fuse',amt:BAL.pickups.fuse.amt,w:BAL.pickups.fuse.w});
+  let tot=0;for(const e of tb)tot+=e.w;let r=Math.random()*tot,pick=tb[0];
   for(const e of tb){r-=e.w;if(r<=0){pick=e;break;}}
   const room=(Math.random()*ROOMS.length)|0;
   G.pickups.push({kind:pick.kind,wep:pick.wep,amt:pick.amt,x:ROOMS[room].ox+rand(120,760),y:rand(300,400),t:0});
 }
-function spawnBoss(){G.boss={room:(Math.random()*ROOMS.length)|0,hp:BOSS.hp,maxHp:BOSS.hp,attackT:BOSS.attackDur,attackDur:BOSS.attackDur,wob:rand(0,6.28),lunge:0,hitFlash:0};
-  setBanner('!! BOSS 來襲 !!',2.2);G.intermission=0;sfxAt(roomCx(G.boss.room),'boss');}
+function spawnBoss(){const B=NIGHT().boss;G.boss={room:(Math.random()*ROOMS.length)|0,hp:B.hp,maxHp:B.hp,attackT:B.attackDur,attackDur:B.attackDur,wob:rand(0,6.28),lunge:0,hitFlash:0};
+  setBanner('!! BOSS 來襲 !!',2.2);sfxAt(roomCx(G.boss.room),'boss');}
 
 /* ---------------- 粒子（血花 / 碎塊） ---------------- */
-function spawnParts(x,y,n,floorY,big){
+function spawnParts(x,y,n,floorY,big,colors){
   for(let i=0;i<n;i++){const gib=big&&Math.random()<0.6;
     G.parts.push({x,y,vx:rand(-240,240)*(big?1:0.5),vy:rand(big?-420:-200,-40),floorY,t:0,life:rand(0.5,1.0),
-      size:gib?rand(5,10):rand(2,4),c:gib?(Math.random()<0.5?'#edeff5':'#9097ac'):(Math.random()<0.7?'#b01018':'#6a0a10')});}
+      size:gib?rand(5,10):rand(2,4),c:colors?colors[(Math.random()*colors.length)|0]:gib?(Math.random()<0.5?'#edeff5':'#9097ac'):(Math.random()<0.7?'#b01018':'#6a0a10')});}
 }
+function spawnPlankBits(p){for(let i=0;i<8;i++)G.parts.push({x:p.x+rand(0,p.w),y:p.y+rand(p.h*0.2,p.h*0.8),vx:rand(-160,160),vy:rand(-260,-40),floorY:p.y+p.h,t:0,life:rand(0.5,0.9),size:rand(4,9),c:'#8a6a3a'});}
 
 /* ---------------- 傷害 / FSM 影響 ---------------- */
 const SHOOTABLE=t=>t.st!=='breaking'&&t.st!=='dead';
+const EXPLOSION_WEP={dmg:0,knockback:1.5};
+function explode(t){                       // 膨脹者爆炸：炸到其他怪，也炸到自己還貼著的門窗
+  const E=MONSTERS[t.kind].explode,c=mCenter(t);
+  G.fx.push({x:c.x,y:c.y,t:0,life:0.35,kind:'blast',r:E.r});G.shake=Math.max(G.shake,0.9);sfxAt(c.x,'boom');
+  spawnParts(c.x,c.y,16,mGeom(t).by,true,['#b8d070','#7a9a30','#b01018']);
+  if(t.adv<0.35){damagePortal(t.p,E.door);t.p._flash=0.35;}
+  EXPLOSION_WEP.dmg=E.dmg;
+  for(const id in G.threats){const o=G.threats[id];if(o!==t&&SHOOTABLE(o)){const oc=mCenter(o);if(dist(oc,c)<=E.r)hitMonster(o,EXPLOSION_WEP,false,oc.x,oc.y);}}
+}
 function killMonster(t,heavy){
-  const g=mGeom(t),c=mCenter(t);
-  t.st='dead';t.stT=0.45;G.score++;G.waveKills++;G.flash=0.25;
+  const g=mGeom(t),c=mCenter(t),M=MONSTERS[t.kind];
+  t.st='dead';t.stT=0.45;G.score++;G.scrap+=M.scrap;G.flash=0.25;
   G.hitstop=Math.max(G.hitstop,BAL.feel.hitstopKill*(heavy?1.6:1));G.shake=Math.max(G.shake,heavy?0.6:0.35);
-  spawnParts(c.x,c.y,Math.round(12*MONSTERS[t.kind].size),g.by,true);
-  sfxAt(c.x,'kill');checkWaveClear();
+  spawnParts(c.x,c.y,Math.round(12*M.size),g.by,true);
+  G.fx.push({x:c.x,y:c.y-30,t:0,life:0.8,kind:'text',text:'+'+M.scrap+' 零件'});
+  sfxAt(c.x,'kill');
+  if(M.explode)explode(t);
 }
 function hitMonster(t,wep,crit,hx,hy){
   if(!SHOOTABLE(t))return;
@@ -86,28 +131,30 @@ function hitMonster(t,wep,crit,hx,hy){
   t.hitRot=crit?-0.22:(hx<mGeom(t).cx?0.08:-0.08);            // 爆頭後仰；身體依命中側偏轉
   spawnParts(hx,hy,crit?7:4,mGeom(t).by,false);
   if(crit){sfx.crit();G.hitstop=Math.max(G.hitstop,BAL.feel.hitstopCrit);}
-  if(t.hp<=0){killMonster(t,wep.knockback>=1.2);return;}
+  if(t.hp<=0){killMonster(t,wep.knockback>=1.2);
+    if(wep.recover&&Math.random()<wep.recover){const s=G.weapons[wep.key];s.reserve=Math.min(wep.maxReserve,s.reserve+1);}   // 十字弓：回收箭矢
+    return;}
   if(!crit)sfx.hit();
   const kb=wep.knockback*MONSTERS[t.kind].kbResist;
   if(t.st==='approach'||t.st==='stagger'){
     t.adv=Math.max(0,t.adv-kb*0.18);                 // 擊退＝把接近進度往回推
-    if(kb>=0.8){t.st='stagger';t.stT=clamp(kb*0.4,0.25,1.1);sfx.stagger();}  // 重擊退＝硬直
+    if(kb>=0.8){t.stT=Math.max(t.st==='stagger'?t.stT:0,clamp(kb*0.4,0.25,1.1));t.st='stagger';sfx.stagger();}  // 重擊退＝硬直
   }
 }
 function hitBoss(wep,crit,hx,hy){const b=G.boss;b.hp-=wep.dmg*(crit?2:1);b.hitFlash=0.16;
   spawnParts(hx,hy,crit?7:4,bGeom(b).by,false);
   if(crit){sfx.crit();G.hitstop=Math.max(G.hitstop,BAL.feel.hitstopCrit);}else sfx.hit();
-  if(b.hp<=0){const c=bCenter();spawnParts(c.x,c.y,40,bGeom(b).by,true);G.boss=null;G.score+=5;G.flash=0.5;G.hitstop=0.12;G.shake=1;sfx.kill();G.intermission=2.5;setBanner('BOSS 擊殺！',2.5);}}
-function checkWaveClear(){if(G.boss)return;if(G.waveKills>=killsNeeded()){G.waveKills=0;G.intermission=3;setBanner('第 '+G.wave+' 波 清除',3);sfx.wave();}}
-function hurtPlayer(room){G.hearts--;G.flash=1;G.shake=1;sfxAt(roomCx(room),'hurt');blowoutCandles(room);if(G.hearts<=0){die();return true;}return false;}
+  if(b.hp<=0){const c=bCenter();spawnParts(c.x,c.y,40,bGeom(b).by,true);G.boss=null;G.score+=5;G.scrap+=BOSS.scrap;G.flash=0.5;G.hitstop=0.12;G.shake=1;sfx.kill();
+    G.fx.push({x:c.x,y:c.y-60,t:0,life:1.2,kind:'text',text:'+'+BOSS.scrap+' 零件'});setBanner('BOSS 擊殺！',2);}}
+function hurtPlayer(room,n){G.hearts-=n||1;G.flash=1;G.shake=1;sfxAt(roomCx(room),'hurt');blowoutCandles(room);if(G.hearts<=0){G.hearts=0;die();return true;}return false;}
 function blowoutCandles(room){for(const c of ROOMS[room].candles)c.lit=false;}
 
-/* 噪音：槍聲讓附近「破壞中」的怪更賣力（破門進度前進），距離越遠影響越小 */
+/* 噪音：槍聲讓附近「破壞中」的怪更賣力（門窗多受一點傷害），距離越遠影響越小 */
 function makeNoise(wx,amount){
   if(amount<=0)return;
   for(const id in G.threats){const t=G.threats[id];if(t.st!=='breaking')continue;
     const d=Math.abs(t.p.x+t.p.w/2-wx),k=1-d/BAL.noise.range;if(k<=0)continue;
-    t.breakT+=amount*BAL.noise.breakBoost*k;if(amount*k>0.3)t.noiseFlash=0.35;}
+    damagePortal(t.p,amount*BAL.noise.breakBoost*k*BAL.portal.breakDps);if(amount*k>0.3)t.noiseFlash=0.35;}
 }
 
 /* ---------------- 更新 ---------------- */
@@ -126,10 +173,27 @@ function updateBarricade(dt){
     G.barT=0;G.barPortal=null;return;}
   if(G.barPortal!==p){G.barPortal=p;G.barT=0;G.hammerT=0;}
   G.barT+=dt;G.hammerT-=dt;if(G.hammerT<=0){sfxAt(p.x+p.w/2,'hammer');G.hammerT=0.28;}
-  if(G.barT>=BAL.barricade.hold){p.boards++;G.planks--;G.barT=0;sfxAt(p.x+p.w/2,'barricade');}
+  if(G.barT>=BAL.barricade.hold){addBoardHp(p,BAL.barricade.boardHp);G.planks--;G.barT=0;sfxAt(p.x+p.w/2,'barricade');}
+}
+function updateTurrets(dt){
+  for(const i in G.turrets){const tu=G.turrets[i];tu.cd-=dt;tu.flash=Math.max(0,(tu.flash||0)-dt);if(tu.cd>0)continue;
+    let best=null;for(const id in G.threats){const t=G.threats[id];if(t.room===+i&&SHOOTABLE(t)&&(!best||t.adv>best.adv))best=t;}
+    const pos=turretPos(+i);
+    if(best){const c=mCenter(best);G.fx.push({kind:'tracer',x0:pos.x,y0:pos.y,x:c.x,y:c.y,t:0,life:0.08});hitMonster(best,TURRET,false,c.x,c.y);}
+    else if(G.boss&&G.boss.room===+i){const c=bCenter();G.fx.push({kind:'tracer',x0:pos.x,y0:pos.y,x:c.x,y:c.y,t:0,life:0.08});hitBoss(TURRET,false,c.x,c.y);}
+    else continue;
+    tu.cd=TURRET.rate;tu.flash=0.08;sfxAt(pos.x,'turret');}
+}
+function turretPos(i){return{x:ROOMS[i].ox+300,y:26};}
+/* 畏光者是否正被光照到：房間亮著，或準心手電筒照在牠身上 */
+function inLight(t){
+  if(isLitRoom(t.room))return true;
+  const m=mouseW(),c=t.st==='breaking'?{x:t.p.x+t.p.w/2,y:t.p.y+t.p.h/2}:mCenter(t);
+  return dist(m,c)<=BAL.light.flashR;
 }
 function update(dt){
   if(state!=='playing')return;
+  const N=NIGHT();
   G.time+=dt;G.shake=Math.max(0,G.shake-dt*6);G.flash=Math.max(0,G.flash-dt*3);G.recoil=Math.max(0,G.recoil-dt*7);
   G.fireCd=Math.max(0,G.fireCd-dt);G.emptyCd=Math.max(0,G.emptyCd-dt);G.meleeCd=Math.max(0,G.meleeCd-dt);
   if(G.bannerT>0){G.bannerT-=dt;if(G.bannerT<=0)G.banner='';}
@@ -140,43 +204,75 @@ function update(dt){
 
   // 電力：每間亮著的燈持續耗電；耗盡就全屋停電
   let lit=0;for(const r of ROOMS)if(r.lightOn)lit++;
-  if(lit){G.power-=lit*BAL.power.drainPerRoom*dt;if(G.power<=0){G.power=0;for(const r of ROOMS)r.lightOn=false;setBanner('停電！',1.8);sfx.powerDown();}}
+  if(lit){G.power-=lit*BAL.power.drainPerRoom*(G.generator?BAL.power.generatorDrain:1)*dt;
+    if(G.power<=0){G.power=0;for(const r of ROOMS)r.lightOn=false;setBanner('停電！',1.8);sfx.powerDown();}}
+  // 暴雨夜：不定時閃電，短暫照亮全屋
+  G.lightning=Math.max(0,G.lightning-dt);
+  if(N.theme==='storm'){G.lightningT-=dt;if(G.lightningT<=0){G.lightning=0.3;G.lightningT=rand(BAL.storm.lightning[0],BAL.storm.lightning[1]);sfx.thunder();}}
 
   for(const p of G.pickups)p.t+=dt;
+  for(const p of PORTALS)if(p._flash>0)p._flash-=dt;
   for(let i=G.fx.length-1;i>=0;i--){G.fx[i].t+=dt;if(G.fx[i].t>G.fx[i].life)G.fx.splice(i,1);}
   for(let i=G.parts.length-1;i>=0;i--){const q=G.parts[i];q.t+=dt;if(q.t>q.life){G.parts.splice(i,1);continue;}
     if(q.y<q.floorY||q.vy<0){q.vy+=1100*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;if(q.y>=q.floorY&&q.vy>0){q.y=q.floorY;q.vy=0;q.vx=0;}}}
 
-  if(G.intermission>0){G.intermission-=dt;if(G.intermission<=0){G.wave++;if(G.wave%BOSS.everyWaves===0)spawnBoss();}return;}
+  if(G.intermission>0){G.intermission-=dt;if(G.intermission<=0&&G.ending){saveRecordAtDawn();}return;}
+
+  // 夜晚時鐘 / 天亮
+  if(!G.dawn){
+    G.nightT-=dt;
+    if(N.boss&&!G.bossDone&&G.nightT<=N.duration*0.6){spawnBoss();G.bossDone=true;}
+    if(G.nightT<=0){G.nightT=0;G.dawn=true;
+      for(const id in G.threats)if(G.threats[id].st==='breaking')delete G.threats[id];   // 門外的怪隨天亮退去
+      if(G.boss||Object.keys(G.threats).length)setBanner('天快亮了 — 清掉屋裡的怪',2.2);}
+  }else if(!G.boss&&!Object.keys(G.threats).length){G.ending=true;G.intermission=2.6;setBanner('天亮了',2.6);sfx.wave();return;}
 
   if(G.boss){const b=G.boss;b.attackT-=dt;b.lunge=Math.max(0,b.lunge-dt*4);b.hitFlash=Math.max(0,b.hitFlash-dt);
     if(b.attackT<=0){b.lunge=1;b.attackT=b.attackDur;if(hurtPlayer(b.room))return;}}
-  else{G.spawnT-=dt;if(G.spawnT<=0){spawnThreat();G.spawnT=clamp(4.2-G.time*0.05,1.6,4.2)+rand(0,1.2);}if(Math.random()<dt/BAL.pickups.every)spawnPickup();}
+  else if(!G.dawn){G.spawnT-=dt;if(G.spawnT<=0){spawnThreat();G.spawnT=rand(N.spawn[0],N.spawn[1]);}}
+  if(!G.dawn&&Math.random()<dt/BAL.pickups.every)spawnPickup();
+  updateTurrets(dt);
 
-  for(const id in G.threats){const t=G.threats[id],p=t.p;
+  for(const id in G.threats){const t=G.threats[id],p=t.p,M=MONSTERS[t.kind];
     t.hitFlash=Math.max(0,t.hitFlash-dt);t.noiseFlash=Math.max(0,t.noiseFlash-dt);t.hitRot*=Math.max(0,1-dt*9);
+    t.frozen=!!M.photophobic&&t.st!=='dead'&&inLight(t);
     switch(t.st){
       case'breaking':
-        t.breakT+=dt*(ROOMS[t.room].lightOn?BAL.light.breakMul:1);      // 亮燈的房間破門較慢
-        t.thudT-=dt;if(t.thudT<=0){sfxAt(p.x+p.w/2,'thud');t.thudT=lerp(0.95,0.4,clamp(t.breakT/t.breakDur,0,1));}
-        if(t.breakT>=t.breakDur){
-          if(p.boards>0){p.boards--;t.breakT=t.breakDur*(1-BAL.barricade.boardTime);sfxAt(p.x+p.w/2,'crack');spawnPlankBits(p);}  // 先拆一片木板
-          else{t.st='enter';t.stT=0.45;sfxAt(p.x+p.w/2,'breach');}
-        }break;
+        if(t.frozen){t.litT+=dt;if(t.litT>=M.photophobic.flee){delete G.threats[id];G.fx.push({x:p.x+p.w/2,y:p.y+20,t:0,life:0.9,kind:'text',text:'畏光者逃走了'});}break;}
+        damagePortal(p,dt*BAL.portal.breakDps*M.breakMul*N.dmgMul*(ROOMS[t.room].lightOn?BAL.light.breakMul:1));   // 亮燈的房間破門較慢
+        t.thudT-=dt;if(t.thudT<=0){const left=(p.hp+p.boardHp)/(portalMax(p)+p.boardHp+0.01);
+          SND.gain=N.theme==='storm'?BAL.storm.thudVol:1;sfxAt(p.x+p.w/2,'thud');SND.gain=1;t.thudT=lerp(0.4,0.95,clamp(left,0,1));}
+        if(p.broken&&p.boardHp<=0){t.st='enter';t.stT=0.45;sfxAt(p.x+p.w/2,'breach');
+          if(p.trapArmed){p.trapArmed=false;sfxAt(p.x+p.w/2,'trap');t.hp-=BAL.portal.trapDmg;t.st='stagger';t.stT=BAL.portal.trapStun;if(t.hp<=0)killMonster(t,true);}}   // 捕獸夾
+        break;
       case'enter':t.stT-=dt;if(t.stT<=0)t.st='approach';break;
-      case'approach':t.adv+=dt*t.advSpeed;if(t.adv>=1){t.st='attack';t.stT=0.4;if(hurtPlayer(t.room))return;}break;
+      case'approach':
+        if(t.frozen)break;
+        t.adv+=dt*t.advSpeed;
+        if(M.scream){t.screamT-=dt;if(t.screamT<=0){t.screamT=M.scream.every;doScream(t);}}
+        if(t.adv>=1){
+          if(M.explode){t.st='dead';t.stT=0.3;explode(t);if(hurtPlayer(t.room,M.explode.hearts))return;}
+          else{t.st='attack';t.stT=0.4;if(hurtPlayer(t.room))return;}}
+        break;
       case'stagger':t.stT-=dt;if(t.stT<=0)t.st='approach';break;
       case'attack':t.stT-=dt;if(t.stT<=0)delete G.threats[id];break;
       case'dead':t.stT-=dt;if(t.stT<=0)delete G.threats[id];break;
     }}
 }
-function spawnPlankBits(p){for(let i=0;i<8;i++)G.parts.push({x:p.x+rand(0,p.w),y:p.y+rand(p.h*0.2,p.h*0.8),vx:rand(-160,160),vy:rand(-260,-40),floorY:p.y+p.h,t:0,life:rand(0.5,0.9),size:rand(4,9),c:'#8a6a3a'});}
+function doScream(t){const S=MONSTERS[t.kind].scream,c=mCenter(t);
+  G.fx.push({x:c.x,y:c.y-40,t:0,life:0.5,kind:'blast',r:220});sfxAt(c.x,'scream');
+  for(const id in G.threats){const o=G.threats[id];if(o.st==='breaking'){damagePortal(o.p,S.dmg);o.noiseFlash=0.35;}}}
+function saveRecordAtDawn(){
+  saveRecord(G.night);
+  if(G.night>=NIGHTS.length)state='victory';else startDay();
+}
 
 /* ---------------- 互動 / 射擊（mx,my 為螢幕座標） ---------------- */
 function onClick(mx,my){
-  if(state==='title'){audio();newGame();state='playing';return;}
-  if(state==='gameover'){newGame();state='playing';return;}
+  if(state==='title'){audio();newGame();return;}
+  if(state==='gameover'||state==='victory'){newGame();return;}
   if(state==='paused'){pauseClick(mx,my);return;}
+  if(state==='day'){dayClick(mx,my);return;}
   if(my>460){bottomClick(mx,my);return;}
   const wx=mx+G.camX;
   for(const r of ROOMS){
@@ -195,18 +291,21 @@ function takePickup(pk){
 }
 function tryFire(){if(state!=='playing'||G.reloading>0||G.fireCd>0)return false;const s=wpState();if(s.mag<=0){if(G.emptyCd<=0){sfx.empty();G.emptyCd=0.45;}return false;}
   s.mag--;G.fireCd=wpDef().fireRate;sfx[wpDef().snd]();G.shake=Math.max(G.shake,wpDef().shake);G.recoil=Math.min(1.4,G.recoil+wpDef().shake*1.6);return true;}
-function attemptShot(wx,wy){if(!tryFire())return;resolveShot(wx,wy);makeNoise(wx,wpDef().noise);}
-function resolveShot(wx,wy){
-  const wep=wpDef(),pt={x:wx,y:wy};
+function attemptShot(wx,wy){if(!tryFire())return;const wep=wpDef();resolveShot(wx,wy,wep);makeNoise(wx,wep.noise);}
+function resolveShot(wx,wy,wep){
+  const pt={x:wx,y:wy};
   if(wep.spread>0){
     G.fx.push({x:wx,y:wy,t:0,life:0.22,kind:'blast',r:wep.spread});
     for(const id in G.threats){const t=G.threats[id];if(SHOOTABLE(t)){const c=mCenter(t);if(dist(c,pt)<=wep.spread)hitMonster(t,wep,inBox(wx,wy,headBox(t)),c.x,c.y);}}
     if(G.boss){const c=bCenter();if(dist(c,pt)<=wep.spread)hitBoss(wep,inBox(wx,wy,bHead()),c.x,c.y);}
-  }else{
-    G.fx.push({x:wx,y:wy,t:0,life:0.1,kind:'spark'});
-    for(const id in G.threats){const t=G.threats[id];if(SHOOTABLE(t)&&inBox(wx,wy,mBox(t))){hitMonster(t,wep,inBox(wx,wy,headBox(t)),wx,wy);return;}}
-    if(G.boss&&inBox(wx,wy,bBox(G.boss)))hitBoss(wep,inBox(wx,wy,bHead()),wx,wy);
+    return;
   }
+  G.fx.push({x:wx,y:wy,t:0,life:0.1,kind:'spark'});
+  let hit=false;
+  for(const id in G.threats){const t=G.threats[id];if(SHOOTABLE(t)&&inBox(wx,wy,mBox(t))){hitMonster(t,wep,inBox(wx,wy,headBox(t)),wx,wy);hit=true;if(!wep.pierce)return;}}
+  if(G.boss&&inBox(wx,wy,bBox(G.boss))){hitBoss(wep,inBox(wx,wy,bHead()),wx,wy);hit=true;}
+  // 釘槍：沒打到怪而打在門窗上＝補木板耐久（不耗木板；已闖入的門窗不能補）
+  if(!hit&&wep.nail){const p=portalAt(wx,wy);if(p){const t=G.threats[p.id];if(!t||t.st==='breaking'){addBoardHp(p,wep.nail);G.fx.push({x:wx,y:wy,t:0,life:0.25,kind:'nail'});}}}
 }
 /* 近戰推擊：無聲、不耗彈，把畫面內已靠近的怪推回並打出硬直 */
 function doMelee(){

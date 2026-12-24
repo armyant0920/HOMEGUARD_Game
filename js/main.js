@@ -71,4 +71,7 @@ window.addEventListener('keydown',e=>{
     const cur=G.camTo!==null?roomAt(G.camTo+W/2):viewRoom(),d=e.key==='ArrowRight'?1:-1;
     G.camTo=ROOMS[clamp(cur+d,0,ROOMS.length-1)].ox;}
 });
-newGame();state='title';requestAnimationFrame(loop);
+/* 開機：建立像素造型，並讓守家模式預設就用貼圖（玩家自己存過貼圖的話以玩家的為準） */
+PX.buildMonsters();window.HOUSE_MODS=PX.houseModules();
+if(!SPRITES_USER)loadSpriteSet(window.HG_DEFAULT_SPRITES);
+newGame('house');state='title';requestAnimationFrame(loop);

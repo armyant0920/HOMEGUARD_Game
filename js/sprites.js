@@ -15,7 +15,8 @@
    缺該動作→退回 idle；連 idle 都沒有→退回程序化手繪。 */
 let USE_SPRITE=false;
 const SPRITESET={modules:{}};   // modules[name]={cell,anchor,fps,scale,slots:{trigger:{imgs:[Image]}}}
-function loadSpriteSet(obj){
+let SPRITES_USER=false;   // true＝玩家自己存的貼圖（編輯器「存本機」或匯入檔），不套用內建的像素造型
+function loadSpriteSet(obj,user){
   if(!obj)return false;
   const src=obj.modules||obj.kinds;             // v2 modules / v1 kinds
   if(!src)return false;
@@ -28,12 +29,13 @@ function loadSpriteSet(obj){
     for(const a of list){const slot=a.trigger;if(!slot||slot==='none'||nm.slots[slot])continue;
       const imgs=(a.frames||[]).map(u=>{const im=new Image();im.src=u;return im;});if(imgs.length){nm.slots[slot]={imgs};any=true;}}
     modules[id]=nm;}
-  if(any){SPRITESET.modules=modules;USE_SPRITE=true;}
+  if(any){if(user)SPRITES_USER=true;else if(window.HOUSE_MODS)Object.assign(modules,window.HOUSE_MODS);   // 內建怪物改用像素引擎畫的新造型
+    SPRITESET.modules=modules;USE_SPRITE=true;}
   return any;
 }
 function hasSprites(){return Object.keys(SPRITESET.modules).length>0;}
-function loadSpritesFromLS(){try{const s=localStorage.getItem('homeguard_sprites');if(s)return loadSpriteSet(JSON.parse(s));}catch(e){}return false;}
-function loadSpritesFromFile(file){const fr=new FileReader();fr.onload=()=>{try{loadSpriteSet(JSON.parse(fr.result));}catch(e){alert('貼圖檔解析失敗：'+e.message);}};fr.readAsText(file);}
+function loadSpritesFromLS(){try{const s=localStorage.getItem('homeguard_sprites');if(s)return loadSpriteSet(JSON.parse(s),true);}catch(e){}return false;}
+function loadSpritesFromFile(file){const fr=new FileReader();fr.onload=()=>{try{loadSpriteSet(JSON.parse(fr.result),true);}catch(e){alert('貼圖檔解析失敗：'+e.message);}};fr.readAsText(file);}
 if(!loadSpritesFromLS()&&location.protocol!=='file:'){fetch('monsters.json').then(r=>r.ok?r.json():null).then(j=>{if(j)loadSpriteSet(j);}).catch(()=>{});}
 
 /* FSM 狀態 → 動作 trigger */
@@ -50,7 +52,7 @@ function pickFrame(module,slot,animPos,once){
   if(!s||!s.imgs.length)return null;                          // idle 也沒有→退回手繪
   const n=s.imgs.length;
   const idx=once?clamp(Math.floor(animPos*n),0,n-1):Math.floor(animPos*(m.fps||8))%n;
-  const im=s.imgs[idx];return(im&&im.complete&&im.naturalWidth)?{im,m}:null;
+  const im=s.imgs[idx];return(im&&im.width&&(im.complete===undefined||(im.complete&&im.naturalWidth)))?{im,m}:null;   // Image 或 canvas 都可以
 }
 /* 在已 translate 到(腳,by) 的座標系畫貼圖；成功回 true。by_s=該怪縮放 g.s */
 function drawKindSprite(module,slot,animPos,once,by_s){

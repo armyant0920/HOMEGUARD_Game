@@ -80,7 +80,7 @@ const ASPR={};
     const j=P.jaw||0;ell(b,hx,hy+3,4.4,1.2+j*2.6,8);teeth(b,hx-4,hx+4.4,hy+1.8-j,2,1,9,2.2);
     tri(b,hx-6,hy+2,hx-3.5,hy+3,hx-6.5,hy+7+j*2,9);tri(b,hx+6,hy+2,hx+3.5,hy+3,hx+6.5,hy+7+j*2,9);
     return{head:{x:hx,y:hy,r:7}};}
-  function buildCrawler(){const pal=PAL.crawler,w=84,h=46,out={},mk=P=>{const b=buf(w,h);return frameOf(b,pal,crawler(b,P));};
+  function buildCrawler(pal){pal=pal||PAL.crawler;const w=84,h=46,out={},mk=P=>{const b=buf(w,h);return frameOf(b,pal,crawler(b,P));};
     out.walk=[];for(let i=0;i<6;i++){const s=Math.sin(i/6*TAU);out.walk.push(mk({legs:[Math.max(0,s),Math.max(0,-s)],sway:s*1.2,jaw:0.2}));}
     out.attack=[mk({rear:0.5,jaw:0.6}),mk({rear:1,jaw:1}),mk({rear:0.2,jaw:1,legs:[1,1]}),mk({rear:0,jaw:0.4})];
     out.hurt=[mk({rear:0.4,sway:-3,jaw:0.9}),mk({rear:0.4,sway:3,jaw:0.9})];
@@ -113,10 +113,67 @@ const ASPR={};
     out.death=[0,1,2].map(i=>{const u=(i+1)/3;return mk({crouch:u*BS.leg*0.6,lean:-u*8,tilt:u*5,hx:-u*5,hy:u*9,maw:1-u*0.5,squash:u*5,fl:{x:-u*6,y:0},fr:{x:u*6,y:0},al:{x:-14-u*6,y:A*0.7+u*6,bend:8},ar:{x:14+u*6,y:A*0.5+u*12,bend:8}});});
     for(const u of[0,1]){const b=buf(w,h);heap(b,{chest:40,leg:30,legR:9,armR:8,head:12},pal,u);out.death.push(frameOf(b,pal,null));}
     return out;}
+  /* ---------- 新增的調色盤 ---------- */
+  PAL.climber=PX.hexs([null,'#0a1014','#3e5a66','#6e96a2','#b4d6dc','#2a4450','#4a7482','#7aa4b0','#30060c','#e8f6f8','#ffd23a','#fff2a0','#8e1018','#1c2e36','#30505c','#527a88']);
+  PAL.sniper =PX.hexs([null,'#120c1a','#6a5a86','#a494c0','#dcd2ee','#4a3a66','#7a6a9a','#b0a2cc','#2a0620','#f6f0ff','#40e0ff','#c8f8ff','#8e1038','#3a2e52','#54466e','#8272a0']);
+  PAL.hive   =PX.hexs([null,'#0e0810','#6a2c44','#a4506a','#dc8ea0','#3a1830','#5a2848','#8a4468','#1c0210','#f6ece0','#ffd23a','#fff6b0','#b01030','#2a1020','#46203a','#723456']);
+  PAL.prop   =PX.hexs([null,'#0b0a10','#4a3626','#7a5a3c','#a8845a','#6a1a14','#a82a1e','#e0503a','#16161c','#e8e8f0','#ffd23a','#fff2a0','#2a2e38','#3a404e','#5c6474','#8a94a6']);
+  SP.sniper={leg:21,torso:15,hipW:3.6,stance:5,shW:7.2,chest:6.2,belly:4.6,legR:2.3,armR:1.9,hand:2.1,claws:2.6,head:6.6,headW:0.86,neck:5,neckR:1.7,hunch:1,jaw:2,
+    torsoFx(b,cx,cy,hx,hy,P){for(let k=0;k<4;k++)tri(b,cx-5+k*3.2,cy+1,cx-3+k*3.2,cy+1,cx-4+k*3.2,cy-5-(k%2)*2,9);}};       // 背上一排骨刺（牠射的就是這個）
+  FACE.sniper=function(b,x,y,S,P){const j=P.jaw||0;ell(b,x,y-0.5,4.2,3.6,13);ell(b,x,y-0.5,3.2,2.8,1);ell(b,x,y-0.5,2.4,2.1,10);ell(b,x-0.6,y-1.1,1,1,11);rectf(b,x-0.5,y-2.4,1,4,1);   // 獨眼
+    ell(b,x,y+4,1.4,0.8+j*1.6,8);};
+  KIT.sniper={armY:13,lift:2.6,sway:1.4};
+  /* 巢母的部位 */
+  function tentacle(b,sway,len,bend,tipOpen){const ox=b.w/2,gy=b.h-3,n=16,pts=[];
+    for(let i=0;i<=n;i++){const k=i/n,y=gy-k*len,x=ox+Math.sin(k*3.2+sway)*7*k+bend*k*k*18;pts.push([x,y,7.2-k*5]);}
+    for(let i=0;i<n;i++)caps(b,pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1],pts[i][2]+1,pts[i+1][2]+1,1);
+    for(let i=0;i<n;i++)caps(b,pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1],pts[i][2],pts[i+1][2],2);
+    for(let i=0;i<n;i++)caps(b,pts[i][0]-1.2,pts[i][1],pts[i+1][0]-1.2,pts[i+1][1],pts[i][2]*0.55,pts[i+1][2]*0.55,3);
+    for(let i=1;i<n;i+=2){const p=pts[i];ell(b,p[0]+p[2]*0.5,p[1],1.5,1.5,1);ell(b,p[0]+p[2]*0.5,p[1],0.9,0.9,4);}                    // 吸盤
+    const t=pts[n],o=tipOpen?3.4:1.2;tri(b,t[0]-o,t[1],t[0]-0.4,t[1]-1,t[0]-o-1,t[1]-8,9);tri(b,t[0]+o,t[1],t[0]+0.4,t[1]-1,t[0]+o+1,t[1]-8,9);if(tipOpen)ell(b,t[0],t[1]-2,1.6,2,12);
+    ell(b,ox,gy,10,2.4,1);ell(b,ox,gy,8.5,1.6,13);return{head:{x:t[0],y:t[1]-3,r:5}};}
+  function buildHive(){const pal=PAL.hive,W2=64,H2=112,mk=(fn)=>{const b=buf(W2,H2);return frameOf(b,pal,fn(b));},T={};
+    T.rise=[0.2,0.5,0.8].map(k=>mk(b=>tentacle(b,0,78*k,0,false)));
+    T.walk=[];for(let i=0;i<8;i++)T.walk.push(mk(b=>tentacle(b,i/8*TAU,78,Math.sin(i/8*TAU)*0.12,false)));
+    T.attack=[mk(b=>tentacle(b,0.5,90,-0.5,true)),mk(b=>tentacle(b,1.2,98,-0.8,true)),mk(b=>tentacle(b,0,70,1.1,true)),mk(b=>tentacle(b,0.4,74,0.5,false))];
+    T.hurt=[mk(b=>tentacle(b,2,70,-0.7,true)),mk(b=>tentacle(b,4,70,0.7,true))];
+    T.death=[0.8,0.55,0.3,0.12,0.05].map((k,i)=>mk(b=>tentacle(b,i,78*k,0.6,i<2)));
+    ASPR.tentacle=T;
+    // 尖刺：從地板竄出的骨刺叢，分四個生長階段
+    const S={},sp=(g,stab)=>{const b=buf(56,60),ox=28,gy=57;ell(b,ox,gy,22,2.6,1);ell(b,ox,gy,20,1.8,13);
+      for(const[dx,hh,w]of[[-13,0.6,4],[-5,0.9,5],[4,1,5.5],[12,0.7,4.5],[-18,0.35,3],[18,0.4,3]]){const h=hh*g*(stab?50:40);if(h<2)continue;
+        tri(b,ox+dx-w-1,gy,ox+dx+w+1,gy,ox+dx+dx*0.12,gy-h-2,1);tri(b,ox+dx-w,gy,ox+dx+w,gy,ox+dx+dx*0.12,gy-h,9);tri(b,ox+dx,gy,ox+dx+w,gy,ox+dx+dx*0.12,gy-h,15);if(stab)line(b,ox+dx+dx*0.12,gy-h,ox+dx+dx*0.12,gy-h+5,12);}
+      return frameOf(b,pal,{head:{x:ox,y:gy-18*g,r:9}});};
+    S.walk=[sp(0.25),sp(0.45),sp(0.7),sp(0.9)];S.attack=[sp(0.9),sp(1),sp(1.25,true),sp(0.8)];S.hurt=[sp(0.5),sp(0.5)];S.death=[sp(0.6),sp(0.4),sp(0.25),sp(0.12),sp(0.05)];
+    ASPR.spike=S;
+    // 巢母之眼：長在後牆上的一大團肉，中央一隻巨眼
+    const C={},core=(open,look,hurt)=>{const b=buf(150,118),cx=75,cy=60;
+      for(const[a,l]of[[-2.6,50],[-2.0,58],[-1.2,60],[-0.5,52],[0.3,44],[2.9,46],[3.5,40]]){const ex=cx+Math.cos(a)*l,ey=cy+Math.sin(a)*l*0.8;caps(b,cx,cy,ex,ey,8,3,1);caps(b,cx,cy,ex,ey,6.5,2,13);caps(b,cx-1,cy-1,ex-1,ey-1,3.6,1,14);}
+      sEll(b,cx,cy,42,36,2);for(const[px,py,pr]of[[-28,-16,6],[26,-20,5],[-30,14,5],[30,16,6.5],[0,-30,4]])sEll(b,cx+px,cy+py,pr,pr,5);
+      ell(b,cx,cy,27,23,1);ell(b,cx,cy,25,21,8);
+      if(open>0.1){const ry=19*open;ell(b,cx,cy,23,ry,9);for(let k=0;k<6;k++)line(b,cx+Math.cos(k)*22,cy+Math.sin(k*1.7)*ry*0.8,cx+Math.cos(k)*11,cy+Math.sin(k*1.7)*ry*0.4,12);
+        const ix=cx+look*6;ell(b,ix,cy,11,Math.min(11,ry*0.9),hurt?12:10);ell(b,ix,cy,4.6,Math.min(8,ry*0.7),1);ell(b,ix-3,cy-3,2,2,11);}
+      else{for(let k=-4;k<=4;k++)line(b,cx+k*5,cy-2,cx+k*5,cy+3,13);line(b,cx-23,cy,cx+23,cy,1);}
+      return frameOf(b,pal,{head:{x:cx,y:cy,r:22},weak:open>0.6?{x:cx,y:cy,r:24}:null});};
+    C.walk=[core(0,0),core(0,0),core(0.12,0),core(0,0)];C.roar=[core(1,-1),core(1,0),core(1,1),core(1,0)];C.attack=[core(0.4,0),core(0.7,0),core(1,0),core(0.4,0)];C.hurt=[core(1,0,true),core(0.8,0,true)];
+    C.death=[core(1,0,true),core(0.6,0,true),core(0.3,0,true),core(0,0),core(0,0)];
+    for(const f of C.walk.concat(C.roar,C.attack,C.hurt,C.death)){f.ay=f.h/2+36;}   // 錨點放在眼睛下方，讓它貼在牆上而不是站在地上
+    ASPR.core=C;}
+  /* 場景物件 */
+  function buildProps(){const pal=PAL.prop,P={};const one=(w,h,fn)=>{const b=buf(w,h);fn(b,w/2,h-3);return frameOf(b,pal,null);};
+    P.cover=[one(84,44,(b,ox,gy)=>{rectf(b,ox-34,gy-27,68,4,1);PX.sCaps(b,ox-30,gy-25,ox+30,gy-25,3.4,3.4,2);rectf(b,ox-31,gy-22,62,20,1);rectf(b,ox-30,gy-22,60,19,2);rectf(b,ox-30,gy-22,60,3,3);for(let k=0;k<5;k++)rectf(b,ox-30+k*12,gy-22,1,19,1);rectf(b,ox-26,gy-3,6,4,1);rectf(b,ox+20,gy-3,6,4,1);}),     // 翻倒的桌子
+      one(84,44,(b,ox,gy)=>{rectf(b,ox-31,gy-14,30,12,1);rectf(b,ox-30,gy-13,28,11,2);rectf(b,ox+6,gy-9,22,7,1);rectf(b,ox+7,gy-8,20,6,2);for(let k=0;k<6;k++)rectf(b,ox-24+k*9,gy-4-(k%3)*3,5,3,3);})];   // 打爛後
+    P.barrel=[one(30,40,(b,ox,gy)=>{PX.sCaps(b,ox,gy-24,ox,gy-5,7.6,7.6,5);rectf(b,ox-8,gy-22,16,2,12);rectf(b,ox-8,gy-9,16,2,12);ell(b,ox,gy-26,7.6,2.6,1);ell(b,ox,gy-26,6.4,1.8,6);tri(b,ox-3,gy-12,ox+3,gy-12,ox,gy-19,10);})];
+    P.crate=[one(36,32,(b,ox,gy)=>{rectf(b,ox-12,gy-19,24,19,1);rectf(b,ox-11,gy-18,22,17,2);rectf(b,ox-11,gy-18,22,2,4);rectf(b,ox-11,gy-10,22,1,1);line(b,ox-11,gy-18,ox+10,gy-2,3);rectf(b,ox-2,gy-12,4,4,10);}),
+      one(36,32,(b,ox,gy)=>{rectf(b,ox-12,gy-6,24,6,1);rectf(b,ox-11,gy-5,22,4,2);rectf(b,ox-15,gy-9,8,3,3);rectf(b,ox+8,gy-8,8,3,3);})];
+    P.gen=[one(44,48,(b,ox,gy)=>{rectf(b,ox-16,gy-32,32,32,1);rectf(b,ox-15,gy-31,30,30,13);rectf(b,ox-15,gy-31,30,3,15);rectf(b,ox-11,gy-25,14,10,8);rectf(b,ox+6,gy-25,6,4,10);rectf(b,ox+6,gy-18,6,3,7);for(let k=0;k<4;k++)rectf(b,ox-11+k*6,gy-11,3,7,12);rectf(b,ox-4,gy-38,4,7,14);}),
+      one(44,48,(b,ox,gy)=>{rectf(b,ox-16,gy-18,32,18,1);rectf(b,ox-15,gy-17,30,16,12);rectf(b,ox-10,gy-22,12,6,13);for(let k=0;k<5;k++)rectf(b,ox-12+k*6,gy-6-(k%2)*4,4,3,8);})];
+    ASPR.prop=P;}
   /* ---------- 組裝 ---------- */
   PX.buildMonsters=function(){
     ASPR.shambler=buildHumanoid('shambler',76,84);ASPR.runner=buildHumanoid('runner',76,84);ASPR.spitter=buildHumanoid('spitter',76,84);
     ASPR.bloater=buildHumanoid('bloater',84,84);ASPR.brute=buildHumanoid('brute',132,112);ASPR.crawler=buildCrawler();ASPR.boss=buildBoss();
+    ASPR.climber=buildCrawler(PAL.climber);ASPR.sniper=buildHumanoid('sniper',76,84);buildHive();buildProps();
     // 吐酸者專屬：鼓起酸囊 → 吐
     const k=KIT.spitter,S=SP.spitter,mk=P=>{const b=buf(76,84);return frameOf(b,PAL.spitter,humanoid(b,S,P,FACE.spitter));};
     ASPR.spitter.spit=[mk({crouch:1,lean:-1.5,hy:-2,jaw:0.3,pulse:1.6,al:{x:-3,y:10},ar:{x:3,y:10}}),mk({crouch:2,lean:-2.5,hy:-3.5,jaw:0.6,pulse:2.4,al:{x:-5,y:6},ar:{x:5,y:6}}),mk({crouch:3,lean:2,hy:2.5,jaw:1,pulse:0,al:{x:-6,y:13},ar:{x:6,y:13}})];
@@ -125,4 +182,12 @@ const ASPR={};
     ASPR.runner.leap=[mr({lift:6,crouch:6,lean:2,hy:1,jaw:1,arm2:1,fl:{x:-2,y:5},fr:{x:2,y:5},al:{x:-9,y:-9,bend:3,big:1.3},ar:{x:9,y:-9,bend:3,big:1.3}}),mr({lift:10,crouch:3,lean:3,hy:2,jaw:1,arm2:-1,fl:{x:-3,y:8},fr:{x:3,y:3},al:{x:4,y:5,bend:6,big:1.8},ar:{x:-4,y:5,bend:6,big:1.8}})];
     for(const kd in ASPR)for(const an in ASPR[kd])for(const f of ASPR[kd][an])if(!f.f)f.f=PX.flashOf(f.c);
   };
+  /* 把像素造型也給守家模式用：轉成 js/sprites.js 的外型模組格式（idle=行走循環、attack、dead）。
+     scale 讓造型的身高對上守家模式的判定框（60 單位高）。 */
+  PX.houseModules=function(){
+    const map={normal:['shambler',1.38],fast:['runner',1.34],brute:['brute',1.28],spitter:['spitter',1.34],bloater:['bloater',1.3],crawler:['crawler',0.86],boss:['boss',1.36]},out={};
+    for(const k in map){const S=ASPR[map[k][0]],f=S.walk[0];
+      out[k]={cell:{w:f.w,h:f.h},anchor:{x:0.5,y:f.ay/f.h},fps:8,scale:map[k][1],slots:{idle:{imgs:S.walk.map(x=>x.c)},attack:{imgs:[S.attack[2].c]},dead:{imgs:S.death.map(x=>x.c)}}};}
+    return out;};
+
 })();

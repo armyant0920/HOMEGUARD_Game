@@ -6,14 +6,19 @@ window.HG_DATA=window.HG_DATA||{};
 HG_DATA.route={
   rows:7,
   types:{
-    defend:{name:'守夜',icon:'守',color:'#7fa8d8',w:30,fromRow:1,desc:'撐到天亮。'},
-    search:{name:'搜索',icon:'搜',color:'#ffd24a',w:20,fromRow:1,desc:'找齊物資就能走。對搜索點按住右鍵翻找，怪會一直來。'},
-    repair:{name:'修復',icon:'修',color:'#7fe0c0',w:16,fromRow:2,desc:'邊守邊修：對目標按住右鍵，修好才能走。'},
-    elite :{name:'菁英',icon:'菁',color:'#ff7050',w:15,fromRow:3,desc:'會出現帶詞綴的強怪（裝甲／狂暴／隱形）。獎勵一個武器配件。'},
-    camp  :{name:'營地',icon:'營',color:'#9cff7a',w:11,fromRow:3,desc:'沒有戰鬥。休息回血，或整備裝備。'},
-    shop  :{name:'商人',icon:'商',color:'#d8a850',w:11,fromRow:2,desc:'沒有戰鬥。用零件換武器、彈藥、補給。'},
+    defend:{name:'守夜',icon:'守',color:'#7fa8d8',w:30,fromRow:1,desc:'撐過三波。'},
+    search:{name:'搜索',icon:'搜',color:'#ffd24a',w:20,fromRow:1,desc:'場上有三個物資箱，邊打邊把它們打開（每個都有東西）。全部打開、清完怪才能走。'},
+    repair:{name:'護衛',icon:'護',color:'#7fe0c0',w:16,fromRow:2,desc:'保護房間中央的發電機：有些怪會去打它而不是打你。守住的話備彈回滿。'},
+    elite :{name:'菁英',icon:'菁',color:'#ff7050',w:15,fromRow:3,desc:'會出現帶星號的強怪（裝甲／狂暴／隱形）。清完可以選兩次強化。'},
+    camp  :{name:'營地',icon:'營',color:'#9cff7a',w:11,fromRow:3,desc:'沒有戰鬥。休息回血、整備（三選一強化）、或補彈藥。'},
+    shop  :{name:'商人',icon:'商',color:'#d8a850',w:11,fromRow:2,desc:'沒有戰鬥。用零件換武器、強化、補給。'},
     boss  :{name:'BOSS',icon:'王',color:'#ff2020',w:0, fromRow:99,desc:'路線終點。'},
   },
+  bosses:{maw:{name:'巨口',desc:'蓄力重砸可用重擊打斷；咆哮時射牠體內發光的核心。'},hive:{name:'巢母',desc:'整個房間都是牠的身體。打觸手和尖刺扣共同血條，逼牠睜眼後集火眼睛。'}},
+  /* 波次產生器：cost 每隻怪的成本｜from 第幾排開始出現｜max 單一批的上限｜budget＝[基礎, 每排加多少, 每波加多少] */
+  waveGen:{cost:{shambler:1,runner:1.5,crawler:0.6,spitter:2.2,climber:1.6,bloater:2.2,sniper:2.6,brute:6},
+    from:{shambler:1,runner:1,crawler:2,climber:2,spitter:3,sniper:3,bloater:4,brute:5},
+    max:{spitter:2,sniper:2,bloater:3,brute:2,climber:4,crawler:8},budget:[9,3,3]},
   /* 各遭遇的基礎參數 */
   defendDuration:[50,6],        // 秒＝[0]+[1]×排數
   spawn:[[4.0,5.0],0.34],       // 第 1 排的出怪間隔，之後每排各減 [1] 秒
@@ -24,7 +29,7 @@ HG_DATA.route={
   affixes:{armored:{name:'裝甲',color:'#9aa4b4'},frenzy:{name:'狂暴',color:'#ff5030'},cloaked:{name:'隱形',color:'#a080ff'}},
   stormChance:0.15,
   bossHp:42,bossAttackDur:3.6,
-  rewards:{defend:4,search:3,repair:8,elite:6,boss:0},   // 過關額外零件
+  rewards:{defend:5,search:4,repair:8,elite:8,boss:0},   // 過關額外零件
   camp:{restHearts:3},
-  shop:{weapon:15,mod:10,heal:8,ammo:5,throw:5,planks:4,fuse:4},
+  shop:{weapon:16,mod:12,heal:9,ammo:5,throw:6},
 };

@@ -1,10 +1,11 @@
 "use strict";
-/* 撤離路線模式：節點地圖 → 每個節點是一場遭遇（守夜/搜索/修復/菁英/BOSS）或非戰鬥節點（營地/商人）。
-   地圖資料 G.map={rows:[[node…]…], at:{row,col}|null, bossKind}；node={row,col,type,loc,next:[col…],done}。 */
+/* 撤離路線模式：節點地圖 → 每個戰鬥節點是一場「群戰」遭遇（js/arena.js），非戰鬥節點是營地/商人。
+   一整趟路線共用同一份玩家狀態 A（心、武器、強化、零件、汽油彈）。
+   地圖 G.map={rows:[[node…]…], at:{row,col}|null, bossKind}；node={row,col,type,loc,next:[col…],done,storm}。 */
 const RT=ROUTE.types;
 function pickWeighted(list,wOf){let tot=0;for(const e of list)tot+=wOf(e);let r=Math.random()*tot;for(const e of list){r-=wOf(e);if(r<=0)return e;}return list[0];}
 function genMap(){
-  const R=ROUTE.rows,rows=[],locIds=Object.keys(LOCS);
+  const R=ROUTE.rows,rows=[],locIds=Object.keys(AR.stages);
   for(let r=0;r<R;r++){
     const n=r===0||r===R-1?1:(Math.random()<0.5?2:3),row=[];
     for(let c=0;c<n;c++){
@@ -13,46 +14,56 @@ function genMap(){
       else if(r===R-2)type=c===0?'camp':(Math.random()<0.5?'shop':'camp');           // BOSS 前一排一定有補給
       else{const ok=Object.keys(RT).filter(k=>RT[k].w>0&&r+1>=RT[k].fromRow&&!row.some(q=>q.type===k&&(k==='camp'||k==='shop')));type=pickWeighted(ok,k=>RT[k].w);}
       const combat=type!=='camp'&&type!=='shop';
-      row.push({row:r,col:c,type,loc:combat?(r===0?'house':locIds[(Math.random()*locIds.length)|0]):null,next:[],done:false,
-        storm:combat&&type!=='boss'&&Math.random()<ROUTE.stormChance});}
+      row.push({row:r,col:c,type,loc:combat?(r===0?'house':locIds[(Math.random()*locIds.length)|0]):null,next:[],done:false,dark:combat&&type!=='boss'&&Math.random()<ROUTE.stormChance});}
     rows.push(row);}
   // 連線：每個節點連到下一排位置相近的 1–2 個，並保證下一排每個節點都有人連
   for(let r=0;r<R-1;r++){const a=rows[r],b=rows[r+1];
     for(const nd of a){const t=a.length===1?0.5:nd.col/(a.length-1),j=Math.round(t*(b.length-1));nd.next.push(j);
       if(b.length>1&&Math.random()<0.5){const k=clamp(j+(Math.random()<0.5?-1:1),0,b.length-1);if(nd.next.indexOf(k)<0)nd.next.push(k);}}
     for(let j=0;j<b.length;j++)if(!a.some(nd=>nd.next.indexOf(j)>=0)){const t=b.length===1?0.5:j/(b.length-1);a[Math.round(t*(a.length-1))].next.push(j);}}
-  const bk=Object.keys(BOSSES);
+  const bk=Object.keys(ROUTE.bosses);
   return{rows,at:null,bossKind:bk[(Math.random()*bk.length)|0]};
 }
-function startRoute(){G.map=genMap();G.mapLog='選一個節點出發。路線終點是「'+BOSSES[G.map.bossKind].name+'」。';state='map';}
+function routeStart(){
+  aNewRun('route');G.map=genMap();G.menu=null;TL.start('route',{boss:G.map.bossKind});
+  G.mapLog='選一個節點出發。路線終點是「'+ROUTE.bosses[G.map.bossKind].name+'」。';state='map';
+}
 function mapChoices(){const M=G.map;if(!M.at)return M.rows[0];const cur=M.rows[M.at.row][M.at.col];return M.at.row+1<M.rows.length?cur.next.map(j=>M.rows[M.at.row+1][j]):[];}
+/* 依深度 d（第幾排）產生這個節點的波次。每種怪有成本，深度越後預算越高、能出的怪種越多 */
+function genWaves(d,type,stageId){
+  const S=AR.stages[stageId],W=ROUTE.waveGen,n=type==='defend'||type==='elite'?3:2,waves=[];
+  const pool=Object.keys(W.cost).filter(k=>d>=W.from[k]&&!(k==='climber'&&!S.ents.some(e=>e[0]==='w'))&&!(k==='sniper'&&!(S.props||[]).some(p=>p[0]==='cover')));
+  for(let w=0;w<n;w++){
+    let budget=W.budget[0]+W.budget[1]*d+w*W.budget[2];const ev=[];let t=1;
+    const groups=3+Math.floor(Math.random()*2)+(d>4?1:0);
+    for(let g=0;g<groups&&budget>0.5;g++){
+      const k=g===0?'shambler':pool[(Math.random()*pool.length)|0],c=W.cost[k],share=budget/(groups-g),cnt=clamp(Math.round(share/c),1,W.max[k]||10);
+      const at=k==='crawler'?'vent':k==='climber'?(Math.random()<0.5?'winL':'winR'):['door','winL','winR'][(Math.random()*3)|0];
+      ev.push({t,at,k,n:cnt,gap:k==='crawler'?0.4:k==='brute'?6:Math.max(0.55,1.1-d*0.07)});budget-=cnt*c;t+=rand(2.2,4);}
+    waves.push({name:'第 '+(w+1)+'/'+n+' 波',events:ev,fx:w===n-1&&Math.random()<0.25?'shatter':null});}
+  return waves;
+}
 function enterNode(nd){
-  const M=G.map;M.at={row:nd.row,col:nd.col};TL.ev('node',{type:nd.type,loc:nd.loc,row:nd.row});G.night=nd.row+1;   // G.night＝深度，決定怪物種類與強度
+  const M=G.map;M.at={row:nd.row,col:nd.col};TL.ev('node',{type:nd.type,loc:nd.loc,row:nd.row});
   if(nd.type==='camp'){openCamp(nd);return;}
   if(nd.type==='shop'){openShop(nd);return;}
-  const d=nd.row+1;setLocation(nd.loc);G.turrets={};G.lights={};
-  if(!LOC.noPower)G.power=Math.min(BAL.power.max,G.power+50);
-  const sp=ROUTE.spawn,enc={type:nd.type==='elite'?'defend':nd.type,node:nd,elite:nd.type==='elite',
-    title:RT[nd.type].name+' — '+LOC.name,
-    duration:ROUTE.defendDuration[0]+ROUTE.defendDuration[1]*d-(nd.type==='elite'?10:0),
-    spawn:[Math.max(1.8,sp[0][0]-sp[1]*(d-1)),Math.max(2.6,sp[0][1]-sp[1]*(d-1))],
-    dmgMul:ROUTE.dmgMul[0]+ROUTE.dmgMul[1]*(d-1),theme:nd.storm?'storm':null};
-  if(nd.type==='boss'){enc.boss={hp:ROUTE.bossHp,attackDur:ROUTE.bossAttackDur};enc.bossKind=M.bossKind;enc.title='BOSS「'+BOSSES[M.bossKind].name+'」— '+LOC.name;}
-  startEncounter(enc);
+  const d=nd.row+1;let waves,type=nd.type==='repair'?'guard':nd.type;
+  if(nd.type==='boss'){const B=ROUTE.bosses[M.bossKind];waves=[genWaves(d,'search',nd.loc)[0],M.bossKind==='hive'?AR.hiveWave:AR.waves[AR.waves.length-1]];waves[0].name='前哨';}
+  else waves=genWaves(d,nd.type,nd.loc);
+  if(nd.dark)for(const w of waves)w.fx=w.fx||'dark';
+  aBegin({waves,stage:nd.loc,type,node:nd,elite:nd.type==='elite',final:nd.type==='boss',onClear:()=>finishNode(nd)});
 }
-/* 遭遇結束：發獎勵、回地圖（或通關） */
-function finishNode(){
-  const nd=G.enc.node,got=[];nd.done=true;G.cleared++;
-  const sc=ROUTE.rewards[nd.type]||0;if(sc){G.scrap+=sc;got.push('零件 +'+sc);}
-  if(nd.type==='search'){for(let i=0;i<G.obj.found;i++){const r=Math.random();
-      if(r<0.4){for(const k of G.loadout){const w=WEAPONS[k],s=G.weapons[k];s.reserve=Math.min(w.maxReserve,s.reserve+w.pickupAmt);}got.push('彈藥');}
-      else if(r<0.7){G.planks=Math.min(BAL.planks.max,G.planks+3);got.push('木板 +3');}
-      else{const k=TORDER[(Math.random()*TORDER.length)|0];G.throw[k]=Math.min(THROW[k].max,G.throw[k]+1);got.push(THROW[k].name+' +1');}}}
-  if(nd.type==='repair'){G.power=BAL.power.max;got.push('電力回滿');}
-  if(nd.type==='elite')giveMod(got);
-  if((META.bestRoute||0)<G.cleared){META.bestRoute=G.cleared;saveMeta();}
-  if(nd.type==='boss'){state='victory';META.routeWins=(META.routeWins||0)+1;META.wins++;saveMeta();return;}
-  G.mapLog='「'+RT[nd.type].name+'」完成。'+(got.length?'獲得：'+got.join('、')+'。':'');state='map';
+/* 遭遇結束：發獎勵 → 三選一 → 回地圖 */
+function finishNode(nd){
+  const got=[],o=A.obj;nd.done=true;
+  let sc=ROUTE.rewards[nd.type]||0;if(o&&o.kind==='guard'&&o.failed)sc=0;
+  if(sc){A.scrap+=sc;got.push('零件 +'+sc);}
+  if(A.hearts<A.maxHearts){A.hearts++;got.push('回 1 心');}
+  if(o&&o.kind==='guard'&&!o.failed){for(const k of AR.weaponOrder)if(AR.weapons[k].reserve>0)A.ws[k].reserve=AR.weapons[k].reserve;got.push('備彈回滿');}
+  if((META.bestRoute||0)<A.cleared){META.bestRoute=A.cleared;saveMeta();}
+  G.mapLog='「'+RT[nd.type].name+'」完成。'+(got.length?'獲得：'+got.join('、')+'。':'')+(o&&o.kind==='guard'&&o.failed?'（發電機被毀，沒有零件獎勵。）':'');
+  const back=()=>{state='map';};
+  if(nd.type==='elite')aOfferPerks(()=>aOfferPerks(back));else aOfferPerks(back);      // 菁英：選兩次
 }
 /* ---------------- 營地 / 商人（共用簡單選單 G.menu） ---------------- */
 function openMenu(title,desc,items){G.menu={title,desc,items,note:''};state='menu';}
@@ -60,37 +71,34 @@ function closeMenu(){G.menu=null;state='map';}
 function openCamp(nd){
   const C=ROUTE.camp;
   openMenu('營地','火堆旁暫時安全。只能選一樣。',[
-    {label:'休息',sub:'回復 '+C.restHearts+' 心',on:()=>G.hearts<G.maxHearts,act(){G.hearts=Math.min(G.maxHearts,G.hearts+C.restHearts);done('好好睡了一覺。');}},
-    {label:'整備武器',sub:'隨機裝上一個武器配件',on:()=>true,act(){const got=[];if(!giveMod(got)){G.planks=Math.min(BAL.planks.max,G.planks+4);got.push('沒有可裝的配件，改撿了木板 +4');}done('整備：'+got.join('、')+'。');}},
-    {label:'做陷阱彈藥',sub:'汽油彈 +2、信號彈 +1',on:()=>true,act(){G.throw.molotov=Math.min(THROW.molotov.max,G.throw.molotov+2);G.throw.flare=Math.min(THROW.flare.max,G.throw.flare+1);done('做了幾個投擲物。');}},
+    {label:'休息',sub:'回復 '+C.restHearts+' 心',on:()=>A.hearts<A.maxHearts,act(){A.hearts=Math.min(A.maxHearts,A.hearts+C.restHearts);done('好好睡了一覺。');}},
+    {label:'整備',sub:'三選一強化',on:()=>true,act(){nd.done=true;A.cleared++;G.mapLog='營地：整備了裝備。';G.menu=null;state='arena';aOfferPerks(()=>{state='map';});}},
+    {label:'做汽油彈',sub:'汽油彈 +2、所有備彈回滿',on:()=>true,act(){A.molotov=Math.min(AR.molotov.max,A.molotov+2);for(const k of AR.weaponOrder)if(AR.weapons[k].reserve>0)A.ws[k].reserve=AR.weapons[k].reserve;done('補足了彈藥和汽油彈。');}},
   ]);
-  function done(msg){nd.done=true;G.cleared++;G.mapLog='營地：'+msg;sfx.pickup();closeMenu();}
+  function done(msg){nd.done=true;A.cleared++;G.mapLog='營地：'+msg;sfx.pickup();closeMenu();}
 }
 function openShop(nd){
   const S=ROUTE.shop,items=[];
-  const missing=WORDER.filter(k=>G.owned.indexOf(k)<0);
-  for(let i=0;i<2&&missing.length;i++){const k=missing.splice((Math.random()*missing.length)|0,1)[0];
-    items.push({label:'武器：'+WEAPONS[k].name,cost:S.weapon,once:true,act(){G.owned.push(k);if(G.loadout.length<HG_DATA.maxLoadout)G.loadout.push(k);return'買下'+WEAPONS[k].name+'。';}});}
-  items.push({label:'武器配件（隨機）',cost:S.mod,act(){const got=[];return giveMod(got)?got.join(''):null;}});
-  items.push({label:'治療 +2 心',cost:S.heal,on:()=>G.hearts<G.maxHearts,act(){G.hearts=Math.min(G.maxHearts,G.hearts+2);return'包紮好了。';}});
-  items.push({label:'彈藥（攜帶中的武器）',cost:S.ammo,act(){for(const k of G.loadout){const w=WEAPONS[k],s=G.weapons[k];s.reserve=Math.min(w.maxReserve,s.reserve+w.pickupAmt);}return'補了彈藥。';}});
-  items.push({label:'投擲物：汽油彈 +1、信號彈 +1',cost:S.throw,act(){for(const k of TORDER)G.throw[k]=Math.min(THROW[k].max,G.throw[k]+1);return'買了投擲物。';}});
-  items.push({label:'木板 +4',cost:S.planks,on:()=>G.planks<BAL.planks.max,act(){G.planks=Math.min(BAL.planks.max,G.planks+4);return'買了木板。';}});
-  for(const it of items){const act=it.act,avail=it.on||(()=>true);it.sub=it.cost+' 零件';it.on=()=>!it.sold&&G.scrap>=it.cost&&avail();
-    it.act=()=>{const msg=act();if(msg===null){G.menu.note='沒有可裝的配件。';sfx.empty();return;}G.scrap-=it.cost;if(it.once)it.sold=true;G.menu.note=msg;sfx.pickup();};}
-  items.push({label:'離開',sub:'',leave:true,on:()=>true,act(){nd.done=true;G.cleared++;G.mapLog='離開了商人。';closeMenu();}});
+  for(const k of['shotgun','smg','magnum'].filter(k=>A.owned.indexOf(k)<0))items.push({label:'武器：'+AR.weapons[k].name,cost:S.weapon,once:true,act(){aApplyPerk(k);return'買下'+AR.weapons[k].name+'。';}});
+  const pool=['mag','reload','dmg','crit','shove'];for(let i=0;i<2;i++){const k=pool.splice((Math.random()*pool.length)|0,1)[0];items.push({label:'強化：'+AR.perks[k].name+'（'+AR.perks[k].desc+'）',cost:S.mod,once:true,act(){aApplyPerk(k);return'裝上'+AR.perks[k].name+'。';}});}
+  items.push({label:'治療 +2 心',cost:S.heal,on:()=>A.hearts<A.maxHearts,act(){A.hearts=Math.min(A.maxHearts,A.hearts+2);return'包紮好了。';}});
+  items.push({label:'彈藥：所有備彈回滿',cost:S.ammo,act(){for(const k of AR.weaponOrder)if(AR.weapons[k].reserve>0)A.ws[k].reserve=AR.weapons[k].reserve;return'補了彈藥。';}});
+  items.push({label:'汽油彈 +1',cost:S.throw,on:()=>A.molotov<AR.molotov.max,act(){A.molotov++;return'買了汽油彈。';}});
+  for(const it of items){const act=it.act,avail=it.on||(()=>true);it.sub=it.cost+' 零件';it.on=()=>!it.sold&&A.scrap>=it.cost&&avail();
+    it.act=()=>{const msg=act();A.scrap-=it.cost;if(it.once)it.sold=true;G.menu.note=msg;sfx.pickup();};}
+  items.push({label:'離開',sub:'',leave:true,on:()=>true,act(){nd.done=true;A.cleared++;G.mapLog='離開了商人。';closeMenu();}});
   openMenu('商人','「零件換東西，不講價。」',items);
 }
-function menuRects(){const n=G.menu.items.length,h=n>6?38:46,gap=n>6?6:8,y0=150;return G.menu.items.map((it,i)=>({x:250,y:y0+i*(h+gap),w:460,h,it}));}
+function menuRects(){const n=G.menu.items.length,h=n>6?38:46,gap=n>6?6:8,y0=150;return G.menu.items.map((it,i)=>({x:190,y:y0+i*(h+gap),w:580,h,it}));}
 function menuClick(mx,my){for(const b of menuRects())if(inBox(mx,my,b)){if(b.it.on())b.it.act();else sfx.empty();return;}}
 function drawStatusBar(){
   rect(0,0,W,74,'#141a28');ctx.textAlign='left';
-  for(let k=0;k<G.maxHearts;k++){ctx.fillStyle=k<G.hearts?'#ff2d3d':'#3a0d12';heart(40+k*24,22,7);}
+  for(let k=0;k<A.maxHearts;k++){ctx.fillStyle=k<A.hearts?'#ff2d3d':'#3a0d12';heart(40+k*24,22,7);}
   ctx.fillStyle='#cde';ctx.font='15px monospace';
-  ctx.fillText('零件 '+G.scrap+'　木板 '+G.planks+'/'+BAL.planks.max+'　電力 '+Math.round(G.power)+'　'+TORDER.map(k=>THROW[k].name+' '+G.throw[k]).join('　'),230,34);
-  const ml=G.owned.filter(k=>(G.mods[k]||[]).length).map(k=>WEAPONS[k].name+'〔'+G.mods[k].map(m=>MODS[m].name).join('、')+'〕');
-  ctx.fillStyle='#8fb';ctx.font='12px monospace';ctx.fillText(ml.length?'配件：'+ml.join('　'):'',230,58);
-  ctx.fillStyle='#889';ctx.textAlign='right';ctx.fillText('擊殺 '+G.score+' · ESC 選單',W-26,58);ctx.textAlign='left';
+  ctx.fillText('零件 '+Math.floor(A.scrap)+'　汽油彈 '+A.molotov+'　武器：'+A.owned.map(k=>AR.weapons[k].name+(AR.weapons[k].reserve>0?' '+A.ws[k].reserve:'')).join('、'),230,34);
+  const md=[];if(A.mod.mag>1)md.push('彈匣 +'+Math.round((A.mod.mag-1)*100)+'%');if(A.mod.reload<1)md.push('裝填 -'+Math.round((1-A.mod.reload)*100)+'%');if(A.mod.dmg>1)md.push('傷害 +'+Math.round((A.mod.dmg-1)*100)+'%');if(A.mod.crit>0)md.push('爆頭 +'+A.mod.crit.toFixed(1));if(A.shoveMul>1)md.push('重推');
+  ctx.fillStyle='#8fb';ctx.font='12px monospace';ctx.fillText(md.length?'強化：'+md.join('　'):'',230,58);
+  ctx.fillStyle='#889';ctx.textAlign='right';ctx.fillText('分數 '+A.score+' · 擊殺 '+A.kills+' · ESC 選單',W-26,58);ctx.textAlign='left';
 }
 function drawMenu(){
   rect(0,0,W,H,'#0b0e16');drawStatusBar();const M=G.menu,m=G.mouse;
@@ -99,21 +107,17 @@ function drawMenu(){
   for(const b of menuRects()){const on=b.it.on(),hov=on&&inBox(m.x,m.y,b);
     ctx.fillStyle=b.it.leave?(hov?'#7a2030':'#5a1826'):hov?'#222a3e':'#161a26';ctx.fillRect(b.x,b.y,b.w,b.h);
     ctx.strokeStyle=on?(b.it.leave?'#ffd24a':'#667'):'#333a4a';ctx.lineWidth=2;ctx.strokeRect(b.x,b.y,b.w,b.h);
-    ctx.textAlign='left';ctx.fillStyle=on?'#fff':'#566';ctx.font='16px monospace';ctx.fillText(b.it.label+(b.it.sold?'（已售）':''),b.x+14,b.y+b.h/2+6);
+    ctx.textAlign='left';ctx.fillStyle=on?'#fff':'#566';ctx.font='15px monospace';ctx.fillText(b.it.label+(b.it.sold?'（已售）':''),b.x+14,b.y+b.h/2+6);
     ctx.textAlign='right';ctx.fillStyle=on?'#ffd24a':'#554';ctx.font='14px monospace';ctx.fillText(b.it.sub||'',b.x+b.w-14,b.y+b.h/2+5);}
   ctx.textAlign='center';ctx.fillStyle='#cde';ctx.font='14px monospace';ctx.fillText(M.note||'',480,H-18);ctx.textAlign='left';
 }
 /* ---------------- 地圖畫面 ---------------- */
 function nodePos(nd){const R=G.map.rows.length,n=G.map.rows[nd.row].length;return{x:90+nd.row*(780/(R-1)),y:n===1?232:136+nd.col*(192/(n-1))};}
-function mapWeaponRects(){return G.owned.slice().sort((a,b)=>WORDER.indexOf(a)-WORDER.indexOf(b)).map((k,i)=>({x:30+i*101,y:468,w:96,h:30,k}));}
-function mapClick(mx,my){
-  for(const b of mapWeaponRects())if(inBox(mx,my,b)){DAYACT.toggleWeapon(b.k);return;}
-  for(const nd of mapChoices()){const p=nodePos(nd);if(Math.hypot(mx-p.x,my-p.y)<28){sfx.wave();enterNode(nd);return;}}
-}
+function mapClick(mx,my){for(const nd of mapChoices()){const p=nodePos(nd);if(Math.hypot(mx-p.x,my-p.y)<28){sfx.wave();enterNode(nd);return;}}}
 function drawMap(){
-  rect(0,0,W,H,'#0b0e16');drawStatusBar();const M=G.map,m=G.mouse,ch=mapChoices();let hover=null;
+  rect(0,0,W,H,'#0b0e16');drawStatusBar();const M=G.map,m=G.mouse,ch=mapChoices(),B=ROUTE.bosses[M.bossKind];let hover=null;
   ctx.textAlign='left';ctx.fillStyle='#ffd24a';ctx.font='bold 20px monospace';ctx.fillText('撤離路線',30,104);
-  ctx.fillStyle='#ff8090';ctx.font='14px monospace';ctx.textAlign='right';ctx.fillText('終點：'+BOSSES[M.bossKind].name+' — '+BOSSES[M.bossKind].desc,W-30,104);ctx.textAlign='left';
+  ctx.fillStyle='#ff8090';ctx.font='14px monospace';ctx.textAlign='right';ctx.fillText('終點：'+B.name+' — '+B.desc,W-30,104);ctx.textAlign='left';
   for(const row of M.rows)for(const nd of row){const a=nodePos(nd);
     for(const j of nd.next){const b=nodePos(M.rows[nd.row+1][j]),live=M.at?(M.at.row===nd.row&&M.at.col===nd.col):false;
       ctx.strokeStyle=live?'#ffd24a':'#2a3348';ctx.lineWidth=live?3:2;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}}
@@ -121,19 +125,15 @@ function drawMap(){
     const hov=Math.hypot(m.x-p.x,m.y-p.y)<28;if(hov)hover=nd;
     const r=nd.type==='boss'?30:22;
     ctx.fillStyle=nd.done?'#1a2030':can?'#1c2840':'#10141e';ctx.beginPath();ctx.arc(p.x,p.y,r,0,6.28);ctx.fill();
-    ctx.strokeStyle=cur?'#fff':can?(Math.sin(G.time*0+Date.now()/200)>0||hov?T.color:'#667'):nd.done?'#3a4458':T.color;ctx.globalAlpha=can||cur||nd.done?1:0.45;ctx.lineWidth=can&&hov?5:3;ctx.stroke();
+    ctx.strokeStyle=cur?'#fff':can?(Math.sin(Date.now()/200)>0||hov?T.color:'#667'):nd.done?'#3a4458':T.color;ctx.globalAlpha=can||cur||nd.done?1:0.45;ctx.lineWidth=can&&hov?5:3;ctx.stroke();
     ctx.fillStyle=nd.done?'#566':T.color;ctx.font='bold '+(nd.type==='boss'?22:17)+'px monospace';ctx.textAlign='center';ctx.fillText(T.icon,p.x,p.y+6);
-    if(nd.loc){ctx.fillStyle='#889';ctx.font='11px monospace';ctx.fillText(LOCS[nd.loc].name+(nd.storm?'·雨':''),p.x,p.y+r+14);}
+    if(nd.loc){ctx.fillStyle='#889';ctx.font='11px monospace';ctx.fillText(AR.stages[nd.loc].name+(nd.dark?'·暗':''),p.x,p.y+r+14);}
     ctx.globalAlpha=1;ctx.textAlign='left';}
-  // 說明
   rect(30,392,900,62,'#101522');ctx.strokeStyle='#2a3348';ctx.lineWidth=1;ctx.strokeRect(30.5,392.5,900,62);
   ctx.font='14px monospace';
-  if(hover){const T=RT[hover.type],L=hover.loc?LOCS[hover.loc]:null;
-    ctx.fillStyle=T.color;ctx.fillText(T.name+(L?' · '+L.name:'')+(hover.type==='boss'?'「'+BOSSES[M.bossKind].name+'」':'')+(hover.storm?' · 暴雨':''),42,414);
-    ctx.fillStyle='#cbd';ctx.font='13px monospace';ctx.fillText((hover.type==='boss'?BOSSES[M.bossKind].desc:T.desc)+(L?'　地點：'+L.desc:''),42,438);}
+  if(hover){const T=RT[hover.type],L=hover.loc?AR.stages[hover.loc]:null;
+    ctx.fillStyle=T.color;ctx.fillText(T.name+(L?' · '+L.name:'')+(hover.type==='boss'?'「'+B.name+'」':'')+(hover.dark?' · 熄燈':''),42,414);
+    ctx.fillStyle='#cbd';ctx.font='13px monospace';ctx.fillText(hover.type==='boss'?B.desc:T.desc,42,438);}
   else{ctx.fillStyle='#cde';ctx.fillText(G.mapLog,42,414);ctx.fillStyle='#889';ctx.font='13px monospace';ctx.fillText('點亮著的節點前進。滑鼠移到節點上看說明。',42,438);}
-  // 攜帶武器
-  for(const b of mapWeaponRects()){const sel=G.loadout.indexOf(b.k)>=0;ctx.fillStyle=sel?'#2a3450':'#161a26';ctx.fillRect(b.x,b.y,b.w,b.h);ctx.strokeStyle=sel?'#ffd24a':'#667';ctx.lineWidth=2;ctx.strokeRect(b.x,b.y,b.w,b.h);
-    ctx.fillStyle='#fff';ctx.font='13px monospace';ctx.textAlign='center';ctx.fillText(WEAPONS[b.k].name+((G.mods[b.k]||[]).length?' +'+G.mods[b.k].length:''),b.x+b.w/2,b.y+20);ctx.textAlign='left';}
-  ctx.fillStyle='#9aa';ctx.font='12px monospace';ctx.fillText('攜帶武器（最多 '+HG_DATA.maxLoadout+' 把，點選切換）　已完成節點 '+G.cleared,30,520);
+  ctx.fillStyle='#9aa';ctx.font='12px monospace';ctx.fillText('已完成節點 '+A.cleared+'　每個戰鬥節點清完後回 1 心並三選一。',30,490);
 }

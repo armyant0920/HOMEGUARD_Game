@@ -1,95 +1,150 @@
 "use strict";
-/* 群戰模式（原型）：單一房間的街機式群戰。
+/* 群戰戰鬥核心：街機式的房間群戰，「群戰」模式與「撤離路線」的戰鬥節點共用。
    怪物是有真實位置的個體：u＝左右(-1..1)、z＝遠近(0 在後牆入口 .. 1 貼臉)，會互相推擠、被擊退、被轟飛。
-   畫面以 480×270 的低解析度繪製後放大（見 js/arena_draw.js）。狀態全部放在 A。 */
-const AR=HG_DATA.arena,LW=480,LH=270,FLOOR0=148,FLOOR1=262;
+   畫面以 480×270 繪製後放大（js/arena_draw.js）。狀態放在 A：玩家相關的欄位（心、武器、強化、零件）跨遭遇保留，
+   其餘在每次 aBegin(enc) 重設。enc＝{waves, stage, type, final, elite, onClear}。 */
+const AR=HG_DATA.arena,LW=480,LH=270,FLOOR0=148,FLOOR1=262,CEIL_Y=38;
 const AENT={door:{u:-0.05},winL:{u:-0.78,sill:-36},winR:{u:0.72,sill:-36},vent:{u:0.38}};
 let A=null;
 function aProj(u,z){return{x:240+u*lerp(150,214,z),y:lerp(FLOOR0,FLOOR1,z),s:lerp(0.45,1.8,z)};}
 function aUnproj(x,y){const z=clamp((y-FLOOR0)/(FLOOR1-FLOOR0),0,1);return{z,u:clamp((x-240)/lerp(150,214,z),-1,1)};}
 const aMouse=()=>({x:G.mouse.x/2,y:G.mouse.y/2});
 const aAlive=()=>A.mons.filter(m=>m.st!=='dead');
+const aFoes=()=>A.mons.filter(m=>m.st!=='dead'&&!m.M.part);          // 不含巢母的身體部位
 function aWdef(k){const w=Object.assign({},AR.weapons[k||A.weapon]);w.mag=Math.ceil(w.mag*A.mod.mag);w.reload*=A.mod.reload;w.dmg*=A.mod.dmg;w.crit+=A.mod.crit;return w;}
 
-function arenaStart(){
+/* ---------------- 一局 / 一場遭遇 ---------------- */
+function aNewRun(mode){
   if(!ASPR.shambler)PX.buildMonsters();
   const ws={};for(const k of AR.weaponOrder)ws[k]={mag:AR.weapons[k].mag,reserve:AR.weapons[k].reserve};
-  A={phase:'wave',t:0,hearts:AR.hearts,maxHearts:AR.hearts,score:0,combo:0,comboT:0,bestCombo:0,kills:0,
-    wave:-1,waveT:0,queue:[],mons:[],projs:[],parts:[],fx:[],fires:[],texts:[],nid:0,
+  A={mode,phase:'idle',t:0,hearts:AR.hearts,maxHearts:AR.hearts,score:0,scrap:0,combo:0,comboT:0,bestCombo:0,kills:0,cleared:0,
     weapon:'pistol',owned:['pistol'],ws,mod:{mag:1,reload:1,dmg:1,crit:0},fireCd:0,reloading:0,reloadDur:0,heat:0,
     molotov:AR.molotov.start,shoveCd:0,shoveCdMax:AR.shove.cd,shoveMul:1,hold:false,
-    shake:0,muzzle:0,hurtFlash:0,hitstop:0,recoil:0,darkK:0,darkTarget:0,acid:0,banner:'',bannerT:0,
-    ent:{door:{open:0,bang:0},winL:{open:0,bang:0,broken:false},winR:{open:0,bang:0,broken:false},vent:{open:0,bang:0}},
-    perks:null,endT:0};
-  G.mode='arena';state='arena';
-  aDrawReset();TL.start('arena',{hearts:A.hearts});aNextWave();
+    mons:[],projs:[],parts:[],fx:[],fires:[],texts:[],props:[],queue:[],nid:0,enc:null,obj:null,hive:null,
+    shake:0,muzzle:0,hurtFlash:0,hitstop:0,recoil:0,darkK:0,darkTarget:0,acid:0,banner:'',bannerT:0,perks:null,endT:0,
+    ent:{door:{},winL:{},winR:{},vent:{}}};
+  G.mode=mode;
 }
+function aBegin(enc){
+  const S=AR.stages[enc.stage]||AR.stages.house;A.enc=enc;A.stage=S;A.stageId=AR.stages[enc.stage]?enc.stage:'house';
+  A.phase='wave';A.wave=-1;A.waveT=0;A.queue=[];A.mons=[];A.projs=[];A.parts=[];A.fx=[];A.fires=[];A.texts=[];A.hive=null;A.endT=0;A.perks=null;
+  A.reloading=0;A.fireCd=0.3;A.hold=false;A.acid=0;A.reinfT=6;
+  for(const k in A.ent)A.ent[k]={open:0,bang:0,broken:false};
+  A.props=(S.props||[]).map(p=>aMkProp(p[0],p[1],p[2]));
+  A.obj=null;
+  if(enc.type==='search'){A.obj={kind:'search',need:3,found:0};for(const[u,z]of[[-0.62,0.56],[0.1,0.3],[0.66,0.62]])A.props.push(aMkProp('crate',u+rand(-0.06,0.06),z));}
+  else if(enc.type==='guard'){const g=aMkProp('gen',0.02,0.5);A.props.push(g);A.obj={kind:'guard',gen:g,failed:false};}
+  for(const w of A.owned){const d=aWdef(w);A.ws[w].mag=d.mag;}
+  state='arena';aDrawReset();aNextWave();
+}
+function arenaStart(){aNewRun('arena');const waves=AR.waves.slice(),hive=Math.random()<0.5;if(hive)waves[waves.length-1]=AR.hiveWave;
+  TL.start('arena',{hearts:A.hearts,boss:hive?'hive':'maw'});aBegin({waves,stage:'house',type:'arena',final:true,perksBetween:true});}
+function aMkProp(kind,u,z){const P=AR.props[kind];return{kind,P,u,z,hp:P.hp,maxHp:P.hp,dead:false,flash:0,occ:null,boomT:0};}
 function aNextWave(){
-  A.wave++;const W=AR.waves[A.wave];A.waveT=0;A.queue=[];
+  A.wave++;const W=A.enc.waves[A.wave];A.waveT=0;A.queue=[];
   for(const e of W.events)for(let i=0;i<e.n;i++)A.queue.push({t:e.t+i*e.gap,at:e.at,k:e.k});
   A.queue.sort((a,b)=>a.t-b.t);
-  A.banner=W.name;A.bannerT=2.4;A.darkTarget=W.fx==='dark'?1:0;A.phase='wave';
+  A.banner=W.name;A.bannerT=2.4;A.darkTarget=Math.max(A.stage.dark||0,W.fx==='dark'?1:0);A.phase='wave';
   if(W.fx==='shatter')A.shatterT=1.2;
-  for(const k of AR.weaponOrder){const w=AR.weapons[k],s=A.ws[k];if(w.reserve>0&&A.wave>0)s.reserve=Math.min(w.reserve,s.reserve+Math.ceil(w.reserve*0.35));}   // 每波補一些備彈
-  TL.ev('enc',{wave:A.wave,name:W.name});sfx.wave();
+  if(W.hive)aHiveStart();
+  if(A.wave>0)for(const k of AR.weaponOrder){const w=AR.weapons[k],s=A.ws[k];if(w.reserve>0)s.reserve=Math.min(w.reserve,s.reserve+Math.ceil(w.reserve*0.35));}   // 每波補一些備彈
+  TL.ev('enc',{wave:A.wave,name:W.name,stage:A.stageId,type:A.enc.type});sfx.wave();
 }
-function aShatter(at){const E=A.ent[at];if(E.broken)return;E.broken=true;E.open=1;const p=aProj(AENT[at].u,0);sfx.breach();
+function aShatter(at){const E=A.ent[at];if(!E||E.broken)return;E.broken=true;E.open=1;const p=aProj(AENT[at].u,0);sfx.breach();
   for(let i=0;i<26;i++)A.parts.push({x:p.x+rand(-26,26),y:rand(60,110),vx:rand(-60,60),vy:rand(-70,10),g:320,floorY:rand(150,176),life:rand(0.6,1.2),t:0,c:Math.random()<0.5?'#bfe0ff':'#7fa8d8',s:Math.random()<0.4?2:1});}
+/* 這個場景沒有的入口就換一個最接近的 */
+function aResolveEnt(at,kind){const E=A.stage.ents;if(E.indexOf(at)>=0)return at;
+  if(at==='vent')return'door';const w=E.filter(e=>e[0]==='w');return w.length?w[(Math.random()*w.length)|0]:'door';}
 function aSpawn(kind,at){
-  const M=AR.monsters[kind],E=A.ent[at];E.open=1;E.bang=0.3;if(at[0]==='w')aShatter(at);
-  const m={id:A.nid++,kind,M,at,u:AENT[at].u+rand(-0.04,0.04),z:0,tu:kind==='boss'?0:rand(-0.62,0.62),hp:M.hp,maxHp:M.hp,
-    st:'enter',t:kind==='boss'?1.2:0.5,t0:kind==='boss'?1.2:0.5,anim:rand(0,1),vz:0,flash:0,slow:0,burn:0,poise:0,hf:0,zig:rand(0,6.28),air:0,leapt:false,charged:false,spitT:M.spitEvery?rand(1.2,2.4):0,cyc:0,phase2:false};
+  const M=AR.monsters[kind];at=aResolveEnt(at,kind);const E=A.ent[at];E.open=1;E.bang=0.3;if(at[0]==='w')aShatter(at);
+  const big=kind==='boss';
+  const m={id:A.nid++,kind,M,at,u:AENT[at].u+rand(-0.04,0.04),z:0,tu:big?0:rand(-0.62,0.62),hp:M.hp,maxHp:M.hp,
+    st:'enter',t:big?1.2:0.5,t0:big?1.2:0.5,anim:rand(0,1),vz:0,flash:0,slow:0,burn:0,poise:0,hf:0,zig:rand(0,6.28),air:0,c:0,leapt:false,charged:false,
+    spitT:M.spitEvery?rand(1.2,2.4):0,cyc:0,phase2:false,elite:null,tg:null,cover:null,spdMul:1};
+  if(A.enc.elite&&!M.part&&!big&&Math.random()<AR.elite.chance){const ks=Object.keys(AR.elite.affixes);m.elite=ks[(Math.random()*ks.length)|0];m.hp=m.maxHp=M.hp*AR.elite.hpMul;if(m.elite==='frenzy')m.spdMul=1.5;}
+  if(kind==='climber'){if(at[0]!=='w'){m.st='enter';}else{m.st='wallup';m.t=m.t0=0.9;}m.tu=rand(-0.7,0.7);}
+  if(A.obj&&A.obj.kind==='guard'&&!A.obj.gen.dead&&(kind==='shambler'||kind==='runner'||kind==='crawler')&&Math.random()<0.45){m.tg=A.obj.gen;m.tu=m.tg.u+rand(-0.14,0.14);}
   A.mons.push(m);TL.ev('spawn',{k:kind,at});sfxAtA(m,'alert');return m;
 }
+function aSpawnPart(kind,u,z){const M=AR.monsters[kind],m={id:A.nid++,kind,M,at:'door',u,z,tu:u,hp:M.hp,maxHp:M.hp,st:kind==='core'?'walk':'enter',t:0.5,t0:0.5,anim:rand(0,1),vz:0,flash:0,slow:0,burn:0,poise:0,hf:0,air:0,c:0,g:0,elite:null,spdMul:1};
+  if(kind==='tentacle')m.swayT=rand(2.2,3.6);A.mons.push(m);return m;}
 /* 依怪物的左右位置決定聲道 */
 function sfxAtA(m,name){SND.pan=clamp((m.u||0)*0.8,-1,1);SND.vol=clamp(0.55+(m.z||0)*0.5,0.4,1);sfx[name]();SND.pan=0;SND.vol=1;}
 
 /* ---------------- 傷害 ---------------- */
 function aText(x,y,text,c,big){A.texts.push({x,y,text,c:c||'#fff',t:0,life:0.7,big});}
 function aBlood(x,y,n,floorY,spread){for(let i=0;i<n;i++)A.parts.push({x,y,vx:rand(-70,70)*(spread||1),vy:rand(-110,-10)*(spread||1),g:380,floorY:floorY+rand(-2,3),life:rand(0.4,0.9),t:0,c:Math.random()<0.7?'#b01018':'#6a0a10',s:1,blood:true});}
+function aDebris(x,y,n,floorY,cols){for(let i=0;i<n;i++)A.parts.push({x:x+rand(-12,12),y:y+rand(-8,4),vx:rand(-120,120),vy:rand(-170,-30),g:420,floorY:floorY+rand(-3,6),life:rand(0.6,1.2),t:0,c:cols[(Math.random()*cols.length)|0],s:Math.random()<0.5?3:2,bounce:1});}
 function aPlayerHurt(n,by){
   if(A.phase!=='wave')return;A.hearts-=n;A.hurtFlash=1;A.shake=Math.max(A.shake,1);A.combo=0;sfx.hurt();TL.ev('hurt',{n,by});
-  if(A.hearts<=0){A.hearts=0;A.phase='dead';A.endT=0;TL.ev('end',{result:'dead',wave:A.wave,score:A.score});if(A.score>(META.bestArena||0)){META.bestArena=A.score;saveMeta();}}
+  if(A.hearts<=0){A.hearts=0;A.phase='dead';A.endT=0;TL.ev('end',{result:'dead',wave:A.wave,score:A.score,cleared:A.cleared});
+    if(A.mode==='route'){if(A.cleared>(META.bestRoute||0))META.bestRoute=A.cleared;}else if(A.score>(META.bestArena||0))META.bestArena=A.score;saveMeta();}
 }
 function aKill(m,o){
-  const p=aProj(m.u,m.z);m.st='dead';m.t=0;m.vz*=0.5;A.kills++;A.combo++;A.comboT=2.6;A.bestCombo=Math.max(A.bestCombo,A.combo);
-  const sc=Math.round(m.M.score*(1+Math.min(A.combo,20)*0.1));A.score+=sc;aText(p.x,p.y-m.M.h*p.s-4,'+'+sc,'#ffd24a');
-  m.gib=!!(o&&o.gib);A.hitstop=Math.max(A.hitstop,m.gib?0.055:0.03);A.shake=Math.max(A.shake,m.gib?0.7:0.3);
+  const p=aProj(m.u,m.z);if(m.st==='ceil'||m.st==='wallup'){m.z=clamp(m.c*0.9,0,0.85);}
+  m.st='dead';m.t=0;m.vz*=0.5;A.kills++;A.combo++;A.comboT=2.6;A.bestCombo=Math.max(A.bestCombo,A.combo);
+  const el=m.elite?AR.elite.scrapMul:1,sc=Math.round(m.M.score*el*(1+Math.min(A.combo,20)*0.1));A.score+=sc;A.scrap+=(m.M.scrap||0)*el;
+  aText(p.x,p.y-m.M.h*p.s-4,'+'+sc,'#ffd24a');
+  m.gib=!!(o&&o.gib)&&!m.M.part;A.hitstop=Math.max(A.hitstop,m.gib?0.055:0.03);A.shake=Math.max(A.shake,m.gib?0.7:0.3);
   if(m.gib)aGib(m);else aBlood(p.x,p.y-m.M.h*p.s*0.5,8,p.y);
-  sfxAtA(m,'kill');TL.ev('kill',{k:m.kind,w:o&&o.w,z:+m.z.toFixed(2),gib:m.gib});
+  sfxAtA(m,'kill');TL.ev('kill',{k:m.kind,w:o&&o.w,z:+m.z.toFixed(2),gib:m.gib,elite:m.elite||undefined});
+  if(m.cover){m.cover.occ=null;m.cover=null;}
   if(m.M.boom)m.boomT=0.14;
-  if(m.kind==='boss'){A.hitstop=0.2;A.shake=1.6;for(const o2 of A.mons)if(o2!==m&&o2.st!=='dead')aHit(o2,99,{w:'boss',gib:true});}
+  if(m.kind==='tentacle'&&A.hive&&A.hive.hp>0){const h=A.hive;h.tk++;if(h.tk%AR.hive.stunEvery===0){h.stun=AR.hive.stun;A.banner='牠痛得睜開眼了 — 射眼睛！';A.bannerT=1.8;sfx.scream();A.shake=1;}}
+  if(m.kind==='boss'){A.hitstop=0.2;A.shake=1.6;for(const o2 of A.mons)if(o2!==m&&o2.st!=='dead')aHit(o2,99,{w:'boss',gib:true,raw:true});}
 }
-function aBoom(m){const B=m.M.boom,p=aProj(m.u,m.z);A.fx.push({kind:'boom',x:p.x,y:p.y-20*p.s,r:70*p.s,t:0,life:0.35});A.shake=Math.max(A.shake,1.1);A.muzzle=0.08;sfxAtA(m,'boom');
-  for(let i=0;i<24;i++)A.parts.push({x:p.x,y:p.y-24*p.s,vx:rand(-150,150),vy:rand(-190,-20),g:380,floorY:p.y+rand(-3,4),life:rand(0.5,1),t:0,c:['#bfd48a','#e0661c','#b01018'][(Math.random()*3)|0],s:2,blood:true});
-  for(const o of A.mons)if(o!==m&&o.st!=='dead'&&Math.abs(o.u-m.u)<=B.ru&&Math.abs(o.z-m.z)<=B.rz)aHit(o,B.dmg,{w:'boom',knock:0.16,stun:0.6,gib:true});
-  if(m.z>=AR.atkZ-0.12)aPlayerHurt(m.M.dmg,m.kind);}
-/* 對怪造成傷害。o：{w 武器,crit,knock,stun,gib,slow,hx,hy} */
+function aBoomAt(u,z,B,by,src){const p=aProj(u,z);A.fx.push({kind:'boom',x:p.x,y:p.y-20*p.s,r:70*p.s,t:0,life:0.35});A.shake=Math.max(A.shake,1.1);A.muzzle=0.08;sfx.boom();
+  for(const o of A.mons)if(o!==src&&o.st!=='dead'&&Math.abs(o.u-u)<=B.ru&&Math.abs(o.z-z)<=B.rz)aHit(o,B.dmg,{w:by,knock:0.16,stun:0.6,gib:true,raw:true});
+  for(const q of A.props)if(!q.dead&&q!==src&&Math.abs(q.u-u)<=B.ru&&Math.abs(q.z-z)<=B.rz)aHitProp(q,B.dmg,by);
+  if(B.fire)A.fires.push({u,z,t:B.fire});
+  if(z>=AR.atkZ-0.12)aPlayerHurt(1,by);}
+function aBoom(m){const p=aProj(m.u,m.z);for(let i=0;i<24;i++)A.parts.push({x:p.x,y:p.y-24*p.s,vx:rand(-150,150),vy:rand(-190,-20),g:380,floorY:p.y+rand(-3,4),life:rand(0.5,1),t:0,c:['#bfd48a','#e0661c','#b01018'][(Math.random()*3)|0],s:2,blood:true});aBoomAt(m.u,m.z,m.M.boom,m.kind,m);}
+/* 對怪造成傷害。o：{w 武器,crit,knock,stun,gib,slow,hx,hy,raw 無視裝甲} */
 function aHit(m,dmg,o){
   if(m.st==='dead')return false;o=o||{};
-  const p=aProj(m.u,m.z),hx=o.hx!=null?o.hx:p.x,hy=o.hy!=null?o.hy:p.y-m.M.h*p.s*0.55;let knock=o.knock||0,stun=o.stun||0;
+  const q=aPos(m),hx=o.hx!=null?o.hx:q.x,hy=o.hy!=null?o.hy:q.y-m.M.h*q.s*(q.flip?-0.5:0.55),fy=aProj(m.u,m.z).y;let knock=o.knock||0,stun=o.stun||0;
+  if(m.elite==='armored'&&!o.crit&&!o.raw){dmg*=0.25;if(Math.random()<0.4)aText(hx,hy-14,'裝甲：打頭','#9aa4b4');sfx.clang();}
   if(m.st==='leap'){dmg*=2;knock+=0.2;stun=Math.max(stun,0.6);aText(hx,hy-14,'迎擊！','#7fe0c0',true);A.score+=20;}
+  if(m.M.part&&A.hive){const h=A.hive;if(m.kind==='core')dmg*=h.stun>0?AR.hive.openMul:AR.hive.closedMul;h.hp-=dmg;if(m.kind==='core'&&h.stun<=0&&Math.random()<0.3)aText(hx,hy-18,'眼睛閉著 — 先打觸手','#dc8ea0');}
   m.hp-=dmg;m.flash=0.09;if(o.slow)m.slow=Math.min(0.72,m.slow+o.slow);
-  aBlood(hx,hy,o.crit?7:3,p.y);aText(hx+rand(-4,4),hy-6,''+Math.round(dmg*10)/10,o.crit?'#ffd24a':'#fff',o.crit);
+  aBlood(hx,hy,o.crit?7:3,fy);aText(hx+rand(-4,4),hy-6,''+Math.round(dmg*10)/10,o.crit?'#ffd24a':'#fff',o.crit);
   const kz=knock*m.M.kb;if(kz>0)m.vz=Math.min(m.vz,-kz*7);
+  if(A.hive&&A.hive.hp<=0){aHiveDie(o);return m.M.part;}
   if(m.hp<=0){aKill(m,o);return true;}
   if(o.crit)sfx.crit();else sfx.hit();
   // 打斷 / 硬直
   if(m.kind==='boss'){if(m.st==='b_wind'){m.poise+=knock*(o.crit?2:1)+dmg*0.012;if(m.poise>=0.5){m.st='b_stag';m.t=2.2;aText(hx,hy-20,'打斷！','#7fe0c0',true);sfx.stagger();A.shake=Math.max(A.shake,0.8);}}}
+  else if(m.M.part){if(m.kind==='tentacle'&&m.st==='windup'&&(stun>=0.3||dmg>=5)){m.st='hurt';m.t=0.5;m.hf=(Math.random()*2)|0;aText(hx,hy-16,'打斷！','#7fe0c0',true);}}
   else if(m.st==='c_wind'){m.poise+=knock+dmg*0.006;if(m.poise>=0.2){m.st='hurt';m.t=1.1;m.hf=(Math.random()*2)|0;m.charged=true;aText(hx,hy-16,'打斷！','#7fe0c0',true);sfx.stagger();}}
-  else if(stun*m.M.kb>=0.04&&m.st!=='enter'&&m.st!=='charge'){m.st='hurt';m.t=Math.max(stun*m.M.kb,0.08);m.hf=hx<p.x?0:1;m.air=0;}
+  else if(m.st==='ceil'||m.st==='wallup'){m.st='cfall';m.air=0;m.z=clamp(m.c*0.9,0.05,0.85);m.c0=m.c;aText(hx,hy+10,'摔下來了','#7fe0c0');}       // 在牆上/天花板被打中：摔到地上
+  else if(m.st==='hide'||m.st==='peek'){if(m.st==='peek'&&stun>0){m.st='hide';m.t=rand(m.M.hide[0],m.M.hide[1]);}}
+  else if(stun*m.M.kb>=0.04&&m.st!=='enter'&&m.st!=='charge'&&m.st!=='drop'&&m.st!=='cfall'){m.st='hurt';m.t=Math.max(stun*m.M.kb,0.08);m.hf=hx<q.x?0:1;m.air=0;}
   // 骨牌：被轟退的怪會撞到身後的怪
-  if(kz>0.08)for(const q of A.mons)if(q!==m&&q.st!=='dead'&&q.z<m.z&&m.z-q.z<kz+0.06&&Math.abs(q.u-m.u)<0.17&&q.M.kb>0){q.vz=Math.min(q.vz,-kz*3.2*q.M.kb);if(q.st==='walk'||q.st==='cool'){q.st='hurt';q.t=0.28;q.hf=(Math.random()*2)|0;}}
+  if(kz>0.08)for(const r of A.mons)if(r!==m&&r.st!=='dead'&&r.z<m.z&&m.z-r.z<kz+0.06&&Math.abs(r.u-m.u)<0.17&&r.M.kb>0){r.vz=Math.min(r.vz,-kz*3.2*r.M.kb);if(r.st==='walk'||r.st==='cool'){r.st='hurt';r.t=0.28;r.hf=(Math.random()*2)|0;}}
   return false;
 }
-/* ---------------- 判定框（畫面像素） ---------------- */
+function aHitProp(p,dmg,by){
+  if(p.dead||p.kind==='gen')return;p.hp-=dmg;p.flash=0.09;const q=aProj(p.u,p.z);
+  if(p.hp>0){sfx.hit();return;}
+  p.dead=true;TL.ev('prop',{k:p.kind,by});
+  if(p.kind==='cover'){aDebris(q.x,q.y-12*q.s,18,q.y,['#4a3626','#7a5a3c','#a8845a']);sfx.crack();for(const m of A.mons)if(m.cover===p){m.cover=null;if(m.st==='hide'||m.st==='peek')m.st='walk';}}
+  else if(p.kind==='barrel'){p.boomT=0.07;}
+  else if(p.kind==='crate'){aDebris(q.x,q.y-8*q.s,12,q.y,['#7a5a3c','#a8845a']);A.obj.found++;sfx.pickup();
+    const r=Math.random();let got;if(r<0.4){for(const k of A.owned){const w=AR.weapons[k];if(w.reserve>0)A.ws[k].reserve=w.reserve;}got='彈藥回滿';}else if(r<0.7){A.molotov=Math.min(AR.molotov.max,A.molotov+1);got='汽油彈 +1';}else{A.scrap+=5;got='零件 +5';}
+    aText(q.x,q.y-30*q.s,'物資 '+A.obj.found+'/'+A.obj.need+'：'+got,'#ffd24a',true);}
+}
+/* ---------------- 位置與判定（畫面像素） ---------------- */
 function aFrame(m){const S=ASPR[m.kind],t=m.t;
+  if(m.kind==='spike'&&(m.st==='walk'||m.st==='enter'))return S.walk[Math.min(3,Math.floor(m.g*4))];
+  if(m.kind==='core'){if(m.st==='dead')return S.death[Math.min(4,Math.floor(m.t/0.25))];if(m.flash>0&&A.hive&&A.hive.stun>0)return S.hurt[0];return A.hive&&A.hive.stun>0?S.roar[Math.floor(A.t*4)%4]:S.walk[Math.floor(A.t*1.5)%4];}
+  if(m.kind==='tentacle'&&m.st==='enter')return S.rise[Math.min(2,Math.floor((1-m.t/m.t0)*3))];
   switch(m.st){
     case'windup':case'c_wind':return S.attack[t>0.3?0:1];
     case'attack':return S.attack[t>0.3?2:3];
-    case'hurt':return S.hurt[m.hf];
+    case'hurt':case'cfall':return S.hurt[m.hf];
     case'leap':return S.leap[m.air>0.5?1:0];
     case'spit':return S.spit[t>0.42?0:t>0.2?1:2];
+    case'peek':return t<0.75&&t>0.45?S.attack[1]:S.attack[0];
     case'dead':return S.death[Math.min(4,Math.floor(m.t/0.11))];
     case'b_wind':return S.windup[t>0.6?0:1];
     case'b_slam':return S.attack[t>0.35?2:3];
@@ -97,24 +152,36 @@ function aFrame(m){const S=ASPR[m.kind],t=m.t;
     case'b_throw':return S.throw[t>0.45?0:1];
   }
   return S.walk[Math.floor(m.anim*S.walk.length)%S.walk.length];}
-function aPos(m){const p=aProj(m.u,m.z);let oy=0;
-  if(m.st==='enter'){const k=m.t/m.t0,sill=AENT[m.at].sill;if(sill)oy=sill*k;}
+function aCeilPos(m,c){return{x:240+m.u*lerp(150,214,c),y:lerp(CEIL_Y,4,c),s:lerp(0.5,1.5,c)};}
+function aPos(m){
+  if(m.kind==='core')return{x:232,y:138,s:1};
+  if(m.st==='wallup'){const k=1-m.t/m.t0;return{x:aProj(m.u,0).x,y:lerp(112,CEIL_Y+10,k),s:0.5};}
+  if(m.st==='ceil'){const q=aCeilPos(m,m.c);q.flip=true;return q;}
+  if(m.st==='drop'||m.st==='cfall'){const a=aCeilPos(m,m.c0),b=aProj(m.u,m.z),k=clamp(m.air,0,1);return{x:lerp(a.x,b.x,k),y:lerp(a.y,b.y,k*k),s:lerp(a.s,b.s,k),flip:k<0.45};}
+  const p=aProj(m.u,m.z);let oy=0;
+  if(m.st==='enter'&&!m.M.part){const k=m.t/m.t0,sill=AENT[m.at].sill;if(sill)oy=sill*k;}
   if(m.st==='leap')oy=-Math.sin(m.air*Math.PI)*44;
-  return{x:p.x,y:p.y+oy,s:p.s*(m.st==='attack'&&m.t>0.3?1.1:1)};}
-/* 回傳 null 或 {crit,weak}。px,py＝準心；pad＝額外寬容 */
-function aHitTest(m,px,py,pad){
-  if(m.st==='enter'&&m.kind!=='boss')return null;                 // 還在翻進來的怪打不到，避免守在入口點名
-  const q=aPos(m),f=aFrame(m),s=q.s;pad=pad||0;
+  if(m.st==='hide')oy=m.M.h*p.s*0.62;else if(m.st==='peek')oy=m.M.h*p.s*0.62*clamp((m.t-(m.M.peek-0.25))/0.25,0,1);
+  return{x:p.x,y:p.y+oy,s:p.s*(m.st==='attack'&&m.t>0.3&&!m.M.part?1.1:1)};}
+/* 回傳 null 或 {crit,weak}。px,py＝準心；pad＝額外寬容；pierce＝可打到掩體後面 */
+function aHitTest(m,px,py,pad,pierce){
+  if(m.st==='enter'&&m.kind!=='boss'&&!m.M.part)return null;          // 還在翻進來的怪打不到，避免守在入口點名
+  if(m.st==='hide'&&m.cover&&!m.cover.dead&&!pierce)return null;       // 躲在掩體後面
+  const q=aPos(m),f=aFrame(m),s=q.s,d=q.flip?-1:1;pad=pad||0;
+  if(m.kind==='core'){const r=Math.hypot(px-q.x,py-(q.y-36));return r<=24+pad?{crit:A.hive.stun>0,weak:A.hive.stun>0}:r<=44+pad?{crit:false}:null;}
   if(f.weak&&Math.hypot(px-(q.x+f.weak.x*s),py-(q.y+f.weak.y*s))<=f.weak.r*s+pad)return{crit:true,weak:true};
   const openMaw=m.st==='windup'||m.st==='c_wind'||m.st==='attack'||m.st==='charge';
   if(m.M.armorHead){if(openMaw&&Math.abs(px-q.x)<=14*s+pad&&Math.abs(py-(q.y-44*s))<=12*s+pad)return{crit:true};}
-  else if(f.head&&m.kind!=='boss'&&Math.hypot(px-(q.x+f.head.x*s),py-(q.y+f.head.y*s))<=f.head.r*s*1.05+pad)return{crit:true};
-  if(Math.abs(px-q.x)<=m.M.hw*s+pad&&py<=q.y+2+pad&&py>=q.y-m.M.h*s-pad)return{crit:false};
+  else if(f.head&&m.kind!=='boss'&&m.kind!=='spike'&&Math.hypot(px-(q.x+f.head.x*s),py-(q.y+d*f.head.y*s))<=f.head.r*s*1.05+pad)return{crit:true};
+  const top=d>0?q.y-m.M.h*s:q.y,bot=d>0?q.y+2:q.y+m.M.h*s;
+  if(Math.abs(px-q.x)<=m.M.hw*s+pad&&py<=bot+pad&&py>=top-pad)return{crit:false};
   return null;}
+function aPropHit(p,px,py,pad){const q=aProj(p.u,p.z);return Math.abs(px-q.x)<=p.P.hw*q.s+(pad||0)&&py<=q.y+2&&py>=q.y-p.P.h*q.s-(pad||0);}
 
 /* ---------------- 玩家動作 ---------------- */
 function aStartReload(){const w=aWdef(),s=A.ws[A.weapon];if(A.reloading>0||s.mag>=w.mag||s.reserve===0)return;A.reloading=A.reloadDur=w.reload;sfx.reload();}
 function aSwitch(k){if(A.owned.indexOf(k)<0||k===A.weapon)return;A.weapon=k;A.reloading=0;A.fireCd=Math.max(A.fireCd,0.18);A.heat=0;sfx.swap();}
+function aDmgFor(m,ht,w,base){if(m.kind==='boss')return base*(ht.weak?m.M.weakMul:m.M.bodyMul);return ht.crit&&m.kind!=='core'?base*w.crit:base;}
 function aFire(){
   if(A.phase!=='wave'||A.fireCd>0)return;const w=aWdef(),s=A.ws[A.weapon];
   if(A.reloading>0){if(w.shell&&s.mag>0)A.reloading=0;else return;}        // 散彈：裝到一半也能開槍
@@ -126,19 +193,22 @@ function aFire(){
   A.parts.push({x:300+rand(-6,6),y:232,vx:rand(60,120),vy:rand(-150,-90),g:520,floorY:rand(262,268),life:0.9,t:0,c:A.weapon==='shotgun'?'#c83a2a':'#d8b050',s:2});   // 彈殼
   let hits=0,kills=0,crit=false;const key=A.weapon;
   // 先打飛行物
-  for(const pr of A.projs){if(pr.dead)continue;const pp=aProjPos(pr);if(Math.hypot(px-pp.x,py-pp.y)<=pp.r+(w.radius||3)){pr.hp-=w.dmg*(w.radius?3:1);hits++;if(pr.hp<=0){pr.dead=true;aText(pp.x,pp.y-8,'擊落','#7fe0c0');A.score+=15;A.fx.push({kind:'pop',x:pp.x,y:pp.y,r:pp.r*1.8,t:0,life:0.2,c:pr.kind==='acid'?'#9cff7a':'#c8ccd8'});}if(!w.radius&&!w.pierce){hits=-1;break;}}}
+  for(const pr of A.projs){if(pr.dead||pr.t<0)continue;const pp=aProjPos(pr);if(Math.hypot(px-pp.x,py-pp.y)<=pp.r+(w.radius?w.radius*0.6:3)){pr.hp-=w.dmg*(w.radius?3:1);hits++;if(pr.hp<=0){pr.dead=true;aText(pp.x,pp.y-8,'擊落','#7fe0c0');A.score+=15;A.fx.push({kind:'pop',x:pp.x,y:pp.y,r:pp.r*1.8,t:0,life:0.2,c:pr.kind==='acid'?'#9cff7a':'#c8ccd8'});}if(!w.radius&&!w.pierce){hits=-1;break;}}}
   if(hits<0)hits=1;
   else if(w.radius){                                                       // 散彈：圈內全中，越近越痛
-    A.fx.push({kind:'ring',x:px,y:py,r:w.radius,t:0,life:0.16});
-    for(const m of aAlive()){if(m.st==='enter'&&m.kind!=='boss')continue;const q=aPos(m),cx=q.x,cy=q.y-m.M.h*q.s*0.5,d=Math.hypot(px-cx,py-cy);if(d>w.radius+m.M.hw*q.s*0.7)continue;
-      const k=clamp((m.z-0.1)/0.5,0,1),ht=aHitTest(m,px,py,w.radius*0.35);let dmg=w.dmg*lerp(w.near[0],w.near[1],k);const c=!!(ht&&ht.crit);
-      if(m.kind==='boss')dmg*=(ht&&ht.weak)?m.M.weakMul:m.M.bodyMul;else if(c)dmg*=w.crit;
-      hits++;crit=crit||c;if(aHit(m,dmg,{w:key,crit:c,knock:w.knock*lerp(w.nearKnock[0],w.nearKnock[1],k),stun:w.stun,gib:m.z>0.45,hx:cx,hy:cy}))kills++;}
-  }else{
-    const list=aAlive().sort((a,b)=>b.z-a.z);
-    for(const m of list){const ht=aHitTest(m,px,py,0);if(!ht)continue;let dmg=w.dmg;
-      if(m.kind==='boss')dmg*=ht.weak?m.M.weakMul:m.M.bodyMul;else if(ht.crit)dmg*=w.crit;
-      hits++;crit=crit||ht.crit;if(aHit(m,dmg,{w:key,crit:ht.crit,knock:w.knock,stun:w.stun,slow:w.slow,hx:px,hy:py}))kills++;
+    A.fx.push({kind:'ring',x:px,y:py,r:w.radius,t:0,life:0.16});const nz=w.nearZ;
+    for(const m of aAlive()){if(m.st==='enter'&&m.kind!=='boss'&&!m.M.part)continue;if(m.st==='hide'&&m.cover&&!m.cover.dead)continue;
+      const q=aPos(m),cx=q.x,cy=m.kind==='core'?q.y-36:q.y-m.M.h*q.s*(q.flip?-0.5:0.5),d=Math.hypot(px-cx,py-cy);if(d>w.radius+m.M.hw*q.s*0.7)continue;
+      const zz=m.st==='ceil'?m.c*0.9:m.z,k=clamp((zz-nz[0])/(nz[1]-nz[0]),0,1),ht=aHitTest(m,px,py,w.radius*0.35)||{crit:false};
+      hits++;crit=crit||ht.crit;if(aHit(m,aDmgFor(m,ht,w,w.dmg*lerp(w.near[0],w.near[1],k)),{w:key,crit:ht.crit,knock:w.knock*lerp(w.nearKnock[0],w.nearKnock[1],k),stun:w.stun,gib:zz>0.5,hx:cx,hy:cy}))kills++;}
+    for(const p of A.props){if(p.dead)continue;const q=aProj(p.u,p.z);if(Math.hypot(px-q.x,py-(q.y-p.P.h*q.s*0.5))<=w.radius+p.P.hw*q.s*0.6){hits++;aHitProp(p,w.dmg*lerp(w.near[0],w.near[1],clamp((p.z-nz[0])/(nz[1]-nz[0]),0,1)),key);}}
+  }else{                                                                   // 單點：由近到遠，打到第一個為止（貫穿則全中）
+    const list=[];for(const m of aAlive())list.push({z:m.st==='ceil'?m.c*0.9:m.z,m});for(const p of A.props)if(!p.dead&&p.kind!=='gen')list.push({z:p.z,p});
+    list.sort((a,b)=>b.z-a.z);
+    for(const e of list){
+      if(e.p){if(!aPropHit(e.p,px,py,0))continue;hits++;aHitProp(e.p,w.dmg,key);if(!w.pierce)break;continue;}
+      const m=e.m,ht=aHitTest(m,px,py,0,w.pierce);if(!ht)continue;
+      hits++;crit=crit||ht.crit;if(aHit(m,aDmgFor(m,ht,w,w.dmg),{w:key,crit:ht.crit,knock:w.knock,stun:w.stun,slow:w.slow,hx:px,hy:py}))kills++;
       if(!w.pierce)break;}
     if(w.pierce&&hits>1)aText(px,py-22,'貫穿 ×'+hits,'#7ad0ff',true);
   }
@@ -148,40 +218,56 @@ function aFire(){
 }
 function aShove(){
   if(A.phase!=='wave'||A.shoveCd>0)return;A.shoveCd=A.shoveCdMax;sfx.melee();A.shake=Math.max(A.shake,0.6);A.fx.push({kind:'shove',t:0,life:0.2});let n=0;
-  for(const m of aAlive())if(m.z>=AR.shove.minZ){n++;aHit(m,AR.shove.dmg,{w:'shove',knock:AR.shove.knock*A.shoveMul,stun:AR.shove.stun});}
+  for(const m of aAlive())if(m.z>=AR.shove.minZ&&m.st!=='ceil'&&m.kind!=='core'){n++;aHit(m,AR.shove.dmg,{w:'shove',knock:AR.shove.knock*A.shoveMul,stun:AR.shove.stun,raw:true});}
   TL.ev('melee',{n});
 }
 function aThrow(){
   if(A.phase!=='wave'||A.molotov<=0)return;const mo=aMouse(),g=aUnproj(mo.x,Math.max(mo.y,FLOOR0+4));A.molotov--;
   A.fires.push({u:g.u,z:g.z,t:AR.molotov.dur});sfx.ignite();TL.ev('throw',{u:+g.u.toFixed(2),z:+g.z.toFixed(2)});
 }
-function aProjPos(pr){const k=clamp(pr.t/pr.dur,0,1),x=lerp(pr.x0,pr.x1,k),y=lerp(pr.y0,pr.y1,k)-Math.sin(k*Math.PI)*pr.arc,sc=lerp(pr.s0,pr.s1,k*k);return{x,y,r:pr.r*sc,sc};}
-function aLaunch(m,kind){const q=aPos(m),f=aFrame(m),big=kind==='rock';
-  A.projs.push({kind,x0:q.x+(f.head?f.head.x*q.s:0),y0:q.y+(f.head?f.head.y*q.s:-60*q.s),x1:240+rand(-70,70),y1:236,arc:big?50:34,t:0,dur:big?1.25:1.05,s0:q.s*0.5,s1:big?3.4:2.6,r:big?7:4.5,hp:big?5:1,dmg:1,by:m.kind,rot:rand(0,6)});
+function aProjPos(pr){const k=clamp(pr.t/pr.dur,0,1),x=lerp(pr.x0,pr.x1,k),y=lerp(pr.y0,pr.y1,k)-Math.sin(k*Math.PI)*pr.arc,sc=lerp(pr.s0,pr.s1,k*k);return{x,y,r:pr.r*sc,sc,k};}
+function aLaunch(m,kind){const q=aPos(m),f=aFrame(m),big=kind==='rock',sp=kind==='spike';
+  A.projs.push({kind,x0:q.x+(f.head?f.head.x*q.s:0),y0:q.y+(f.head?f.head.y*q.s:-60*q.s),x1:240+rand(-70,70),y1:236,arc:big?50:sp?6:34,t:0,dur:big?1.25:sp?0.62:1.45,s0:q.s*0.5,s1:big?3.4:sp?2.2:3,r:big?7:sp?2.6:5.5,hp:big?5:1,dmg:1,by:m.kind,rot:rand(0,6)});
   sfxAtA(m,big?'breach':'spit');}
 
-/* ---------------- 更新 ---------------- */
+/* ---------------- 怪物行為 ---------------- */
 function aBehave(m,dt){
-  const M=m.M,spd=M.spd*(1-m.slow)*(1+A.wave*0.03),atkZ=AR.atkZ;
-  m.anim+=dt*(0.75+spd*5)*(m.kind==='crawler'?1.5:1);
+  const M=m.M,spd=M.spd*(1-m.slow)*(1+A.wave*0.03)*m.spdMul,gen=m.tg&&!m.tg.dead?m.tg:null,atkZ=gen?gen.z-0.02:AR.atkZ;
+  if(m.tg&&!gen){m.tg=null;m.tu=rand(-0.6,0.6);}
+  m.anim+=dt*(0.75+spd*5)*(m.kind==='crawler'||m.kind==='climber'?1.5:1);
   const steer=r=>{m.u+=clamp(m.tu-m.u,-1,1)*dt*r;};
+  const strike=()=>{sfxAtA(m,'melee');if(gen){gen.hp-=2;gen.flash=0.1;if(gen.hp<=0&&!gen.dead){gen.dead=true;A.obj.failed=true;const q=aProj(gen.u,gen.z);aDebris(q.x,q.y-14*q.s,20,q.y,['#3a404e','#5c6474','#ffd23a']);sfx.boom();A.banner='發電機被毀了';A.bannerT=1.8;}}else aPlayerHurt(M.dmg,m.kind);};
   switch(m.st){
     case'enter':m.t-=dt;if(m.kind==='boss')m.z=Math.min(M.holdZ,m.z+dt*0.2);if(m.t<=0)m.st=m.kind==='boss'?'b_idle':'walk',m.t=1.2;return;
     case'hurt':m.t-=dt;if(m.t<=0){m.st=m.z>=atkZ-0.01?'cool':'walk';m.t=0.35;}return;
-    case'windup':m.t-=dt;if(m.t<=0){m.st='attack';m.t=0.5;if(M.boom){aKill(m,{w:'self',gib:true});return;}sfxAtA(m,'melee');aPlayerHurt(M.dmg,m.kind);}return;
+    case'windup':m.t-=dt;if(m.t<=0){m.st='attack';m.t=0.5;if(M.boom){aKill(m,{w:'self',gib:true});return;}strike();}return;
     case'attack':m.t-=dt;if(m.t<=0){m.st='cool';m.t=0.8;}return;
     case'cool':m.t-=dt;if(m.z<atkZ-0.02){m.st='walk';return;}if(m.t<=0){m.st='windup';m.t=0.55;}return;
-    case'leap':m.air+=dt/0.42;m.z=lerp(m.z0,atkZ,clamp(m.air,0,1));if(m.air>=1){m.air=0;m.st='attack';m.t=0.5;sfxAtA(m,'melee');aPlayerHurt(M.dmg,m.kind);}return;
+    case'leap':m.air+=dt/0.42;m.z=lerp(m.z0,AR.atkZ,clamp(m.air,0,1));if(m.air>=1){m.air=0;m.st='attack';m.t=0.5;sfxAtA(m,'melee');aPlayerHurt(M.dmg,m.kind);}return;
     case'spit':m.t-=dt;if(!m.spat&&m.t<=0.2){m.spat=true;aLaunch(m,'acid');}if(m.t<=0){m.st='walk';m.spitT=M.spitEvery*rand(0.8,1.2);m.tu=rand(-0.75,0.75);}return;
     case'c_wind':m.t-=dt;if(m.t<=0){m.st='charge';sfxAtA(m,'boss');}return;
-    case'charge':m.z+=M.chargeSpd*dt;m.anim+=dt*2;if(m.z>=atkZ){m.z=atkZ;m.charged=true;m.st='attack';m.t=0.5;A.shake=1.2;aPlayerHurt(M.dmg,m.kind);}return;
+    case'charge':m.z+=M.chargeSpd*dt;m.anim+=dt*2;if(m.z>=AR.atkZ){m.z=AR.atkZ;m.charged=true;m.st='attack';m.t=0.5;A.shake=1.2;aPlayerHurt(M.dmg,m.kind);}return;
+    // 爬牆者
+    case'wallup':m.t-=dt;if(m.t<=0){m.st='ceil';m.c=0;}return;
+    case'ceil':m.c+=M.ceilSpd*dt*(1-m.slow)*m.spdMul;m.u+=clamp(m.tu-m.u,-1,1)*dt*0.5;if(m.c>=M.dropAt){m.st='drop';m.air=0;m.c0=m.c;m.z=0.84;sfxAtA(m,'alert');}return;
+    case'drop':m.air+=dt/0.3;if(m.air>=1){m.st='windup';m.t=0.4;A.shake=Math.max(A.shake,0.4);}return;
+    case'cfall':m.air+=dt/0.35;if(m.air>=1){m.air=0;m.st='hurt';m.t=1.0;m.hp-=2;A.shake=Math.max(A.shake,0.3);if(m.hp<=0)aKill(m,{w:'fall'});}return;
+    // 掩體射手
+    case'hide':m.t-=dt;if(!m.cover||m.cover.dead){m.cover=null;m.st='walk';return;}if(m.burn>0.2){m.cover.occ=null;m.cover=null;m.st='walk';return;}if(m.t<=0){m.st='peek';m.t=M.peek;m.spat=false;sfxAtA(m,'alert');}return;
+    case'peek':m.t-=dt;if(!m.spat&&m.t<=0.55){m.spat=true;aLaunch(m,'spike');}if(m.t<=0){m.st=m.cover&&!m.cover.dead?'hide':'walk';m.t=rand(M.hide[0],M.hide[1]);}return;
   }
   // walk
   if(m.kind==='runner'){m.zig+=dt*4.4;m.u=clamp(m.u+Math.cos(m.zig)*M.zig*dt,-0.9,0.9);m.z+=spd*dt;
-    if(!m.leapt&&m.z>=M.leapZ){m.leapt=true;m.st='leap';m.air=0;m.z0=m.z;sfxAtA(m,'alert');return;}}
+    if(!m.leapt&&!gen&&m.z>=M.leapZ){m.leapt=true;m.st='leap';m.air=0;m.z0=m.z;sfxAtA(m,'alert');return;}}
   else if(m.kind==='spitter'){steer(0.7);if(m.z<M.holdZ)m.z+=spd*dt;m.spitT-=dt;if(m.spitT<=0&&m.z>0.15){m.st='spit';m.t=0.62;m.spat=false;return;}}
-  else if(m.kind==='brute'){steer(0.3);m.z+=spd*dt;if(!m.charged&&m.z>=M.chargeZ){m.st='c_wind';m.t=0.95;m.poise=0;sfxAtA(m,'alert');return;}}
-  else{steer(0.5);m.z+=spd*dt;}
+  else if(m.kind==='brute'){steer(0.3);m.z+=spd*dt;if(!m.charged&&m.z>=M.chargeZ){m.st='c_wind';m.t=1.2;m.poise=0;sfxAtA(m,'alert');return;}}
+  else if(m.kind==='climber'){steer(0.5);m.z+=spd*dt;}
+  else if(m.kind==='sniper'){
+    if(!m.cover){const c=A.props.find(p=>p.kind==='cover'&&!p.dead&&!p.occ);if(c&&m.burn<=0.2){m.cover=c;c.occ=m;m.tu=c.u;}}
+    if(m.cover){steer(1.4);const tz=m.cover.z-0.045;if(m.z<tz)m.z=Math.min(tz,m.z+spd*dt);if(m.z>=tz-0.005&&Math.abs(m.u-m.tu)<0.04){m.st='hide';m.t=rand(0.6,1.2);}}
+    else{steer(0.7);if(m.z<M.holdZ)m.z+=spd*dt;m.spitT=(m.spitT||2)-dt;if(m.spitT<=0&&m.z>0.12){m.st='peek';m.t=M.peek;m.spat=false;m.spitT=rand(2.4,3.4);m.tu=rand(-0.75,0.75);}}
+    return;}
+  else{steer(gen?1.0:0.5);m.z+=spd*dt;}
   if(m.z>=atkZ){m.z=atkZ;m.st='windup';m.t=0.55;}
 }
 function aBoss(m,dt){
@@ -198,22 +284,50 @@ function aBoss(m,dt){
     case'hurt':m.st='b_idle';m.t=0.4;return;
   }
 }
+/* ---------------- 巨型 BOSS「巢母」：觸手、尖刺、眼睛共用血條 ---------------- */
+function aHiveStart(){const H=AR.hive;A.hive={hp:H.hp,maxHp:H.hp,stun:0,tk:0,tT:1.5,sT:5,aT:7};A.ent.door.open=1;aSpawnPart('core',-0.05,0);sfx.boss();A.shake=1.2;}
+function aHiveUpdate(dt){
+  const H=AR.hive,h=A.hive;if(h.hp<=0)return;const k=1-h.hp/h.maxHp;h.stun=Math.max(0,h.stun-dt);
+  const ten=A.mons.filter(m=>m.kind==='tentacle'&&m.st!=='dead');
+  h.tT-=dt;if(h.tT<=0&&ten.length<Math.round(lerp(H.tentacles[0],H.tentacles[1],k))){let u,z,ok=false;for(let i=0;i<8&&!ok;i++){u=rand(-0.8,0.8);z=rand(0.42,0.88);ok=!ten.some(t=>Math.abs(t.u-u)<0.22&&Math.abs(t.z-z)<0.12);}
+    aSpawnPart('tentacle',u,z);const p=aProj(u,z);aDebris(p.x,p.y,8,p.y,['#33261f','#443227','#1b1412']);sfx.breach();h.tT=lerp(H.tentacleEvery[0],H.tentacleEvery[1],k);}
+  h.sT-=dt;if(h.sT<=0){aSpawnPart('spike',rand(-0.55,0.55),0.87);sfx.alert();h.sT=lerp(H.spikeEvery[0],H.spikeEvery[1],k);}
+  h.aT-=dt;if(h.aT<=0){h.aT=H.addEvery;for(let i=0;i<3;i++)A.queue.push({t:A.waveT+i*0.4,at:'vent',k:'crawler'});if(k>0.4)A.queue.push({t:A.waveT+1,at:'winL',k:'climber'});A.queue.sort((a,b)=>a.t-b.t);}
+}
+function aPart(m,dt){
+  if(m.kind==='core'){m.anim+=dt;return;}
+  if(m.kind==='spike'){m.g+=dt/1.7;if(m.g>=1&&m.st!=='attack'){m.st='attack';m.t=0.5;sfxAtA(m,'melee');aPlayerHurt(1,'spike');A.shake=Math.max(A.shake,0.8);}
+    if(m.st==='attack'){m.t-=dt;if(m.t<=0){m.st='dead';m.t=0.2;m.gone=true;}}return;}
+  m.anim+=dt*0.8;
+  switch(m.st){
+    case'enter':m.t-=dt;if(m.t<=0)m.st='walk';return;
+    case'walk':m.swayT-=dt;if(m.swayT<=0){m.st='windup';m.t=0.9;sfxAtA(m,'alert');}return;
+    case'windup':m.t-=dt;if(m.t<=0){m.st='attack';m.t=0.5;if(m.z>=0.6){sfxAtA(m,'melee');aPlayerHurt(1,'tentacle');A.shake=Math.max(A.shake,0.9);}else aLaunch(m,'rock');}return;
+    case'attack':case'hurt':m.t-=dt;if(m.t<=0){m.st='walk';m.swayT=rand(2.2,3.6)*lerp(1,0.6,1-A.hive.hp/A.hive.maxHp);}return;
+  }
+}
+function aHiveDie(o){const h=A.hive;h.hp=0;A.hitstop=0.25;A.shake=2;sfx.boss();A.score+=AR.monsters.core.score;
+  for(const m of A.mons){if(m.st==='dead')continue;if(m.M.part){m.st='dead';m.t=0;const p=aPos(m);aBlood(p.x,p.y-30,14,aProj(m.u,m.z).y,1.6);}else aKill(m,{w:'boss',gib:true});}
+  A.queue=[];A.projs=[];TL.ev('kill',{k:'hive',w:o&&o.w});}
+
+/* ---------------- 更新 ---------------- */
 function arenaUpdate(dt){
-  if(!A)return;
+  if(!A||!A.enc)return;
   if(A.hitstop>0){A.hitstop-=dt;return;}
-  A.t+=dt;TL.tick(dt,()=>({n:aAlive().length,hp:A.hearts,w:A.weapon,wave:A.wave,sc:A.score,m:aAlive().slice(0,24).map(m=>[m.kind[0]+m.kind[1],+m.u.toFixed(2),+m.z.toFixed(2),m.st])}));
+  A.t+=dt;TL.tick(dt,()=>({n:aAlive().length,hp:A.hearts,w:A.weapon,wave:A.wave,sc:A.score,m:aAlive().slice(0,24).map(m=>[m.kind.slice(0,2),+m.u.toFixed(2),+(m.st==='ceil'?m.c:m.z).toFixed(2),m.st])}));
   A.shake=Math.max(0,A.shake-dt*5);A.muzzle=Math.max(0,A.muzzle-dt);A.hurtFlash=Math.max(0,A.hurtFlash-dt*2.2);A.recoil=Math.max(0,A.recoil-dt*7);
   A.acid=Math.max(0,A.acid-dt);A.heat=Math.max(0,A.heat-dt*0.9);A.fireCd=Math.max(0,A.fireCd-dt);A.shoveCd=Math.max(0,A.shoveCd-dt);
   A.darkK+=clamp(A.darkTarget-A.darkK,-dt*0.8,dt*0.8);if(A.bannerT>0)A.bannerT-=dt;
   if(A.comboT>0){A.comboT-=dt;if(A.comboT<=0)A.combo=0;}
   for(const k in A.ent){const E=A.ent[k];E.bang=Math.max(0,E.bang-dt);}
+  for(const p of A.props)p.flash=Math.max(0,p.flash-dt);
   // 粒子 / 特效 / 文字
   for(let i=A.parts.length-1;i>=0;i--){const q=A.parts[i];q.t+=dt;q.vy+=q.g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;
     if(q.y>=q.floorY&&q.vy>0){if(q.blood)aDecalBlood(q.x,q.floorY,q.c,q.s);if(q.bounce){q.vy*=-0.35;q.vx*=0.5;q.bounce--;q.y=q.floorY;}else{A.parts.splice(i,1);continue;}}
     if(q.t>q.life)A.parts.splice(i,1);}
   for(let i=A.fx.length-1;i>=0;i--){A.fx[i].t+=dt;if(A.fx[i].t>A.fx[i].life)A.fx.splice(i,1);}
   for(let i=A.texts.length-1;i>=0;i--){A.texts[i].t+=dt;if(A.texts[i].t>A.texts[i].life)A.texts.splice(i,1);}
-  if(A.phase==='dead'||A.phase==='win'){A.endT+=dt;}
+  if(A.phase==='dead'||A.phase==='win'||A.phase==='clear'){A.endT+=dt;if(A.phase==='clear'&&A.endT>1.6)aAfterClear();}
   if(A.phase!=='wave'){for(const m of A.mons)if(m.st==='dead')m.t+=dt;return;}
   // 裝填
   if(A.reloading>0){A.reloading-=dt;if(A.reloading<=0){const w=aWdef(),s=A.ws[A.weapon];
@@ -223,49 +337,62 @@ function arenaUpdate(dt){
   // 波次
   A.waveT+=dt;
   if(A.shatterT>0){A.shatterT-=dt;if(A.shatterT<=0){aShatter('winL');aShatter('winR');A.shake=1;}}
-  while(A.queue.length&&A.queue[0].t<=A.waveT&&aAlive().length<AR.maxAlive){const q=A.queue.shift();aSpawn(q.k,q.at);}
+  while(A.queue.length&&A.queue[0].t<=A.waveT&&aFoes().length<AR.maxAlive){const q=A.queue.shift();aSpawn(q.k,q.at);}
+  if(A.hive)aHiveUpdate(dt);
   // 火焰
   for(let i=A.fires.length-1;i>=0;i--){const f=A.fires[i];f.t-=dt;if(f.t<=0){A.fires.splice(i,1);continue;}
-    for(const m of aAlive())if(Math.abs(m.u-f.u)<=AR.molotov.ru&&Math.abs(m.z-f.z)<=AR.molotov.rz){m.burn+=AR.molotov.dps*dt;if(m.burn>=1){m.burn-=1;aHit(m,1,{w:'molotov',stun:0.1});}}}
+    for(const m of aAlive())if(m.st!=='ceil'&&m.kind!=='core'&&Math.abs(m.u-f.u)<=AR.molotov.ru&&Math.abs(m.z-f.z)<=AR.molotov.rz){m.burn+=AR.molotov.dps*dt;if(m.burn>=1){m.burn-=1;aHit(m,1,{w:'molotov',stun:0.1,raw:true});}}
+    for(const p of A.props)if(!p.dead&&p.kind!=='gen'&&p.kind!=='crate'&&Math.abs(p.u-f.u)<=AR.molotov.ru&&Math.abs(p.z-f.z)<=AR.molotov.rz)aHitProp(p,AR.molotov.dps*dt,'molotov');}
+  // 油桶
+  for(const p of A.props)if(p.boomT>0){p.boomT-=dt;if(p.boomT<=0){const q=aProj(p.u,p.z);aDebris(q.x,q.y-10*q.s,16,q.y,['#a82a1e','#e0503a','#ffd23a']);aBoomAt(p.u,p.z,p.P.boom,'barrel',p);}}
   // 怪物
-  for(const m of A.mons){m.flash=Math.max(0,m.flash-dt);m.slow=Math.max(0,m.slow-dt*0.45);
+  for(const m of A.mons){m.flash=Math.max(0,m.flash-dt);m.slow=Math.max(0,m.slow-dt*0.45);m.burn=Math.max(0,m.burn-dt*0.2);
     if(m.vz){m.z=clamp(m.z+m.vz*dt,0,AR.atkZ);m.vz*=Math.exp(-dt*7);if(Math.abs(m.vz)<0.01)m.vz=0;}
     if(m.st==='dead'){m.t+=dt;if(m.boomT>0){m.boomT-=dt;if(m.boomT<=0)aBoom(m);}continue;}
-    if(m.kind==='boss'&&m.st!=='enter')aBoss(m,dt);else aBehave(m,dt);}
+    if(m.M.part)aPart(m,dt);else if(m.kind==='boss'&&m.st!=='enter')aBoss(m,dt);else aBehave(m,dt);}
   // 推擠：靠太近的怪往左右散開
-  const L=aAlive();for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a.kind==='boss'||b.kind==='boss')continue;
+  const L=aFoes().filter(m=>m.st!=='ceil'&&m.st!=='hide'&&m.st!=='peek');for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a.kind==='boss'||b.kind==='boss')continue;
     if(Math.abs(a.z-b.z)<0.07){const du=a.u-b.u,sep=(a.M.hw+b.M.hw)/170;if(Math.abs(du)<sep){const pu=(du>=0?1:-1)*dt*0.45;a.u=clamp(a.u+pu,-0.95,0.95);b.u=clamp(b.u-pu,-0.95,0.95);}}}
-  for(let i=A.mons.length-1;i>=0;i--){const m=A.mons[i];if(m.st==='dead'&&(m.gib||m.t>3.2)){if(!m.gib&&!m.stamped)aDecalCorpse(m);if(!(m.boomT>0))A.mons.splice(i,1);}}
+  for(let i=A.mons.length-1;i>=0;i--){const m=A.mons[i];if(m.st==='dead'&&(m.gib||m.gone||m.t>(m.M.part?1.4:3.2))){if(!m.gib&&!m.stamped&&!m.M.part)aDecalCorpse(m);if(!(m.boomT>0))A.mons.splice(i,1);}}
   // 飛行物
   for(let i=A.projs.length-1;i>=0;i--){const pr=A.projs[i];pr.t+=dt;if(pr.dead){A.projs.splice(i,1);continue;}
     if(pr.t>=pr.dur){A.projs.splice(i,1);if(pr.kind==='acid'){A.acid=2.6;sfx.spit();}aPlayerHurt(pr.dmg,pr.by);}}
-  // 清場
-  if(!A.queue.length&&!aAlive().length&&A.phase==='wave'){
+  // 目標 / 清場
+  const o=A.obj,last=A.wave>=A.enc.waves.length-1,empty=!A.queue.length&&!aAlive().length;
+  if(empty&&last&&o&&o.kind==='search'&&o.found<o.need){A.reinfT-=dt;if(A.reinfT<=0){A.reinfT=7;A.banner='把物資箱打開才能走';A.bannerT=1.6;for(let i=0;i<3;i++)A.queue.push({t:A.waveT+i*0.7,at:'door',k:Math.random()<0.5?'shambler':'runner'});}}
+  else if(empty&&A.phase==='wave'){
     TL.ev('enc',{wave:A.wave,clear:1,t:+A.waveT.toFixed(1),hp:A.hearts});
-    if(A.wave>=AR.waves.length-1){A.phase='win';A.endT=0;A.score+=A.hearts*200;TL.ev('end',{result:'win',score:A.score});if(A.score>(META.bestArena||0))META.bestArena=A.score;META.arenaWins=(META.arenaWins||0)+1;saveMeta();sfx.wave();}
-    else{if(A.hearts<A.maxHearts)A.hearts=Math.min(A.maxHearts,A.hearts+AR.waveHeal);aOfferPerks();}}
+    if(!last){if(A.hearts<A.maxHearts&&A.enc.perksBetween)A.hearts=Math.min(A.maxHearts,A.hearts+AR.waveHeal);if(A.enc.perksBetween)aOfferPerks();else aNextWave();}
+    else{A.phase='clear';A.endT=0;A.hold=false;A.banner=A.enc.final?'':'安全了';A.bannerT=1.5;sfx.wave();}}
+}
+/* 最後一波清完之後 */
+function aAfterClear(){
+  A.cleared++;
+  if(A.enc.final){A.phase='win';A.endT=0;A.score+=A.hearts*200;TL.ev('end',{result:'win',score:A.score,mode:A.mode});
+    if(A.mode==='route'){META.routeWins=(META.routeWins||0)+1;META.wins++;if(A.cleared>(META.bestRoute||0))META.bestRoute=A.cleared;}else{if(A.score>(META.bestArena||0))META.bestArena=A.score;META.arenaWins=(META.arenaWins||0)+1;}saveMeta();sfx.wave();return;}
+  if(A.enc.onClear)A.enc.onClear();
 }
 /* ---------------- 三選一 ---------------- */
-function aOfferPerks(){
-  const P=AR.perks,weps=['shotgun','smg','magnum'].filter(k=>A.owned.indexOf(k)<0),pool=['ammo','mag','reload','dmg','crit','molotov','shove'];
+function aOfferPerks(then){
+  const weps=['shotgun','smg','magnum'].filter(k=>A.owned.indexOf(k)<0),pool=['ammo','mag','reload','dmg','crit','molotov','shove'];
   if(A.hearts<A.maxHearts)pool.push('heal','heal');
   let pick=[];
-  if(A.wave===0)pick=weps.slice(0,3);                                  // 第一波後：三把武器選一把
+  if(A.owned.length===1)pick=weps.slice(0,3);                          // 還只有手槍：三把武器選一把
   else{if(weps.length)pick.push(weps[(Math.random()*weps.length)|0]);
     while(pick.length<3){const k=pool[(Math.random()*pool.length)|0];if(pick.indexOf(k)<0)pick.push(k);}}
-  A.perks=pick;A.phase='perk';A.hold=false;A.reloading=0;sfx.pickup();
+  A.perks=pick;A.perkThen=then||null;A.phase='perk';A.hold=false;A.reloading=0;sfx.pickup();
 }
-function aTakePerk(k){
+function aApplyPerk(k){
   const P=AR.perks[k];TL.ev('perk',{k,wave:A.wave});
-  if(P.weapon){A.owned.push(P.weapon);A.owned.sort((a,b)=>AR.weaponOrder.indexOf(a)-AR.weaponOrder.indexOf(b));A.weapon=P.weapon;}
+  if(P.weapon){if(A.owned.indexOf(P.weapon)<0){A.owned.push(P.weapon);A.owned.sort((a,b)=>AR.weaponOrder.indexOf(a)-AR.weaponOrder.indexOf(b));}A.weapon=P.weapon;}
   else if(k==='heal')A.hearts=Math.min(A.maxHearts,A.hearts+3);
   else if(k==='ammo'){for(const w of AR.weaponOrder)A.ws[w].reserve=AR.weapons[w].reserve;}
   else if(k==='mag')A.mod.mag+=0.5;else if(k==='reload')A.mod.reload*=0.7;else if(k==='dmg')A.mod.dmg+=0.2;else if(k==='crit')A.mod.crit+=0.6;
   else if(k==='molotov')A.molotov=Math.min(AR.molotov.max,A.molotov+2);
   else if(k==='shove'){A.shoveCdMax=Math.max(1,A.shoveCdMax-1);A.shoveMul+=0.3;}
   for(const w of A.owned){const d=aWdef(w);A.ws[w].mag=d.mag;}
-  A.perks=null;sfx.build();aNextWave();
 }
+function aTakePerk(k){aApplyPerk(k);A.perks=null;sfx.build();const th=A.perkThen;A.perkThen=null;if(th)th();else aNextWave();}
 /* ---------------- 輸入（由 js/main.js 轉進來；mx,my 為 960×540 座標） ---------------- */
 function aPerkRects(){return(A.perks||[]).map((k,i)=>({x:150+i*230,y:170,w:200,h:220,k}));}
 function arenaDown(button,mx,my){

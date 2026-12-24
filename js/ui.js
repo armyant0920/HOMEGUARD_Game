@@ -132,13 +132,16 @@ function titleClick(mx,my){
 }
 function drawTitle(){rect(0,0,W,H,'#05060a');for(let k=0;k<60;k++){const sx=(k*137)%W,sy=(k*89)%240;rect(sx,sy,2,2,'#234');}rect(0,300,W,240,'#1a1450');rect(0,440,W,100,'#000');
   ctx.fillStyle='#cc1818';ctx.font='bold 86px monospace';ctx.textAlign='center';ctx.fillText('HOMEGUARD',480,128);
-  ctx.fillStyle='#8aa';ctx.font='17px monospace';ctx.fillText('TRIGGORE 風格防守射擊 · 原型 v12',480,164);
+  ctx.fillStyle='#8aa';ctx.font='17px monospace';ctx.fillText('TRIGGORE 風格防守射擊 · 原型 v13',480,164);
   ctx.fillStyle='#fff';ctx.font='15px monospace';
   const md=META.mode||'house';
   if(md==='arena'){ctx.fillText('單一房間的街機式群戰：6 波加 BOSS。怪物成群湧入，會被擊退、撞成一團、轟碎。',480,202);
     ctx.fillText('左鍵射擊 · 瞄頭爆頭 · 右鍵或 F 推擊 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈',480,226);
     ctx.fillText('每清完一波三選一。B 標記這一刻 · 結束後可下載遊玩紀錄 · ESC 選單',480,250);}
-  else{ctx.fillText(md==='route'?'沿著地圖一路撤離：每個節點是不同地點的一場遭遇，終點是 BOSS。':'守住這棟房子 '+NIGHTS.length+' 個夜晚。夜裡防守，白天修補、升級、搜刮。',480,202);
+  else if(md==='route'){ctx.fillText('沿著地圖一路撤離：每個節點是不同地點的一場群戰，終點是 BOSS。',480,202);
+    ctx.fillText('左鍵射擊 · 瞄頭爆頭 · 右鍵或 F 推擊 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈',480,226);
+    ctx.fillText('守夜／搜索物資箱／護衛發電機／菁英／營地／商人。B 標記 · ESC 選單',480,250);}
+  else{ctx.fillText('守住這棟房子 '+NIGHTS.length+' 個夜晚。夜裡防守，白天修補、升級、搜刮。',480,202);
   ctx.fillText('左鍵射擊 · 瞄頭爆頭 · 1/2/3 切武器 · R 裝填（亮區再按一次＝完美裝填）· F 推擊',480,226);
   ctx.fillText('A/D 平移（←→ 跳一間）· 按住右鍵釘木板 · G 投擲 / Q 切換投擲物 · B 標記 · ESC 選單',480,250);}
   ctx.fillStyle='#ffd24a';ctx.fillText(META.bestNight>0||META.bestRoute>0||META.bestArena>0?'最佳：守家撐過 '+META.bestNight+' 夜 · 路線完成 '+(META.bestRoute||0)+' 個節點 · 群戰 '+(META.bestArena||0)+' 分':'開燈拖慢破門但耗電 · 槍聲會刺激門外的怪',480,276);
@@ -182,10 +185,10 @@ function drawPause(){
     btn(BACKBTN,'返回',false);
   }else{
     ctx.fillStyle='#fff';ctx.font='bold 38px monospace';ctx.textAlign='center';ctx.fillText('暫停',480,150);
-    ctx.fillStyle='#9aa';ctx.font='15px monospace';ctx.fillText((G.mode==='route'?'撤離路線 · 已完成 '+G.cleared+' 個節點':'第 '+G.night+' 夜')+' · 擊殺 '+G.score,480,172);ctx.textAlign='left';
+    ctx.fillStyle='#9aa';ctx.font='15px monospace';ctx.fillText(G.mode==='house'?'第 '+G.night+' 夜 · 擊殺 '+G.score:(G.mode==='route'?'撤離路線 · 已完成 '+A.cleared+' 個節點':'群戰')+' · 分數 '+A.score,480,172);ctx.textAlign='left';
     btn(BTN.resume,'繼續遊戲',false);btn(BTN.help,'玩法說明',false);btn(BTN.restart,'重新開始',false);
     btn(BTN.log,'下載遊玩紀錄 (L)',false);
-    btn(BTN.sprite,'使用貼圖：'+(USE_SPRITE?'開':'關'),USE_SPRITE);
+    btn(BTN.sprite,'像素貼圖：'+(USE_SPRITE?'開':'關（舊版手繪）'),USE_SPRITE);
     btn(BTN.importSp,'匯入貼圖檔(JSON)',false);
     btn(BTN.clearLS,'清除貼圖/關卡暫存並重載',false);
   }
@@ -195,11 +198,10 @@ function pauseClick(mx,my){
   if(menuView==='help'){if(hitBtn(mx,my,BACKBTN))menuView='main';return;}
   if(hitBtn(mx,my,BTN.resume)){state=pausedFrom;return;}
   if(hitBtn(mx,my,BTN.help)){menuView='help';return;}
-  if(hitBtn(mx,my,BTN.restart)){newGame(pausedFrom==='arena'?'arena':G.mode);return;}
+  if(hitBtn(mx,my,BTN.restart)){newGame(G.mode);return;}
   if(hitBtn(mx,my,BTN.log)){TL.download();sfx.toggle();return;}
   if(hitBtn(mx,my,BTN.sprite)){
-    if(!USE_SPRITE&&!hasSprites()&&window.HG_DEFAULT_SPRITES)loadSpriteSet(window.HG_DEFAULT_SPRITES);  // 沒載過就用內建範例
-    else USE_SPRITE=!USE_SPRITE; sfx.toggle();return;}
+    USE_SPRITE=!USE_SPRITE; sfx.toggle();return;}
   if(hitBtn(mx,my,BTN.importSp)){document.getElementById('spriteFile').click();sfx.toggle();return;}
   if(hitBtn(mx,my,BTN.clearLS)){try{localStorage.removeItem('homeguard_sprites');localStorage.removeItem('homeguard_locations');}catch(e){}sfx.toggle();location.reload();return;}  // 清掉 localStorage 讓 monsters.json 重新生效
 }

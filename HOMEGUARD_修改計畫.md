@@ -195,3 +195,19 @@
 - [Dome Keeper review — Shacknews](https://shacknews.com/article/132448/dome-keeper-review)
 - [Slay the Spire Map Location — wiki.gg](https://slaythespire.wiki.gg/wiki/Map_Location)
 - [Slay the Spire design tensions](https://saschb2b.github.io/game-mechanics/games/slay-the-spire/design-tensions)
+
+---
+
+## 十、試玩後的方向調整(v12)
+
+第一次真人試玩的回饋:經營機制有趣,但缺打擊感與刺激感,武器差異不明顯,同畫面怪太少。
+
+**判斷**:這些是同一個原因,來自「一個入口綁一隻怪、沿固定路線走一個進度值」的模型,不是數值問題。
+
+**做法**:分兩步。
+
+1. **(已完成,v12)群戰原型**:另開一個模式,只做單一房間。怪物有真實位置、成群湧入、看得見的擊退與互撞;每把武器在一種情境下最強;改用低解析度像素畫面與逐格動畫。同時加入遊玩紀錄下載,作為之後調整的依據。
+2. **(未做)接回持續的世界**:確認群戰好玩後,把新模型接回多房間:玩家「在」某一間房,沒看的房間裡怪物不隔牆咬人,而是破壞物資、築巢、撞開室內門追過來;需要的東西分散在各房間,避免龜縮。門窗耐久、白天經營、路線地圖沿用。
+
+**驗收方式**:用腳本量出各武器在不同情境的清場時間,確認分工;跑完整流程確認沒有錯誤、只用手槍過不了、混用武器過得了;實際下載並分析一份遊玩紀錄。細節見 `HOMEGUARD_專案進度.md` 的 v12 一節。
+

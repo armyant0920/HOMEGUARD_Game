@@ -83,7 +83,7 @@ function dayButtons(){
   return bs;
 }
 function dayClick(mx,my){
-  for(const b of dayButtons())if(inBox(mx,my,b)){if(b.on)b.act();else sfx.empty();return;}
+  for(const b of dayButtons())if(inBox(mx,my,b)){if(b.on){TL.ev('day',{a:b.label,ap:G.ap,scrap:G.scrap});b.act();}else sfx.empty();return;}
   for(const p of PORTALS)if(inBox(mx,my,dayPortalRect(p))){G.daySel={room:p.room,portal:p};sfx.toggle();return;}
   for(let i=0;i<ROOMS.length;i++)if(inBox(mx,my,dayRoomRect(i))){G.daySel={room:i,portal:null};sfx.toggle();return;}
 }

@@ -27,7 +27,7 @@ function genMap(){
 function startRoute(){G.map=genMap();G.mapLog='選一個節點出發。路線終點是「'+BOSSES[G.map.bossKind].name+'」。';state='map';}
 function mapChoices(){const M=G.map;if(!M.at)return M.rows[0];const cur=M.rows[M.at.row][M.at.col];return M.at.row+1<M.rows.length?cur.next.map(j=>M.rows[M.at.row+1][j]):[];}
 function enterNode(nd){
-  const M=G.map;M.at={row:nd.row,col:nd.col};G.night=nd.row+1;   // G.night＝深度，決定怪物種類與強度
+  const M=G.map;M.at={row:nd.row,col:nd.col};TL.ev('node',{type:nd.type,loc:nd.loc,row:nd.row});G.night=nd.row+1;   // G.night＝深度，決定怪物種類與強度
   if(nd.type==='camp'){openCamp(nd);return;}
   if(nd.type==='shop'){openShop(nd);return;}
   const d=nd.row+1;setLocation(nd.loc);G.turrets={};G.lights={};

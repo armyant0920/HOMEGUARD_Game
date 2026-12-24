@@ -14,6 +14,12 @@ HG_DATA.route={
     shop  :{name:'商人',icon:'商',color:'#d8a850',w:11,fromRow:2,desc:'沒有戰鬥。用零件換武器、強化、補給。'},
     boss  :{name:'BOSS',icon:'王',color:'#ff2020',w:0, fromRow:99,desc:'路線終點。'},
   },
+  /* 同類節點的另一種打法（一半機率出現）：不用清光怪 */
+  variants:{
+    survive :{name:'死守',icon:'撐',desc:'怪會一直來，不用殺光。撐到時間結束，牠們就會退走。'},
+    breakout:{name:'突圍',icon:'突',desc:'門被木板封死。怪會一直來，不用殺光：把木板打爛就能走。木板在最遠處，前面的怪會擋子彈（麥格農可以貫穿）。'},
+    hunt    :{name:'獵殺',icon:'獵',desc:'怪會一直來，不用殺光。開場不久戴皇冠的首領會出現，殺掉牠其他的就散了。清完選兩次強化。'},
+    waves:{},crates:{}},
   bosses:{maw:{name:'巨口',desc:'蓄力重砸可用重擊打斷；咆哮時射牠體內發光的核心。'},hive:{name:'巢母',desc:'整個房間都是牠的身體。打觸手和尖刺扣共同血條，逼牠睜眼後集火眼睛。'}},
   /* 波次產生器：cost 每隻怪的成本｜from 第幾排開始出現｜max 單一批的上限｜budget＝[基礎, 每排加多少, 每波加多少] */
   waveGen:{cost:{shambler:1,runner:1.5,crawler:0.6,spitter:2.2,climber:1.6,bloater:2.2,sniper:2.6,brute:6},

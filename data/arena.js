@@ -14,7 +14,7 @@ HG_DATA.arena={
   },
   weaponOrder:['pistol','shotgun','smg','magnum'],
   shove:{cd:3,minZ:0.68,knock:0.3,stun:0.75,dmg:1},
-  molotov:{start:1,max:4,dur:5,ru:0.3,rz:0.16,dps:3.2},
+  molotov:{start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
   /* 怪物：hp｜spd 每秒前進的 z｜dmg 攻擊扣幾心｜kb 擊退抗性(1 正常)｜hw/h 判定框(造型像素，半寬/高)｜score */
   monsters:{
     shambler:{name:'遊蕩者',hp:10,spd:0.09, dmg:1,kb:1,  hw:9, h:52,score:10,scrap:1},
@@ -47,7 +47,17 @@ HG_DATA.arena={
      眼睛平常閉著（傷害 ×closedMul）；每打斷 stunEvery 根觸手，牠會痛得睜眼 stun 秒（傷害 ×openMul）。 */
   hive:{hp:420,closedMul:0.12,openMul:1.6,stunEvery:4,stun:5,tentacles:[3,5],tentacleEvery:[3.2,2.0],spikeEvery:[6.5,4],addEvery:9},
   /* 場景物件：cover 掩體（可打爛）｜barrel 油桶（打爆：範圍傷害＋留下火）｜crate 物資箱（搜索目標）｜gen 發電機（護衛目標，怪會去打它） */
-  props:{cover:{hp:40,hw:27,h:24},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30}},
+  props:{exit:{hp:160,hw:25,h:88},cover:{hp:40,hw:27,h:24},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30}},
+  /* 關卡中的補給來源。
+     bird：不時飛過畫面的烏鴉（中立），射中會掉東西。every＝間隔秒數範圍；speed＝橫越速度(px/s)
+     breaks：後牆上可以打破的東西（畫框、掛鐘），chance＝打破後掉東西的機率
+     loot：掉落權重（molotov 汽油彈、ammo 備彈回滿、heal 回 1 心〔受傷時才會出〕、scrap 零件）；dropKinds＝這些怪死掉必掉 */
+  bird:{every:[9,15],speed:[150,210],r:13},
+  breaks:{chance:0.5,spots:[{x:162,y:64,w:26,h:32},{x:276,y:62,w:18,h:22},{x:377,y:55,w:22,h:22}]},
+  loot:{molotov:50,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
+  /* 不是清光怪的過關條件：怪會無限來（endless），達成目標後剩下的怪會退走。
+     survive 撐過 time 秒｜breakout 打爛封住出口的木板｜hunt 殺掉首領（leader：依深度選的怪種與血量倍率） */
+  goals:{survive:{time:[40,6]},hunt:{appear:5,hpMul:5,deep:{from:4,kind:'brute',hpMul:2.2},kind:'spitter'},endlessRate:[1.5,0.11]},   // endlessRate＝每 1 成本隔幾秒＝[0]-[1]×排數
   /* 菁英詞綴（路線的菁英節點）：血量 ×hpMul、零件 ×scrapMul */
   elite:{chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形'}},
   /* 場景主題：各地點的配色、入口、有沒有燈、擺哪些物件。props＝[種類,u,z] */

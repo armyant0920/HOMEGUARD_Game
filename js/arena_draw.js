@@ -104,7 +104,8 @@ function aCloakSeen(m){const q=aPos(m),mo=aMouse();return m.flash>0||Math.hypot(
 function aDrawMon(m){
   const f=aFrame(m),q=aPos(m),s=q.s,w=Math.round(f.w*s),h=Math.round(f.h*s),fy=aProj(m.u,m.z).y;let al=1;
   if(m.st==='enter'&&!m.M.part)al=clamp(1-m.t/m.t0+0.25,0,1);
-  if(m.st==='dead'){if(m.gib)return;al=clamp(((m.M.part?1.4:3.2)-m.t)/0.8,0,1);}
+  if(m.st==='flee')al=clamp(m.z*4,0,0.7);
+  if(m.st==='dead'){if(m.gib||m.gone)return;al=clamp(((m.M.part?1.4:3.2)-m.t)/0.8,0,1);}
   if(m.elite==='cloaked'&&m.st!=='dead'&&!aCloakSeen(m))al*=0.08;
   const sh=(m.st==='c_wind'||m.st==='b_wind'||(m.kind==='tentacle'&&m.st==='windup'))?Math.round(rand(-1,1)):0;
   if(!q.flip&&m.kind!=='core'&&m.st!=='wallup'){ax.globalAlpha=0.35*al;ax.fillStyle='#000';ax.beginPath();ax.ellipse(q.x,fy,m.M.hw*s*1.1,m.M.hw*s*0.26,0,0,6.28);ax.fill();}
@@ -119,9 +120,13 @@ function aDrawMon(m){
   // 蓄力警示
   if(m.st==='windup'||m.st==='c_wind'||m.st==='leap'||m.st==='b_wind'||m.st==='drop'||(m.st==='peek'&&m.t>0.55)||(m.kind==='spike'&&m.g>0.55)){ar(ax,q.x-1,topY-6,3,5,'#ff3030');ar(ax,q.x-1,topY,3,2,'#ff3030');}
   if((m.kind==='brute'||m.elite||m.kind==='tentacle')&&m.hp<m.maxHp){ar(ax,q.x-14,topY+(q.flip?4:4),28,2,'#300');ar(ax,q.x-14,topY+4,28*clamp(m.hp/m.maxHp,0,1),2,m.kind==='tentacle'?'#dc8ea0':'#e23');}
+  if(m.leader){ar(ax,q.x-5,topY-13,11,3,'#ffd23a');for(const dx of[-5,0,5])ar(ax,q.x+dx,topY-17,2,4,'#ffd23a');ar(ax,q.x-18,topY+4,36,3,'#300');ar(ax,q.x-18,topY+4,36*clamp(m.hp/m.maxHp,0,1),3,'#ffd23a');}   // 首領：皇冠與血條
   if(m.elite){const c={armored:'#9aa4b4',frenzy:'#ff5030',cloaked:'#a080ff'}[m.elite];ar(ax,q.x-3,topY-12,7,1,c);ar(ax,q.x-1,topY-14,3,5,c);ar(ax,q.x-3,topY-10,2,2,c);ar(ax,q.x+2,topY-10,2,2,c);}   // 菁英標記（小星）
 }
 function aDrawProp(p){
+  if(p.kind==='exit'){if(p.dead)return;const k=p.hp/p.maxHp,j=p.flash>0?1:0;      // 封住門的木板：越打越少
+    for(let i=0;i<6;i++){if(i/6>=k+0.05)continue;const yy=66+i*14+(i%2)*2;ar(ax,203+j,yy,58,9,'#0b0a10');ar(ax,204+j,yy+1,56,7,p.flash>0?'#fff':(i%2?'#7a5a3c':'#6a4c32'));ar(ax,204+j,yy+1,56,1,'#a8845a');ar(ax,207+j,yy+4,2,2,'#2a2018');ar(ax,255+j,yy+4,2,2,'#2a2018');}
+    ar(ax,214,56,36,3,'#221a10');ar(ax,214,56,36*k,3,'#ffd24a');return;}
   const q=aProj(p.u,p.z),F=ASPR.prop[p.kind],f=F[p.dead&&F.length>1?1:0],s=q.s;if(p.dead&&F.length<2)return;
   ax.globalAlpha=0.3;ax.fillStyle='#000';ax.beginPath();ax.ellipse(q.x,q.y,p.P.hw*s*1.1,p.P.hw*s*0.22,0,0,6.28);ax.fill();ax.globalAlpha=1;
   if(!f.f)f.f=PX.flashOf(f.c);
@@ -157,6 +162,8 @@ function arenaRender(){
   ax.setTransform(1,0,0,1,0,0);ax.globalAlpha=1;ax.drawImage(ABGS[A.stageId],0,0);aDrawEntrances();
   for(const m of A.mons)if(m.kind==='core')aDrawMon(m);          // 巢母之眼長在後牆上，最先畫
   ax.drawImage(ADEC,0,0);
+  for(const b of A.breaks){if(b.broken){ar(ax,b.x,b.y,b.w,b.h,'#07080c');ar(ax,b.x+2,b.y+b.h-4,b.w-4,2,'#3a3040');ar(ax,b.x+3,b.y+3,3,2,'#6a5a40');ar(ax,b.x+b.w-6,b.y+6,3,2,'#6a5a40');}
+    else if(Math.sin(A.t*1.3+b.x)>0.93){ar(ax,b.x+b.w-4,b.y+2,1,3,'#fff');ar(ax,b.x+b.w-5,b.y+3,3,1,'#fff');}}   // 沒打破的偶爾閃一下，提示可以打
   // 火
   for(const f of A.fires){const p=aProj(f.u,f.z),hw=AR.molotov.ru*lerp(150,214,f.z),a=clamp(f.t/0.6,0,1);
     ax.fillStyle='rgba(255,120,30,0.22)';ax.beginPath();ax.ellipse(p.x,p.y,hw*1.05,AR.molotov.rz*(FLOOR1-FLOOR0)*0.9,0,0,6.28);ax.fill();
@@ -170,6 +177,10 @@ function arenaRender(){
     else if(pr.kind==='acid'){ax.strokeStyle='rgba(210,255,106,'+(0.35+Math.sin(A.t*18)*0.25)+')';ax.lineWidth=2;ax.beginPath();ax.arc(pp.x,pp.y,r+4,0,6.28);ax.stroke();ar(ax,pp.x-1,pp.y+r+2,2,3,'#7ac030');   // 外圈閃爍，比較容易注意到
       ax.fillStyle='#0c1408';ax.beginPath();ax.arc(pp.x,pp.y,r+1,0,6.28);ax.fill();ax.fillStyle='#7ac030';ax.beginPath();ax.arc(pp.x,pp.y,r,0,6.28);ax.fill();ax.fillStyle='#d2ff6a';ax.beginPath();ax.arc(pp.x-r*0.3,pp.y-r*0.3,r*0.4,0,6.28);ax.fill();}
     else{ax.save();ax.translate(pp.x,pp.y);ax.rotate(pr.rot+pr.t*5);ax.fillStyle='#0b0a10';ax.fillRect(-r-1,-r-1,r*2+2,r*2+2);ax.fillStyle='#5a4a40';ax.fillRect(-r,-r,r*2,r*2);ax.fillStyle='#7a6a58';ax.fillRect(-r,-r,r*1.2,r*0.8);ax.restore();}}
+  for(const b of A.birds){const up=Math.sin(b.t*18)>0,d=b.vx>0?1:-1,B=(x,y,w,h,c)=>ar(ax,b.x+x*1.5,b.y+y*1.5,w*1.5,h*1.5,c);      // 烏鴉：兩格拍翅，帶一圈淡淡的亮邊比較好認
+    ax.globalAlpha=0.25+Math.sin(A.t*10)*0.1;ax.strokeStyle='#9cff7a';ax.lineWidth=1;ax.beginPath();ax.arc(b.x,b.y,13,0,6.28);ax.stroke();ax.globalAlpha=1;
+    B(-4,-2,8,4,'#0b0a10');B(-3,-1,6,2,'#3a3a4e');B(d>0?3:-6,-2,3,2,'#0b0a10');B(d>0?6:-8,-1,2,1,'#d8a850');B(d>0?4:-5,-2,1,1,'#ff3030');
+    if(up){B(-6,-6,5,4,'#0b0a10');B(1,-6,5,4,'#0b0a10');B(-5,-5,3,2,'#50506a');B(2,-5,3,2,'#50506a');}else{B(-7,0,5,4,'#0b0a10');B(2,0,5,4,'#0b0a10');B(-6,1,3,2,'#50506a');B(3,1,3,2,'#50506a');}}
   for(const q of A.parts){ax.globalAlpha=clamp((q.life-q.t)/0.2,0,1);ar(ax,q.x,q.y,q.s,q.s,q.c);}ax.globalAlpha=1;
   for(const f of A.fx){const k=f.t/f.life;
     if(f.kind==='ring'){ax.strokeStyle='rgba(255,220,150,'+(1-k)+')';ax.lineWidth=1;ax.beginPath();ax.arc(f.x,f.y,lerp(8,f.r,k),0,6.28);ax.stroke();}
@@ -193,8 +204,8 @@ function aDrawHUD(){
   ctx.globalAlpha=1;ctx.textAlign='left';
   for(let k=0;k<A.maxHearts;k++){ctx.fillStyle=k<A.hearts?'#ff2d3d':'#3a0d12';heart(26+k*26,20,8);}
   const W0=A.enc.waves[A.wave],left=A.queue.length+aFoes().length,o=A.obj;
-  ctx.font='16px monospace';ctx.fillStyle='#cde';ctx.textAlign='center';ctx.fillText((A.mode==='route'?A.stage.name+' · ':'')+W0.name+(A.phase==='wave'&&!A.hive?'　剩 '+left:''),480,28);
-  if(o){ctx.font='14px monospace';ctx.fillStyle=o.kind==='guard'&&o.failed?'#ff5040':'#ffd24a';ctx.fillText(o.kind==='search'?'目標：打開物資箱 '+o.found+'/'+o.need:o.failed?'發電機已毀（沒有獎勵）':'目標：保護發電機 '+Math.max(0,Math.ceil(o.gen.hp))+'/'+o.gen.maxHp,480,48);}
+  ctx.font='16px monospace';ctx.fillStyle='#cde';ctx.textAlign='center';ctx.fillText((A.mode==='route'?A.stage.name+' · ':'')+W0.name+(A.phase==='wave'&&!A.hive&&!(o&&o.done!==undefined)?'　剩 '+left:''),480,28);
+  if(o){ctx.font='14px monospace';ctx.fillStyle=o.kind==='guard'&&o.failed?'#ff5040':'#ffd24a';ctx.fillText(o.kind==='search'?'目標：打開物資箱 '+o.found+'/'+o.need:o.kind==='survive'?(o.done?'撐過去了':'目標：撐住 '+Math.ceil(o.t)+' 秒（不用殺光）'):o.kind==='breakout'?(o.done?'出口打開了':'目標：打爛門上的木板 '+Math.ceil(o.exit.hp/o.exit.maxHp*100)+'%（不用殺光）'):o.kind==='hunt'?(o.done?'首領已死':o.leader?'目標：殺掉戴皇冠的首領（不用殺光）':'首領還沒出現…'):o.failed?'發電機已毀（沒有獎勵）':'目標：保護發電機 '+Math.max(0,Math.ceil(o.gen.hp))+'/'+o.gen.maxHp,480,48);}
   if(A.mode==='route'){ctx.textAlign='left';ctx.font='14px monospace';ctx.fillStyle='#ffd24a';ctx.fillText('零件 '+Math.floor(A.scrap),200,26);ctx.textAlign='center';}
   ctx.textAlign='right';ctx.font='bold 22px monospace';ctx.fillStyle='#fff';ctx.fillText(''+A.score,W-20,30);
   if(A.combo>1){ctx.font='bold '+(18+Math.min(A.combo,12))+'px monospace';ctx.fillStyle=A.combo>=10?'#ff5030':'#ffd24a';ctx.fillText('×'+A.combo+' 連殺',W-20,60);rect(W-140,66,120*clamp(A.comboT/2.6,0,1),3,'#ffd24a');}

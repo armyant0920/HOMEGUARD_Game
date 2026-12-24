@@ -14,7 +14,8 @@ function genMap(){
       else if(r===R-2)type=c===0?'camp':(Math.random()<0.5?'shop':'camp');           // BOSS 前一排一定有補給
       else{const ok=Object.keys(RT).filter(k=>RT[k].w>0&&r+1>=RT[k].fromRow&&!row.some(q=>q.type===k&&(k==='camp'||k==='shop')));type=pickWeighted(ok,k=>RT[k].w);}
       const combat=type!=='camp'&&type!=='shop';
-      row.push({row:r,col:c,type,loc:combat?(r===0?'house':locIds[(Math.random()*locIds.length)|0]):null,next:[],done:false,dark:combat&&type!=='boss'&&Math.random()<ROUTE.stormChance});}
+      const vr={defend:['waves','survive'],search:['crates','breakout'],elite:['waves','hunt']}[type],variant=vr&&r>0&&Math.random()<0.5?vr[1]:null;
+      row.push({row:r,col:c,type,variant,loc:combat?(r===0?'house':locIds[(Math.random()*locIds.length)|0]):null,next:[],done:false,dark:combat&&type!=='boss'&&Math.random()<ROUTE.stormChance});}
     rows.push(row);}
   // 連線：每個節點連到下一排位置相近的 1–2 個，並保證下一排每個節點都有人連
   for(let r=0;r<R-1;r++){const a=rows[r],b=rows[r+1];
@@ -51,7 +52,12 @@ function enterNode(nd){
   if(nd.type==='boss'){const B=ROUTE.bosses[M.bossKind];waves=[genWaves(d,'search',nd.loc)[0],M.bossKind==='hive'?AR.hiveWave:AR.waves[AR.waves.length-1]];waves[0].name='前哨';}
   else waves=genWaves(d,nd.type,nd.loc);
   if(nd.dark)for(const w of waves)w.fx=w.fx||'dark';
-  aBegin({waves,stage:nd.loc,type,node:nd,elite:nd.type==='elite',final:nd.type==='boss',onClear:()=>finishNode(nd)});
+  const enc={waves,stage:nd.loc,type,node:nd,depth:d,elite:nd.type==='elite',final:nd.type==='boss',onClear:()=>finishNode(nd)};
+  if(nd.variant&&nd.variant!=='waves'&&nd.variant!=='crates'){            // 不用清光怪的目標：一波無限出怪
+    const GL=AR.goals,WG=ROUTE.waveGen,S=AR.stages[nd.loc];enc.type=nd.variant;enc.waves=[{name:ROUTE.variants[nd.variant].name,events:[{t:1,at:'door',k:'shambler',n:3,gap:0.9}],fx:nd.dark?'dark':null}];
+    enc.endless={rate:Math.max(0.6,GL.endlessRate[0]-GL.endlessRate[1]*d),pool:Object.keys(WG.cost).filter(k=>d>=WG.from[k]&&k!=='brute'&&!(k==='climber'&&!S.ents.some(e=>e[0]==='w'))&&!(k==='sniper'&&!(S.props||[]).some(p=>p[0]==='cover')))};
+    if(nd.variant==='survive')enc.time=GL.survive.time[0]+GL.survive.time[1]*d;}
+  aBegin(enc);
 }
 /* 遭遇結束：發獎勵 → 三選一 → 回地圖 */
 function finishNode(nd){
@@ -61,7 +67,7 @@ function finishNode(nd){
   if(A.hearts<A.maxHearts){A.hearts++;got.push('回 1 心');}
   if(o&&o.kind==='guard'&&!o.failed){for(const k of AR.weaponOrder)if(AR.weapons[k].reserve>0)A.ws[k].reserve=AR.weapons[k].reserve;got.push('備彈回滿');}
   if((META.bestRoute||0)<A.cleared){META.bestRoute=A.cleared;saveMeta();}
-  G.mapLog='「'+RT[nd.type].name+'」完成。'+(got.length?'獲得：'+got.join('、')+'。':'')+(o&&o.kind==='guard'&&o.failed?'（發電機被毀，沒有零件獎勵。）':'');
+  G.mapLog='「'+(nd.variant&&ROUTE.variants[nd.variant]?ROUTE.variants[nd.variant].name:RT[nd.type].name)+'」完成。'+(got.length?'獲得：'+got.join('、')+'。':'')+(o&&o.kind==='guard'&&o.failed?'（發電機被毀，沒有零件獎勵。）':'');
   const back=()=>{state='map';};
   if(nd.type==='elite')aOfferPerks(()=>aOfferPerks(back));else aOfferPerks(back);      // 菁英：選兩次
 }
@@ -126,14 +132,14 @@ function drawMap(){
     const r=nd.type==='boss'?30:22;
     ctx.fillStyle=nd.done?'#1a2030':can?'#1c2840':'#10141e';ctx.beginPath();ctx.arc(p.x,p.y,r,0,6.28);ctx.fill();
     ctx.strokeStyle=cur?'#fff':can?(Math.sin(Date.now()/200)>0||hov?T.color:'#667'):nd.done?'#3a4458':T.color;ctx.globalAlpha=can||cur||nd.done?1:0.45;ctx.lineWidth=can&&hov?5:3;ctx.stroke();
-    ctx.fillStyle=nd.done?'#566':T.color;ctx.font='bold '+(nd.type==='boss'?22:17)+'px monospace';ctx.textAlign='center';ctx.fillText(T.icon,p.x,p.y+6);
+    const V=nd.variant&&ROUTE.variants[nd.variant];ctx.fillStyle=nd.done?'#566':T.color;ctx.font='bold '+(nd.type==='boss'?22:17)+'px monospace';ctx.textAlign='center';ctx.fillText(V?V.icon:T.icon,p.x,p.y+6);
     if(nd.loc){ctx.fillStyle='#889';ctx.font='11px monospace';ctx.fillText(AR.stages[nd.loc].name+(nd.dark?'·暗':''),p.x,p.y+r+14);}
     ctx.globalAlpha=1;ctx.textAlign='left';}
   rect(30,392,900,62,'#101522');ctx.strokeStyle='#2a3348';ctx.lineWidth=1;ctx.strokeRect(30.5,392.5,900,62);
   ctx.font='14px monospace';
   if(hover){const T=RT[hover.type],L=hover.loc?AR.stages[hover.loc]:null;
-    ctx.fillStyle=T.color;ctx.fillText(T.name+(L?' · '+L.name:'')+(hover.type==='boss'?'「'+B.name+'」':'')+(hover.dark?' · 熄燈':''),42,414);
-    ctx.fillStyle='#cbd';ctx.font='13px monospace';ctx.fillText(hover.type==='boss'?B.desc:T.desc,42,438);}
+    const V=hover.variant&&ROUTE.variants[hover.variant];ctx.fillStyle=T.color;ctx.fillText((V?V.name:T.name)+(L?' · '+L.name:'')+(hover.type==='boss'?'「'+B.name+'」':'')+(hover.dark?' · 熄燈':''),42,414);
+    ctx.fillStyle='#cbd';ctx.font='13px monospace';ctx.fillText(hover.type==='boss'?B.desc:V?V.desc:T.desc,42,438);}
   else{ctx.fillStyle='#cde';ctx.fillText(G.mapLog,42,414);ctx.fillStyle='#889';ctx.font='13px monospace';ctx.fillText('點亮著的節點前進。滑鼠移到節點上看說明。',42,438);}
   ctx.fillStyle='#9aa';ctx.font='12px monospace';ctx.fillText('已完成節點 '+A.cleared+'　每個戰鬥節點清完後回 1 心並三選一。',30,490);
 }

@@ -137,10 +137,10 @@ function drawTitle(){rect(0,0,W,H,'#05060a');for(let k=0;k<60;k++){const sx=(k*1
   const md=META.mode||'house';
   if(md==='arena'){ctx.fillText('單一房間的街機式群戰：6 波加 BOSS。怪物成群湧入，會被擊退、撞成一團、轟碎。',480,202);
     ctx.fillText('左鍵射擊 · 瞄頭爆頭 · 右鍵或 F 推擊 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈',480,226);
-    ctx.fillText('每清完一波三選一。B 標記這一刻 · 結束後可下載遊玩紀錄 · ESC 選單',480,250);}
+    ctx.fillText('每清完一波三選一。射烏鴉、打破畫框掛鐘會掉補給。B 標記 · ESC 選單',480,250);}
   else if(md==='route'){ctx.fillText('沿著地圖一路撤離：每個節點是不同地點的一場群戰，終點是 BOSS。',480,202);
     ctx.fillText('左鍵射擊 · 瞄頭爆頭 · 右鍵或 F 推擊 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈',480,226);
-    ctx.fillText('守夜／搜索物資箱／護衛發電機／菁英／營地／商人。B 標記 · ESC 選單',480,250);}
+    ctx.fillText('射飛過的烏鴉、打破畫框和掛鐘會掉補給。有些節點不用殺光怪。B 標記 · ESC 選單',480,250);}
   else{ctx.fillText('守住這棟房子 '+NIGHTS.length+' 個夜晚。夜裡防守，白天修補、升級、搜刮。',480,202);
   ctx.fillText('左鍵射擊 · 瞄頭爆頭 · 1/2/3 切武器 · R 裝填（亮區再按一次＝完美裝填）· F 推擊',480,226);
   ctx.fillText('A/D 平移（←→ 跳一間）· 按住右鍵釘木板 · G 投擲 / Q 切換投擲物 · B 標記 · ESC 選單',480,250);}

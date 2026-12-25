@@ -672,7 +672,7 @@ function houseHUD() {
     ctx.strokeRect(x, y, 78, 48);
     ctx.textAlign = 'left';
     ctx.fillStyle = hLit(r) ? '#cde' : '#667';
-    ctx.fillText(r.name + (hLit(r) ? '' : '·暗'), x + 4, y + 13);
+    ctx.fillText(r.name.split(' · ')[1] + (hLit(r) ? '' : '·暗'), x + 4, y + 13);
     if (r.turret) {
       ctx.fillStyle = '#7fe0c0';
       ctx.fillText('砲' + r.turret, x + 52, y + 13);

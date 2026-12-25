@@ -339,9 +339,8 @@ function houseUpdate(dt) {
     }
     if (HS.clock <= 0) {
       HS.clock = 0;
-      HS.dawn = true;
-      HS.out = [];
-      A.banner = '天快亮了 — 清掉屋裡的怪';
+      HS.dawn = true; // 不再有新的怪，但門外的不會消失：牠們發狂猛攻，一定要打完
+      A.banner = HS.out.length ? '天快亮了 — 門外的怪發狂了！' : '天快亮了 — 清掉屋裡的怪';
       A.bannerT = 2.2;
     }
   }
@@ -389,6 +388,7 @@ function houseUpdate(dt) {
       continue;
     }
     E.hp -=
+      (HS.dawn ? AR_H.dawnRage : 1) *
       EN.breakDps *
       (EN.kindMul[o.kind] || 1) *
       (fenced ? AR_H.devices.fence.breakMul : 1) *
@@ -572,7 +572,12 @@ function houseUpdate(dt) {
     }
   }
   // 天亮
-  if (HS.dawn && !aAlive().length && HS.rooms.every(r => r.i === HS.cur || !r.store.mons.some(m => m.st !== 'dead'))) {
+  if (
+    HS.dawn &&
+    !HS.out.length &&
+    !aAlive().length &&
+    HS.rooms.every(r => r.i === HS.cur || !r.store.mons.some(m => m.st !== 'dead'))
+  ) {
     TL.ev('enc', { night: HS.night, clear: 1, hp: A.hearts, ents: hEnts().map(e => (e.open ? 'X' : Math.round(e.hp))) });
     if (HS.night >= AR_H.nights.length) {
       A.phase = 'clear';

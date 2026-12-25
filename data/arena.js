@@ -20,6 +20,8 @@ HG_DATA.arena={
   dark:{spd:1.3,blind:true,black:0.97,torch:50,litSpd:0.7,litPoise:1.5},   // litSpd / litPoise＝被別人的手電筒照到的怪：速度倍率、硬直累積倍率   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
   crashRush:{n:5,gap:0.5,kinds:['shambler','shambler','runner','crawler']},   // 車撞破牆之後，從破口湧進來的那一群
   shove:{cd:3,minZ:0.68,knock:0.3,stun:0.75,dmg:1},
+  /* 攜帶式砲塔（C）：放在準心指的地上，自己射最近的怪。ammo 發打完就報廢；也會被怪打壞。start＝開局帶幾座 */
+  deploy:{start:1,max:3,ammo:36,rate:0.55,dmg:3},
   /* 手榴彈（V）：丟到準心的位置，fuse 秒後爆炸。離自己太近也會被炸到 */
   grenade:{start:1,max:4,fuse:0.9,boom:{ru:0.36,rz:0.28,dmg:24}},
   /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
@@ -79,7 +81,7 @@ HG_DATA.arena={
      loot：掉落權重（molotov 汽油彈、ammo 備彈回滿、heal 回 1 心〔受傷時才會出〕、scrap 零件）；dropKinds＝這些怪死掉必掉 */
   bird:{every:[9,15],speed:[150,210],r:13,ratChance:0.4,ratSpeed:[70,110]},   // ratChance＝這次出來的是沿牆腳跑的老鼠（不是烏鴉）的機率
   breaks:{chance:0.5},
-  loot:{molotov:50,grenade:28,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
+  loot:{molotov:50,grenade:28,turret:9,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
   /* 不是清光怪的過關條件：怪會無限來（endless），達成目標後剩下的怪會退走。
      survive 撐過 time 秒｜breakout 打爛封住出口的木板｜hunt 殺掉首領（leader：依深度選的怪種與血量倍率） */
   /* pulse＝突圍時怪一陣一陣來：surge 秒湧入、lull 秒空檔（空檔時不出怪，讓你打木板） */
@@ -128,10 +130,12 @@ HG_DATA.arena={
      limbs.knock[武器]＝擊退倍率
      lurk＝潛伏者（這些怪種）：先躲到掩體後面再撲出來；被打到剩 lurkFlee 血以下而且硬直過，就逃出去，lurkBack 秒後從別的入口回來，最多逃 lurkRetreats 次 */
   heavy:{
-    scale:[1.05,3.6],maxAlive:5,hpMul:5,dropChance:0.22,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
+    scale:[1.05,3.6],maxAlive:5,hpMul:4,dropChance:0.22,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
     hp:{runner:2.5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
     refill:0.3,lootAmmo:0.5,
-    weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,reserve:56,crit:2.2},shotgun:{reserve:18},smg:{reserve:144},magnum:{reserve:18}},
+    trickle:{below:16,every:1.6},   // 手槍備彈低於 below 時，每 every 秒從口袋裡摸出 1 發：永遠不會完全沒子彈可打
+    startWeapons:['pistol','shotgun'],
+    weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,reserve:80,crit:2.2},shotgun:{reserve:18},smg:{reserve:144},magnum:{reserve:18}},
     limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.4,armBreak:0.25,
       poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.1,near:1.6},turret:{torso:0.3}},
       knock:{pistol:0.2,smg:0.2,magnum:1,shotgun:1}},
@@ -158,6 +162,7 @@ HG_DATA.arena={
     crit   :{name:'瞄具',desc:'爆頭倍率 +0.6。'},
     molotov:{name:'汽油彈 ×2',desc:'G 投擲：在地上燒 5 秒，走進去的怪持續受傷。'},
     shove  :{name:'重推',desc:'F 推擊冷卻 -1 秒、擊退更遠。'},
+    turret :{name:'攜帶式砲塔',desc:'C 放在準心指的地上，自己射最近的怪，子彈打完就報廢。'},
     holster:{name:'快拔槍套',desc:'收在身上的槍會自己慢慢裝填。子彈打完就換槍。'},
   },
 };

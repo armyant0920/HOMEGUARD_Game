@@ -71,6 +71,8 @@ function aNewRun(mode, hooks) {
     heat: 0,
     molotov: AR.molotov.start,
     grenade: AR.grenade.start,
+    kits: AR.deploy.start, // 攜帶式砲塔
+    trickleT: 0,
     corpses: [],
     bombs: [],
     shoveCd: 0,
@@ -109,6 +111,7 @@ function aNewRun(mode, hooks) {
   const R = A.rules;
   aSetScale(R && R.scale ? R.scale[0] : 0.45, R && R.scale ? R.scale[1] : 1.8);
   for (const k of AR.weaponOrder) ((A.ws[k].mag = aWbase(k).mag), (A.ws[k].reserve = aWbase(k).reserve));
+  if (R && R.startWeapons) A.owned = R.startWeapons.slice();
 }
 function aHook(name, a, b, c) {
   const f = A && A.hooks[name];
@@ -1277,6 +1280,19 @@ function aThrow() {
   sfx.ignite();
   TL.ev('throw', { u: +g.u.toFixed(2), z: +g.z.toFixed(2) });
 }
+/* 攜帶式砲塔：放在準心指的地上。它是一個會擋路的物件，自己射最近的怪，子彈打完就報廢 */
+function aDeployTurret() {
+  if (A.phase !== 'wave' || A.kits <= 0) return;
+  const mo = aMouse(),
+    g = aUnproj(mo.x, Math.max(mo.y, FLOOR0 + 14)),
+    p = aMkProp('turret', clamp(g.u, -0.85, 0.85), clamp(g.z, 0.25, 0.75));
+  p.ammo = p.ammo0 = AR.deploy.ammo;
+  p.fireT = 0.5;
+  A.props.push(p);
+  A.kits--;
+  sfx.build();
+  TL.ev('deploy', { u: +p.u.toFixed(2), z: +p.z.toFixed(2) });
+}
 /* 手榴彈：丟到準心的位置，過一下才爆 */
 function aThrowGrenade() {
   if (A.phase !== 'wave' || A.grenade <= 0) return;
@@ -1956,6 +1972,13 @@ function aUpdParticles(dt) {
 }
 /* 裝填（散彈是一發一發裝） */
 function aUpdReload(dt) {
+  // 慢節奏規則：手槍快沒子彈時，慢慢摸出零星的子彈（不會打到完全沒得打）
+  const TR = A.rules && A.rules.trickle,
+    ps = A.ws.pistol;
+  if (TR && ps.reserve >= 0 && ps.reserve + ps.mag < TR.below) {
+    A.trickleT += dt;
+    if (A.trickleT >= TR.every) ((A.trickleT = 0), ps.reserve++);
+  }
   // 收在身上的槍自己慢慢裝填（要有「快拔槍套」強化）
   for (const k of A.mod.holster ? A.owned : []) {
     const s = A.ws[k],
@@ -2108,6 +2131,31 @@ function aUpdFires(dt) {
 }
 /* 被打爆的油桶延遲一下才炸 */
 function aUpdBarrels(dt) {
+  // 放下去的砲塔：射最近的怪，打完報廢
+  for (const p of A.props) {
+    if (p.dead || !p.ammo) continue;
+    p.fireT -= dt;
+    if (p.fireT > 0) continue;
+    const m = aFoes()
+      .filter(x => x.st !== 'enter' && x.st !== 'hide' && x.st !== 'ceil')
+      .sort((x, y) => y.z - x.z)[0];
+    if (!m) {
+      p.fireT = 0.2;
+      continue;
+    }
+    const q = aPos(m),
+      o = aProj(p.u, p.z),
+      hy = q.y - m.M.h * q.s * 0.5;
+    A.fx.push({ kind: 'tracer', x: o.x, y: o.y - 34 * o.ps, x1: q.x, y1: hy, t: 0, life: 0.08 });
+    aHit(m, AR.deploy.dmg, { w: 'turret', zone: 'torso', knock: 0.03, stun: 0.12, hx: q.x, hy });
+    sfx.turret();
+    p.flash = 0.05;
+    p.fireT = AR.deploy.rate;
+    if (--p.ammo <= 0) {
+      aText(o.x, o.y - 44 * o.ps, '砲塔打完了', '#ffb0a0', true);
+      aHitProp(p, 999, 'empty');
+    }
+  }
   for (let i = A.bombs.length - 1; i >= 0; i--) {
     const b = A.bombs[i];
     b.t -= dt;
@@ -2301,7 +2349,9 @@ function aLoot(x, y) {
     opts = [];
   if (A.molotov < AR.molotov.max) opts.push(['molotov', L.molotov]);
   if (A.grenade < AR.grenade.max) opts.push(['grenade', L.grenade]);
-  opts.push(['ammo', L.ammo]);
+  if (A.kits < AR.deploy.max) opts.push(['turret', L.turret]);
+  const lowAmmo = A.rules && A.ws.pistol.reserve >= 0 && A.ws.pistol.reserve < 24; // 子彈快沒了：補給更容易是彈藥
+  opts.push(['ammo', L.ammo * (lowAmmo ? 6 : 1)]);
   if (A.hearts < A.maxHearts) opts.push(['heal', L.heal]);
   aHook('lootOptions', opts);
   let tot = 0;
@@ -2316,7 +2366,10 @@ function aLoot(x, y) {
     }
   }
   let msg;
-  if (k === 'grenade') {
+  if (k === 'turret') {
+    A.kits++;
+    msg = '攜帶式砲塔 +1（C）';
+  } else if (k === 'grenade') {
     A.grenade++;
     msg = '手榴彈 +1';
   } else if (k === 'molotov') {
@@ -2468,7 +2521,7 @@ function aAfterClear() {
 /* ---------------- 三選一 ---------------- */
 function aOfferPerks(then) {
   const weps = ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
-    pool = ['ammo', 'mag', 'reload', 'dmg', 'crit', 'molotov', 'shove'];
+    pool = ['ammo', 'mag', 'reload', 'dmg', 'crit', 'molotov', 'shove', 'turret'];
   if (!A.mod.holster && A.owned.length > 1) pool.push('holster');
   if (A.hearts < A.maxHearts) pool.push('heal', 'heal');
   let pick = [];
@@ -2505,6 +2558,7 @@ function aApplyPerk(k) {
   else if (k === 'dmg') A.mod.dmg += 0.2;
   else if (k === 'crit') A.mod.crit += 0.6;
   else if (k === 'holster') A.mod.holster = true;
+  else if (k === 'turret') A.kits = Math.min(AR.deploy.max, A.kits + 1);
   else if (k === 'molotov') A.molotov = Math.min(AR.molotov.max, A.molotov + 2);
   else if (k === 'shove') {
     A.shoveCdMax = Math.max(1, A.shoveCdMax - 1);
@@ -2592,6 +2646,7 @@ function arenaKey(e) {
     aShove();
   } else if (k === 'g') aThrow();
   else if (k === 'v') aThrowGrenade();
+  else if (k === 'c') aDeployTurret();
   else if (k === 'q') {
     const i = A.owned.indexOf(A.weapon);
     aSwitch(A.owned[(i + 1) % A.owned.length]);

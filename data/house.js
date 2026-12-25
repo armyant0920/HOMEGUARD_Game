@@ -23,6 +23,7 @@ window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
   rooms:[{name:'左 · 臥室',stage:'h_bed',survivor:'kid'},{name:'前 · 客廳',stage:'h_living',survivor:'electric'},{name:'右 · 廚房',stage:'h_kitchen',survivor:'fixer'}],
   startScrap:8,
+  dawnRage:4,   // 天快亮時還在門外的怪不會消失，而是發狂：打入口的力道 ×這個倍率（不能靠拖時間過關）
   scrapMul:0.5,   // 殺怪拿到的零件倍率（守家一局很長，不打折會多到花不完）
   nightUpgradeTime:1.6,   // 夜裡對著滿耐久的入口按住 E 幾秒可以直接升級（價格同白天的 day.upgrade）
   /* 倖存者：每個方向一個（rooms 的 survivor）。speed＝[左右, 遠近] 的移動速度｜home＝沒事時站的位置 [u, z]

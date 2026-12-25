@@ -417,6 +417,11 @@ function aDrawProp(p) {
     Math.round(f.w * s),
     Math.round(f.h * s),
   );
+  if (!p.dead && p.ammo) {
+    const yy = q.y - p.P.h * s - 12; // 放下去的砲塔：剩餘彈藥
+    ar(ax, q.x - 10, yy, 20, 2, '#221a10');
+    ar(ax, q.x - 10, yy, 20 * (p.ammo / p.ammo0), 2, '#ffe060');
+  }
   if (!p.dead && (p.kind === 'gen' || p.kind === 'crate' || (p.P.cover && p.hp < p.maxHp))) {
     const yy = q.y - p.P.h * s - 6;
     ar(ax, q.x - 12, yy, 24, 2, '#221a10');
@@ -669,6 +674,13 @@ function arenaRender() {
       ax.arc(f.x, f.y, f.r * k, 0, 6.28);
       ax.stroke();
       ax.globalAlpha = 1;
+    } else if (f.kind === 'tracer') {
+      ax.strokeStyle = 'rgba(255,240,160,' + (1 - k) + ')'; // 砲塔的彈道
+      ax.lineWidth = 1;
+      ax.beginPath();
+      ax.moveTo(f.x, f.y);
+      ax.lineTo(f.x1, f.y1);
+      ax.stroke();
     } else if (f.kind === 'shove') {
       ax.strokeStyle = 'rgba(255,255,255,' + (1 - k) * 0.8 + ')';
       ax.lineWidth = 5 * (1 - k) + 1;
@@ -934,6 +946,10 @@ function aDrawActionBar() {
   ctx.fillText('G 汽油彈 ×' + A.molotov, hx, 524);
   ctx.fillStyle = A.grenade > 0 ? '#9ad070' : '#566';
   ctx.fillText('V 手榴彈 ×' + A.grenade, hx + 112, 524);
+  if (!A.ui.actionX) {
+    ctx.fillStyle = A.kits > 0 ? '#7fe0c0' : '#566';
+    ctx.fillText('C 砲塔 ×' + A.kits, hx + 112, 504);
+  }
   if (!A.ui.actionX) {
     ctx.fillStyle = '#667';
     ctx.fillText('R 裝填', W - 70, 504);

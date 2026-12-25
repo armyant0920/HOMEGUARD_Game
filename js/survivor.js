@@ -103,16 +103,23 @@ function hSvUpdate(r, dt, viewing) {
 /* 專長 */
 function hSvWork(r, sv, dt, viewing, mons) {
   const K = sv.K;
+  sv.busy = false; // 這一幀有沒有真的在做事（畫圖示、介面顯示用）
+  sv.fixing = false;
+  sv.beam = null;
   if (sv.kind === 'fixer') {
     const E = r.ents.filter(e => e.open || e.hp < e.maxHp).sort((a, b) => a.hp - b.hp)[0];
     if (E) {
+      sv.busy = true;
+      E.fixT = 0.3; // 入口上顯示「修補中」
       E.hp = Math.min(E.maxHp, E.hp + K.repair * dt);
       if (E.open && E.hp >= AR_H.ent.openHp) E.open = false;
     }
     const props = viewing ? A.props : r.store.props;
     for (const p of props) if (!p.dead && p.kind === 'sandbag') p.hp = Math.min(p.maxHp, p.hp + K.repair * 0.5 * dt);
   } else if (sv.kind === 'electric') {
+    sv.busy = true;
     if (r.turret > 0 && r.turHp <= 0) {
+      sv.fixing = true;
       sv.workT += dt;
       if (sv.workT >= K.fixTurret) {
         sv.workT = 0;
@@ -124,6 +131,7 @@ function hSvWork(r, sv, dt, viewing, mons) {
   } else if (sv.kind === 'kid') {
     if (!viewing) {
       for (const m of mons) m.lit = 0.2; // 沒看著時：那個方向的怪被照著，走得慢
+      sv.busy = mons.length > 0;
       return;
     }
     // 照離你準心最遠的那隻
@@ -137,6 +145,8 @@ function hSvWork(r, sv, dt, viewing, mons) {
     }
     if (far) {
       far.m.lit = 0.2;
+      sv.busy = true;
+      sv.beam = { x: far.q.x, y: far.q.y - far.m.M.h * far.q.s * 0.5 };
       A.spots.push({ x: far.q.x, y: far.q.y - far.m.M.h * far.q.s * 0.5, r: K.lightR });
     }
   }
@@ -145,50 +155,42 @@ function hSvWork(r, sv, dt, viewing, mons) {
 const hSvDrainMul = () =>
   HS.rooms.reduce((k, r) => k * (!r.sv.dead && r.sv.kind === 'electric' && r.sv.safe ? r.sv.K.drain : 1), 1);
 
-/* 畫一個倖存者（跟怪物一起依遠近排序）。三種人的帽子、衣服、手上的東西不同 */
+/* 畫一個倖存者（跟怪物一起依遠近排序）。造型和怪物用同一套像素引擎與大小比例（js/sprites_arena.js 的 SURVIVOR_LOOKS） */
 function hSvDraw(sv) {
   if (sv.inside) return;
   const q = aProj(sv.u, sv.z),
-    s = q.ps * 0.9,
-    L = SVD.looks[sv.kind],
-    small = sv.kind === 'kid' ? 0.72 : 1,
-    H = 30 * s * small,
-    step = sv.st === 'hide' ? 0 : Math.sin(sv.anim) * 2 * s,
-    duck = sv.st === 'hide' ? H * 0.28 : 0,
-    x = q.x,
-    y = q.y,
-    B = (dx, dy, w, h, c) =>
-      ar(ax, x + dx * s * small, y - H + duck + dy * s * small, w * s * small, h * s * small, sv.flash > 0 ? '#fff' : c);
+    S = ASPR['sv_' + sv.kind],
+    moving = sv.st === 'move' || sv.st === 'flee',
+    f = sv.flash > 0 ? S.hurt[0] : S.walk[moving ? Math.floor(sv.anim) % 8 : 0],
+    s = q.s * 0.92,
+    duck = sv.st === 'hide' ? f.h * s * 0.22 : 0; // 躲在掩體後面：蹲低
   ax.globalAlpha = 0.3;
   ax.fillStyle = '#000';
   ax.beginPath();
-  ax.ellipse(x, y, 7 * s, 2 * s, 0, 0, 6.28);
+  ax.ellipse(q.x, q.y, 9 * s, 2.4 * s, 0, 0, 6.28);
   ax.fill();
   ax.globalAlpha = 1;
   ax.save();
   ax.beginPath();
-  ax.rect(0, 0, LW, y + 1);
+  ax.rect(0, 0, LW, q.y + 1);
   ax.clip();
-  B(-4, 19, 3.4, 11, L.legs); // 腿
-  B(0.6, 19, 3.4, 11, L.legs);
-  ar(ax, x - 4 * s * small, y - 2 * s + step, 3.4 * s * small, 2 * s, '#1a1410');
-  ar(ax, x + 0.6 * s * small, y - 2 * s - step, 3.4 * s * small, 2 * s, '#1a1410');
-  B(-5.5, 8, 11, 12, '#0b0a10');
-  B(-4.5, 9, 9, 10, L.body); // 身體
-  B(-4.5, 9, 9, 2, L.trim);
-  B(-7, 10, 2.5, 8, L.body); // 手
-  B(4.5, 10, 2.5, 8, L.body);
-  B(-4, 0, 8, 8, '#0b0a10');
-  B(-3, 1, 6, 6, '#e8c8a8'); // 頭
-  B(-2, 3.4, 1.2, 1.2, '#1a1410');
-  B(1, 3.4, 1.2, 1.2, '#1a1410');
-  B(-3.6, -1, 7.2, 2.6, L.hat); // 帽子或頭髮
-  if (sv.kind === 'electric') B(-4.6, 1, 9.2, 1, L.hat);
-  if (sv.kind === 'fixer') B(5.5, 13, 1.6, 7, '#a8acb4'); // 扳手
-  if (sv.kind === 'kid') {
-    B(5.5, 13, 3.5, 2, '#d8d8e0'); // 手電筒
-    B(8.6, 12.6, 1, 2.8, '#fff2a0');
-  }
+  ax.drawImage(f.c, Math.round(q.x - f.ax * s), Math.round(q.y - f.ay * s + duck), Math.round(f.w * s), Math.round(f.h * s));
   ax.restore();
-  for (let i = 0; i < sv.hp; i++) ar(ax, x - sv.maxHp * 2 + i * 4, y - H + duck - 6, 3, 3, '#ff6a6a');
+  const top = q.y - sv.K.tall * s + duck - 8;
+  for (let i = 0; i < sv.hp; i++) ar(ax, q.x - sv.maxHp * 3 + i * 6, top, 4, 4, '#ff6a6a');
+  // 正在發揮專長：頭上一個小圖示在動
+  if (sv.safe && sv.busy) {
+    const bob = Math.sin(A.t * 8) > 0 ? 0 : 1;
+    ar(ax, q.x - 3, top - 9 - bob, 7, 7, '#0b0a10');
+    ar(ax, q.x - 2, top - 8 - bob, 5, 5, sv.kind === 'electric' ? '#ffe060' : sv.kind === 'fixer' ? '#c8ccd0' : '#fff2a0');
+  }
+}
+/* 每個倖存者現在在做什麼（給介面顯示） */
+function hSvStatus(sv) {
+  if (sv.dead) return '已遇害';
+  if (sv.st === 'flee') return '在逃！沒有掩體';
+  if (!sv.safe) return '正在找掩體';
+  if (sv.kind === 'electric') return sv.fixing ? '修砲塔中' : '省電中（耗電 ×' + sv.K.drain + '）';
+  if (sv.kind === 'fixer') return sv.busy ? '修補入口中' : '待命（入口都是好的）';
+  return sv.busy ? '用手電筒照著一隻怪' : '躲好了';
 }

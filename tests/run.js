@@ -62,7 +62,7 @@ const SUITES = {
     ]) {
       const chip = await p.evaluate(i => titleChips()[i], i);
       await p.mouse.click(chip.x + chip.w / 2, 317);
-      await p.mouse.click(480, 470);
+      await p.mouse.click(480, 520);
       await p.waitForTimeout(300);
       const s = await p.evaluate(() => ({ state, mode: G.mode }));
       report('smoke: ' + mode + ' 能開始', s.mode === mode && (s.state === 'arena' || s.state === 'map'), JSON.stringify(s));

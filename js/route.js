@@ -92,6 +92,7 @@ registerMode({
   id: 'route',
   order: 2,
   label: '撤離路線 · 節點地圖',
+  rulesToggle: true,
   lines: [
     '沿著地圖一路撤離：每個節點是不同地點的一場戰鬥，終點是 BOSS。',
     '守夜、搜索物資箱、護衛發電機、菁英、死守、突圍、獵殺，另有營地與商人。',
@@ -103,7 +104,7 @@ registerMode({
 SCREENS.map = { draw: () => drawMap(), click: (x, y) => mapClick(x, y), music: 'map' };
 SCREENS.menu = { draw: () => drawMenu(), click: (x, y) => menuClick(x, y), music: 'map' };
 function routeStart() {
-  aNewRun('route', ROUTE_HOOKS);
+  aNewRun('route', Object.assign({}, ROUTE_HOOKS, { rules: META.heavy === false ? null : AR.heavy }));
   G.map = genMap();
   G.menu = null;
   TL.start('route', { boss: G.map.bossKind });

@@ -280,7 +280,15 @@ function stgPanel() {
       };
     });
 }
-const STG_PROP_NAMES = { cover: '翻倒的桌子', pew: '長椅', rack: '貨架', barrel: '油桶', ext: '滅火器', lamp: '吊燈' };
+const STG_PROP_NAMES = {
+  cover: '翻倒的桌子',
+  pew: '長椅',
+  rack: '貨架',
+  sandbag: '沙包',
+  barrel: '油桶',
+  ext: '滅火器',
+  lamp: '吊燈',
+};
 /* 套用一個改動，然後重畫。light＝只重畫預覽（拖滑桿、選顏色時不重建右邊的表單） */
 function stgEdit(fn, light) {
   fn();

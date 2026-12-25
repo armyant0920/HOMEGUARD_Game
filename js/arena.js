@@ -70,6 +70,9 @@ function aNewRun(mode, hooks) {
     reloadDur: 0,
     heat: 0,
     molotov: AR.molotov.start,
+    grenade: AR.grenade.start,
+    corpses: [],
+    bombs: [],
     shoveCd: 0,
     shoveCdMax: AR.shove.cd,
     shoveMul: 1,
@@ -122,7 +125,7 @@ function aRelease() {
    一個房間＝一個場景裡會留下來的所有東西。戰鬥核心永遠只更新「目前所在的房間」，
    它的內容以 A.mons、A.props… 的形式直接掛在 A 上（ROOM_FIELDS 列出的欄位）。
    只有一個房間的模式不用管這些；守家有三間，換房時 aRoomLeave() 再 aRoomEnter(另一間)。 */
-const ROOM_FIELDS = ['mons', 'props', 'projs', 'fires', 'parts', 'birds', 'breaks', 'ent', 'hive', 'queue'];
+const ROOM_FIELDS = ['mons', 'props', 'projs', 'fires', 'parts', 'birds', 'breaks', 'ent', 'hive', 'queue', 'corpses', 'bombs'];
 function aRoomNew(stageId) {
   const S = AR.stages[stageId],
     ent = {},
@@ -146,6 +149,8 @@ function aRoomNew(stageId) {
     ent,
     hive: null,
     queue: [],
+    corpses: [], // 地上的屍體 { u, z }：啃屍者會去吃，火會燒掉
+    bombs: [], // 丟出去還沒爆的手榴彈 { u, z, t }
   };
 }
 function aRoomLeave() {
@@ -224,13 +229,14 @@ const ARENA_HOOKS = {
 registerMode({
   id: 'arena',
   order: 3,
-  label: '群戰 · 單一房間',
+  label: '群戰 · 三個場景',
+  rulesToggle: true, // 標題畫面可以切換「厚血慢節奏 / 成群雜魚」
   lines: ['一個房間、6 波加 BOSS。怪物成群湧入，會被擊退、撞成一團、轟碎。', '每清完一波三選一。', '最後一波隨機是巨口或巢母。'],
   start: () => arenaStart(),
   best: () => '群戰 ' + (META.bestArena || 0) + ' 分',
 });
 function arenaStart() {
-  aNewRun('arena', ARENA_HOOKS);
+  aNewRun('arena', Object.assign({}, ARENA_HOOKS, { rules: META.heavy === false ? null : AR.heavy }));
   const waves = AR.waves.slice(),
     hive = Math.random() < 0.5;
   if (hive) waves[waves.length - 1] = AR.hiveWave;
@@ -257,7 +263,11 @@ function aNextWave() {
     moved = nextId !== A.stageId;
   if (moved) aRoomEnter(aRoomNew(nextId));
   A.queue = [];
-  for (const e of W.events) for (let i = 0; i < e.n; i++) A.queue.push({ t: e.t + i * e.gap, at: e.at, k: e.k });
+  const cm = (A.rules && A.rules.countMul) || 1; // 慢節奏規則：每一批的數量變少、間隔拉開
+  for (const e of W.events) {
+    const n = e.k === 'boss' ? e.n : Math.max(1, Math.round(e.n * cm));
+    for (let i = 0; i < n; i++) A.queue.push({ t: e.t + (i * e.gap) / Math.sqrt(cm), at: e.at, k: e.k });
+  }
   A.queue.sort((a, b) => a.t - b.t);
   // 波次異變
   const TW = AR.twists,
@@ -409,6 +419,7 @@ function aMkMon(kind, at, stage) {
     m.elite = ks[(Math.random() * ks.length) | 0];
     m.hp = m.maxHp = M.hp * AR.elite.hpMul;
     if (m.elite === 'frenzy') m.spdMul = 1.5;
+    if (m.elite === 'eater') m.spdMul = AR.elite.eater.spd;
     m.scrT = 2.5; // 尖叫者：多久後叫第一次
   }
   if (A.twist === 'frenzy' && !M.part && !big) m.spdMul *= AR.twists.kinds.frenzy.spd;
@@ -554,8 +565,18 @@ function aKill(m, o) {
   m.gib = !!(o && o.gib) && !m.M.part;
   A.hitstop = Math.max(A.hitstop, m.gib ? 0.055 : 0.03);
   A.shake = Math.max(A.shake, m.gib ? 0.7 : 0.3);
-  if (m.gib) aGib(m);
-  else aBlood(p.x, p.y - m.M.h * p.s * 0.5, 8, p.y);
+  const green = AR.gore.green.indexOf(m.kind) >= 0;
+  if (m.gib) {
+    aGib(m);
+    aDecalSplat(p.x, p.y, 26 * p.s, green, m.z < 0.3); // 轟碎：地上一大片，離牆近的話牆上也噴到
+  } else {
+    aBlood(p.x, p.y - m.M.h * p.s * 0.5, 14, p.y);
+    aDecalSplat(p.x, p.y, 12 * p.s, green, false);
+    if (!m.M.part && m.kind !== 'boss') {
+      A.corpses.push({ u: m.u, z: m.z }); // 留下一具屍體
+      if (A.corpses.length > AR.gore.maxCorpses) A.corpses.shift();
+    }
+  }
   sfxAtA(m, 'kill');
   TL.ev('kill', { k: m.kind, w: o && o.w, z: +m.z.toFixed(2), gib: m.gib, elite: m.elite || undefined });
   if (m.cover) {
@@ -927,7 +948,7 @@ function aPos(m) {
   if (m.st === 'leap') oy = -Math.sin(m.air * Math.PI) * 44;
   if (m.st === 'hide') oy = m.M.h * p.s * 0.62;
   else if (m.st === 'peek') oy = m.M.h * p.s * 0.62 * clamp((m.t - (m.M.peek - 0.25)) / 0.25, 0, 1);
-  return { x: p.x + ox, y: p.y + oy, s: p.s * (m.st === 'attack' && m.t > 0.3 && !m.M.part ? 1.1 : 1) };
+  return { x: p.x + ox, y: p.y + oy, s: p.s * (m.size || 1) * (m.st === 'attack' && m.t > 0.3 && !m.M.part ? 1.1 : 1) };
 }
 /* 回傳 null 或 {crit,weak}。px,py＝準心；pad＝額外寬容；pierce＝可打到掩體後面 */
 /* 打到身體的哪裡：腳（下面三分之一）、手（身體兩側）、軀幹 */
@@ -1256,6 +1277,16 @@ function aThrow() {
   sfx.ignite();
   TL.ev('throw', { u: +g.u.toFixed(2), z: +g.z.toFixed(2) });
 }
+/* 手榴彈：丟到準心的位置，過一下才爆 */
+function aThrowGrenade() {
+  if (A.phase !== 'wave' || A.grenade <= 0) return;
+  const mo = aMouse(),
+    g = aUnproj(mo.x, Math.max(mo.y, FLOOR0 + 4));
+  A.grenade--;
+  A.bombs.push({ u: g.u, z: g.z, t: AR.grenade.fuse, t0: AR.grenade.fuse });
+  sfx.swap();
+  TL.ev('throw', { k: 'grenade', u: +g.u.toFixed(2), z: +g.z.toFixed(2) });
+}
 function aProjPos(pr) {
   const k = clamp(pr.t / pr.dur, 0, 1),
     x = lerp(pr.x0, pr.x1, k),
@@ -1325,7 +1356,7 @@ function aBehave(m, dt) {
       A.hold = false;
       A.shake = Math.max(A.shake, 0.8);
     } else if (m.maimed && Math.random() < 0.5) aText(240, 200, '牠的手廢了 — 揮空', '#7fe0c0', true);
-    else aPlayerHurt(M.dmg, m.kind);
+    else aPlayerHurt(M.dmg + ((m.grow || 0) >= AR.elite.eater.dmgAt ? 1 : 0), m.kind);
   };
   switch (m.st) {
     case 'retreat': // 潛伏者逃出去：過一陣子帶著傷從別的入口回來
@@ -2000,10 +2031,56 @@ function aUpdWaves(dt) {
   }
 }
 /* 地上的火：燒到怪與物件 */
+/* 火或爆炸把範圍內的屍體清掉（啃屍者就沒得吃） */
+function aBurnCorpses(u, z, ru, rz) {
+  for (let i = A.corpses.length - 1; i >= 0; i--) {
+    const c = A.corpses[i];
+    if (Math.abs(c.u - u) > ru || Math.abs(c.z - z) > rz) continue;
+    A.corpses.splice(i, 1);
+    const p = aProj(c.u, c.z);
+    aDecalScorch(p.x, p.y, 12 * p.s);
+    for (const m of A.mons)
+      if (m.st === 'dead' && !m.stamped && Math.abs(m.u - c.u) < 0.02 && Math.abs(m.z - c.z) < 0.02) m.gone = true;
+  }
+}
+/* 啃屍者：有屍體就去吃，吃完長大。回傳 true＝這一幀牠在忙這件事 */
+function aEat(m, dt) {
+  if (m.elite !== 'eater' || m.st !== 'walk' || !A.corpses.length) return false;
+  const E = AR.elite.eater;
+  if ((m.grow || 0) >= E.max) return false;
+  let c = null,
+    best = 9;
+  for (const x of A.corpses) {
+    const d = Math.abs(x.u - m.u) + Math.abs(x.z - m.z) * 2;
+    if (d < best) ((best = d), (c = x));
+  }
+  const spd = Math.max(0.05, m.M.spd) * m.spdMul * 1.4;
+  m.u += clamp(c.u - m.u, -dt * 0.5, dt * 0.5);
+  m.z += clamp(c.z - m.z, -spd * dt, spd * dt);
+  m.anim += dt * 1.4;
+  if (Math.abs(c.u - m.u) > 0.04 || Math.abs(c.z - m.z) > 0.03) return true;
+  m.eatT = (m.eatT || 0) + dt;
+  if (Math.sin(m.eatT * 18) > 0.9) aBlood(aProj(m.u, m.z).x, aProj(m.u, m.z).y - 6, 2, aProj(m.u, m.z).y);
+  if (m.eatT < E.time) return true;
+  m.eatT = 0;
+  A.corpses.splice(A.corpses.indexOf(c), 1);
+  for (const o of A.mons)
+    if (o.st === 'dead' && !o.stamped && Math.abs(o.u - c.u) < 0.02 && Math.abs(o.z - c.z) < 0.02) o.gone = true;
+  m.grow = (m.grow || 0) + 1;
+  m.maxHp *= E.hp;
+  m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.4);
+  m.size = 1 + E.size * m.grow;
+  m.spd0 *= E.grow;
+  const q = aPos(m);
+  aText(q.x, q.y - m.M.h * q.s - 14, '啃屍者長大了（' + m.grow + '）', '#9aff5a', true);
+  sfxAtA(m, 'alert');
+  return true;
+}
 function aUpdFires(dt) {
   for (let i = A.fires.length - 1; i >= 0; i--) {
     const f = A.fires[i];
     f.t -= dt;
+    aBurnCorpses(f.u, f.z, AR.molotov.ru, AR.molotov.rz);
     if (f.t <= 0) {
       A.fires.splice(i, 1);
       continue;
@@ -2031,6 +2108,15 @@ function aUpdFires(dt) {
 }
 /* 被打爆的油桶延遲一下才炸 */
 function aUpdBarrels(dt) {
+  for (let i = A.bombs.length - 1; i >= 0; i--) {
+    const b = A.bombs[i];
+    b.t -= dt;
+    if (b.t <= 0) {
+      A.bombs.splice(i, 1);
+      aBoomAt(b.u, b.z, AR.grenade.boom, 'grenade', null);
+      aBurnCorpses(b.u, b.z, AR.grenade.boom.ru, AR.grenade.boom.rz);
+    }
+  }
   for (const p of A.props)
     if (p.boomT > 0) {
       p.boomT -= dt;
@@ -2101,7 +2187,7 @@ function aUpdMonsters(dt) {
     else if (m.kind === 'boss' && m.st !== 'enter') aBoss(m, dt);
     else if (m.frozen > 0)
       m.frozen -= dt; // 結冰：站在原地
-    else {
+    else if (!aEat(m, dt)) {
       aBehave(m, dt);
       aBlocked(m, dt);
     }
@@ -2154,7 +2240,7 @@ function aUpdCrowd(dt) {
     }
   for (let i = A.mons.length - 1; i >= 0; i--) {
     const m = A.mons[i];
-    if (m.st === 'dead' && (m.gib || m.gone || m.t > (m.M.part ? 1.4 : 3.2))) {
+    if (m.st === 'dead' && (m.gib || m.gone || m.t > (m.M.part ? 1.4 : AR.gore.corpseStay))) {
       if (!m.gib && !m.stamped && !m.M.part) aDecalCorpse(m);
       if (!(m.boomT > 0)) A.mons.splice(i, 1);
     }
@@ -2214,6 +2300,7 @@ function aLoot(x, y) {
   const L = AR.loot,
     opts = [];
   if (A.molotov < AR.molotov.max) opts.push(['molotov', L.molotov]);
+  if (A.grenade < AR.grenade.max) opts.push(['grenade', L.grenade]);
   opts.push(['ammo', L.ammo]);
   if (A.hearts < A.maxHearts) opts.push(['heal', L.heal]);
   aHook('lootOptions', opts);
@@ -2229,7 +2316,10 @@ function aLoot(x, y) {
     }
   }
   let msg;
-  if (k === 'molotov') {
+  if (k === 'grenade') {
+    A.grenade++;
+    msg = '手榴彈 +1';
+  } else if (k === 'molotov') {
     A.molotov++;
     msg = '汽油彈 +1';
   } else if (k === 'ammo') {
@@ -2309,7 +2399,7 @@ function aExtrasUpdate(dt) {
               : 'winR'
             : ['door', 'winL', 'winR'][(Math.random() * 3) | 0],
       );
-      A.endlessT = c * E.rate * rand(0.8, 1.2);
+      A.endlessT = (c * E.rate * rand(0.8, 1.2)) / ((A.rules && A.rules.countMul) || 1);
     }
   }
   // 目標
@@ -2501,6 +2591,7 @@ function arenaKey(e) {
     e.preventDefault();
     aShove();
   } else if (k === 'g') aThrow();
+  else if (k === 'v') aThrowGrenade();
   else if (k === 'q') {
     const i = A.owned.indexOf(A.weapon);
     aSwitch(A.owned[(i + 1) % A.owned.length]);

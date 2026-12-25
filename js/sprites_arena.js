@@ -1113,6 +1113,82 @@ const ASPR = {};
   /* ---------- 組裝 ---------- */
   /* 造型覆寫：玩家在 editor.html「造型」分頁改過的調色盤與身體比例，存在 localStorage('homeguard:look')＝{pal:{怪:[16 個色碼]}, spec:{怪:{欄位:值}}} */
   PX.SPEC = SP;
+  /* ---------- 倖存者（人類）：沿用人形骨架，站得直、沒有爪子；臉是膚色，帽子或頭髮各不同 ----------
+     調色盤：2–4 衣服｜5–7 皮膚｜10–11 帽子或頭髮｜13–15 背光側的肢體 */
+  const humanFace = style => (b, x, y, S) => {
+    const rx = S.head * S.headW,
+      ry = S.head;
+    ell(b, x, y + 0.6, rx - 0.6, ry - 0.8, 5);
+    ell(b, x - 0.4, y + 0.3, rx - 1.2, ry - 1.5, 6);
+    rectf(b, x - 2.6, y - 0.4, 1.4, 1.4, 1);
+    rectf(b, x + 1.2, y - 0.4, 1.4, 1.4, 1);
+    rectf(b, x - 1.2, y + 2.8, 2.4, 0.9, 8);
+    rectf(b, x - rx, y - ry - 0.6, rx * 2, ry * 0.8, 10); // 帽子或頭髮
+    rectf(b, x - rx, y - ry - 0.6, rx * 2, 1, 11);
+    if (style === 'helmet') rectf(b, x - rx - 1.6, y - ry * 0.3, rx * 2 + 3.2, 1.4, 10); // 安全帽的帽沿
+    if (style === 'cap') rectf(b, x - rx, y - ry * 0.3, rx + 3.4, 1.4, 10); // 鴨舌帽
+  };
+  const SURVIVOR_LOOKS = {
+    sv_electric: {
+      face: 'helmet',
+      k: 1,
+      pal: ['#1e3050', '#3a5a8a', '#5a82b8', '#b08868', '#e0b890', '#f0d0a8', '#c8a018', '#f0cc30'],
+    },
+    sv_fixer: {
+      face: 'cap',
+      k: 1,
+      pal: ['#4a3420', '#7a5a3c', '#a07a52', '#a07858', '#d8ac84', '#eccaa0', '#801c14', '#b83428'],
+    },
+    sv_kid: {
+      face: 'hair',
+      k: 0.72,
+      pal: ['#285a38', '#4a8a5a', '#6ab07a', '#b08868', '#e8c098', '#f4d8b0', '#3a2414', '#5a3a20'],
+    },
+  };
+  for (const id in SURVIVOR_LOOKS) {
+    const L = SURVIVOR_LOOKS[id],
+      k = L.k,
+      p = L.pal;
+    SP[id] = {
+      leg: 21 * k,
+      torso: 15 * k,
+      hipW: 3.4 * k,
+      stance: 3 * k,
+      shW: 6.2 * k,
+      chest: 5.4 * k,
+      belly: 4.8 * k,
+      legR: 2.3 * k,
+      armR: 1.8 * k,
+      hand: 1.6 * k,
+      claws: 0,
+      head: 6 * (k < 1 ? 0.9 : 1),
+      headW: 0.9,
+      neck: 3 * k,
+      neckR: 1.8 * k,
+      hunch: 0,
+      jaw: 0,
+    };
+    KIT[id] = { armY: 13 * k, lift: 2.4, sway: 0.5 };
+    PAL[id] = PX.hexs([
+      null,
+      '#0b0a10',
+      p[0],
+      p[1],
+      p[2],
+      p[3],
+      p[4],
+      p[5],
+      '#3a1418',
+      '#e8e8f0',
+      p[6],
+      p[7],
+      '#a01018',
+      '#141a28',
+      p[0],
+      p[1],
+    ]);
+    FACE[id] = humanFace(L.face);
+  }
   PX.KIT = KIT;
   PX.SPEC0 = JSON.parse(JSON.stringify(SP, (k, v) => (typeof v === 'function' ? undefined : v)));
   PX.PAL0 = JSON.parse(JSON.stringify(PAL));
@@ -1142,6 +1218,7 @@ const ASPR = {};
     ASPR.boss = buildBoss();
     ASPR.climber = buildCrawler(PAL.climber);
     ASPR.sniper = buildHumanoid('sniper', 76, 84);
+    for (const id in SURVIVOR_LOOKS) ASPR[id] = buildHumanoid(id, 76, 84);
     buildHive();
     buildProps();
     // 吐酸者專屬：鼓起酸囊 → 吐

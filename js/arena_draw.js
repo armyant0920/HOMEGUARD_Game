@@ -111,6 +111,49 @@ function aDecalBlood(x, y, c, s) {
   ar(adx, x, y, s + 1 + ((Math.random() * 2) | 0), 1, c);
   adx.globalAlpha = 1;
 }
+/* 一灘血：死的時候留在地上（green＝綠血）；wall＝也噴到後牆上 */
+function aDecalSplat(x, y, r, green, wall) {
+  const dark = green ? '#1e4a12' : '#4a060c',
+    mid = green ? '#3a7a1e' : '#7a0c14';
+  r *= AR.gore.pool;
+  adx.globalAlpha = 0.7;
+  adx.fillStyle = dark;
+  adx.beginPath();
+  adx.ellipse(x, Math.max(y, FLOOR0 + 2), r, r * 0.26, 0, 0, 6.28);
+  adx.fill();
+  adx.fillStyle = mid;
+  for (let i = 0; i < 7; i++) {
+    const a = Math.random() * 6.28,
+      d = r * (0.6 + Math.random() * 0.9);
+    adx.beginPath();
+    adx.ellipse(
+      x + Math.cos(a) * d,
+      Math.max(FLOOR0 + 1, y + Math.sin(a) * d * 0.26),
+      1 + Math.random() * r * 0.2,
+      1 + Math.random() * 1.4,
+      0,
+      0,
+      6.28,
+    );
+    adx.fill();
+  }
+  if (wall)
+    for (let i = 0; i < 9; i++) {
+      const wx = x + rand(-r, r),
+        wy = rand(70, FLOOR0 - 4);
+      ar(adx, wx, wy, 1 + ((Math.random() * 3) | 0), 2 + ((Math.random() * 4) | 0), mid);
+      ar(adx, wx, wy + 3, 1, 4 + ((Math.random() * 9) | 0), dark); // 往下流
+    }
+  adx.globalAlpha = 1;
+}
+function aDecalScorch(x, y, r) {
+  adx.globalAlpha = 0.6;
+  adx.fillStyle = '#0a0808';
+  adx.beginPath();
+  adx.ellipse(x, y, r, r * 0.28, 0, 0, 6.28);
+  adx.fill();
+  adx.globalAlpha = 1;
+}
 function aDecalHole(x, y) {
   if (y >= FLOOR0) {
     A.parts.push({ x, y, vx: 0, vy: -30, g: 0, floorY: 999, life: 0.25, t: 0, c: '#8a7a6a', s: 2 });
@@ -279,6 +322,7 @@ function aDrawMon(m) {
       shield: '#6ab0ff',
       grabber: '#d060ff',
       screamer: '#ffe060',
+      eater: '#7ac83a',
     }[m.elite];
     if (m.elite === 'shield' && m.st !== 'attack') {
       const bw = m.M.hw * s * 1.5, // 盾牌：擋在身體前面
@@ -429,6 +473,11 @@ function aDrawLights() {
     const p = aProj(f.u, f.z);
     punch(p.x, p.y - 10, 90, 0.9);
   }
+  for (const p of A.props) {
+    if (p.dead || !p.P.light) continue; // 掛著的吊燈照亮周圍
+    const h = aHangPos(p);
+    punch(h.x, h.y + 20, p.P.light, 0.8);
+  }
   for (const sp of A.spots) punch(sp.x, sp.y, sp.r, 0.9); // 模式加的光源（倖存者的手電筒）
   A.spots.length = 0;
   if (A.muzzle > 0) {
@@ -511,6 +560,20 @@ function arenaRender() {
       ar(ax, fx - w / 2, p.y + dz - h, w, h, '#ff6a1e');
       ar(ax, fx - w / 4, p.y + dz - h * 0.6, Math.max(1, w / 2), h * 0.6, '#ffd85a');
     }
+  }
+  // 還沒爆的手榴彈：越接近爆炸閃得越快
+  for (const b of A.bombs) {
+    const p = aProj(b.u, b.z),
+      k = 1 - b.t / b.t0,
+      hop = Math.abs(Math.sin(k * 9)) * 10 * (1 - k);
+    ar(ax, p.x - 3, p.y - 6 - hop, 6, 6, '#0b0a10');
+    ar(ax, p.x - 2, p.y - 5 - hop, 4, 4, '#4a6a34');
+    if (Math.sin(k * k * 60) > 0) ar(ax, p.x - 1, p.y - 8 - hop, 2, 2, '#ff3030');
+    ax.strokeStyle = 'rgba(255,60,40,' + (0.25 + k * 0.5) + ')';
+    ax.lineWidth = 1;
+    ax.beginPath();
+    ax.ellipse(p.x, p.y, AR.grenade.boom.ru * lerp(150, 214, b.z), AR.grenade.boom.rz * 50, 0, 0, 6.28);
+    ax.stroke();
   }
   // 怪物：遠的先畫
   const list = [];
@@ -869,9 +932,11 @@ function aDrawActionBar() {
   rect(hx + 100, 497, 60 * sk, 6, sk >= 1 ? '#7fe0c0' : '#4a6a80');
   ctx.fillStyle = A.molotov > 0 ? '#ff9040' : '#566';
   ctx.fillText('G 汽油彈 ×' + A.molotov, hx, 524);
+  ctx.fillStyle = A.grenade > 0 ? '#9ad070' : '#566';
+  ctx.fillText('V 手榴彈 ×' + A.grenade, hx + 112, 524);
   if (!A.ui.actionX) {
     ctx.fillStyle = '#667';
-    ctx.fillText('R 裝填　B 標記', W - 130, 524);
+    ctx.fillText('R 裝填', W - 70, 504);
   }
 }
 /* 新一波開始時的橫幅 */

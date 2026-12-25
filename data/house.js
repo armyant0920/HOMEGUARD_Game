@@ -9,7 +9,7 @@
         breakDps＝一隻怪每秒對入口的傷害（依怪種倍率 kindMul）｜bored＝在同一個入口打多久沒進展就改找更弱的入口
    nights：dur 秒｜rate 每 1 成本隔幾秒出一隻（越小怪越多；成本表沿用 route.waveGen.cost，夜數當作深度）
            boss：'maw' 或 'hive'｜bossHp＝BOSS 血量倍率｜dark：開局沒電
-   power：max 電力｜light＝每個亮燈的方向每秒耗電｜turret[等級]＝亮燈方向的砲塔每秒再耗多少
+   power：max 電力｜light＝一個方向三盞燈全開時每秒耗電（每盞三分之一）｜turret[等級]＝亮燈方向的砲塔每秒再耗多少
           genMul 發電機各級的耗電倍率｜fuse 撿到保險絲回多少｜nightly 每晚回多少
    turret：各級的 [傷害, 間隔秒]；只有亮燈的方向會運作，你沒看著時也會射擊
    白天的行動點＝day.apBase＋還活著的倖存者人數
@@ -29,10 +29,10 @@ HG_DATA.house={
      coverDmg＝人躲在掩體後面挨打時，掩體受的傷害｜hunters＝各怪種把倖存者當目標的機率
      kinds：hp 挨幾下會死｜electric.drain 躲好時全屋耗電倍率、fixTurret 幾秒修好砲塔｜fixer.repair 每秒修入口多少耐久
             kid.fitsLocker 躲得進躲藏櫃、lightR 手電筒照亮的半徑
-     looks：外觀配色 */
+     tall＝身高（畫血量與圖示的位置用）。外觀在 js/sprites_arena.js 的 SURVIVOR_LOOKS */
   survivors:{speed:[0.55,0.28],home:[0.7,0.72],coverDmg:6,hunters:{crawler:0.6,runner:0.5,shambler:0.25,climber:0.4},
-    kinds:{electric:{name:'電工',hp:3,drain:0.7,fixTurret:10},fixer:{name:'維修工',hp:3,repair:5},kid:{name:'小孩',hp:2,fitsLocker:true,lightR:46}},
-    looks:{electric:{hat:'#e8c020',body:'#3a5a8a',trim:'#e8c020',legs:'#2a3a5a'},fixer:{hat:'#a03020',body:'#7a5a3c',trim:'#c8b890',legs:'#3a3a40'},kid:{hat:'#4a3020',body:'#4a8a5a',trim:'#8ac89a',legs:'#3a4a6a'}}},
+    kinds:{electric:{name:'電工',hp:3,tall:54,drain:0.7,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:5},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,lightR:46}},
+  },
   /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */
   forts:{sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
   turretHp:4,
@@ -47,7 +47,7 @@ HG_DATA.house={
     {name:'圍攻',    dur:90, rate:0.9},
     {name:'最後一夜',dur:100,rate:0.95,boss:'hive',bossHp:0.65},
   ],
-  power:{max:100,light:0.35,turret:[0,0.4,0.6,0.85],genMul:[1,0.65,0.45],fuse:30,nightly:50},
+  power:{max:100,light:0.42,turret:[0,0.4,0.6,0.85],genMul:[1,0.65,0.45],fuse:30,nightly:50},
   turret:[[0,0],[3,0.8],[4.5,0.6],[6,0.45]],
   back:{slow:1.25,firstHit:1.0,hitEvery:2.2},
   day:{apBase:2,rest:2,turretFix:5,flood:12,fence:8,sandbag:6,locker:8,scavenge:{scrap:[5,9],hurt:0.15,weapon:0.35},upgrade:[6,11,18],turret:[14,12,16],generator:[10,14],barrels:4,perk:8,nailUp:[7,10],lootUp:[7,10]},

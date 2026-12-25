@@ -71,7 +71,7 @@ registerMode({
   lines: [
     '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
     '每個方向有一個倖存者，各有專長（電工、維修工、小孩），躲好了才能發揮。沒看著的方向，怪會先拆工事、再找他們。',
-    'A/D 轉身 · 按住 E 加固入口（花零件）· T 開關燈 · Z 感應器 · X 探照燈 · C 鐵網（都耗電）',
+    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關燈（每個方向左中右三盞）· Z 感應器 · X 探照燈 · C 鐵網',
   ],
   start: () => houseStart(),
   best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
@@ -103,7 +103,7 @@ function houseStart(hooks) {
         locker: false,
         turProp: null, // 今晚房間裡的那座砲塔
         barrels: 0,
-        light: true,
+        lamps: [true, true, true],
         turT: 1,
         store: null,
         ents: AR.stages[r.stage].ents
@@ -141,8 +141,12 @@ function houseStart(hooks) {
   houseNight();
 }
 const hEnts = () => [].concat(...HS.rooms.map(r => r.ents));
-const hLit = r => r.light && HS.power > 0;
-const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && hLit(r); // 砲塔會不會動
+/* 每個方向三盞燈（左、中、右），各照亮自己那一段。hLit＝至少有一盞亮；hLitAll＝三盞全亮（才算完全不暗） */
+const LAMP_X = [80, 240, 400];
+const hLamps = r => (HS.power > 0 ? r.lamps.filter(Boolean).length : 0);
+const hLit = r => hLamps(r) > 0;
+const hLitAll = r => hLamps(r) === 3;
+const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && r.lamps[0] && HS.power > 0; // 砲塔會不會動（要它上面那盞左燈亮著）
 const hDev = k => HS.dev[k] && HS.power > 0 && (k !== 'flood' || HS.hasFlood); // 設備有沒有在運作
 const hAlive = () => HS.rooms.filter(r => !r.sv.dead).length;
 /* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
@@ -186,7 +190,7 @@ function hLoad(i) {
   const r = HS.rooms[i];
   aRoomEnter(r.store);
   A.enc.stage = r.stage;
-  A.darkTarget = hLit(r) ? 0 : 1;
+  A.darkTarget = hLitAll(r) ? 0 : 1;
   A.darkK = A.darkTarget;
 }
 function houseGo(i) {
@@ -207,7 +211,7 @@ function houseNight() {
   if (N.dark) HS.power = 0;
   for (const r of HS.rooms) {
     r.store = hMkStore(r);
-    r.light = HS.power > 0;
+    r.lamps = [true, true, true];
     r.turT = 1;
   }
   HS.out = [];
@@ -344,6 +348,7 @@ function houseUpdate(dt) {
   // 門外的怪：打入口；太久沒進展就改找更弱的
   for (const E of hEnts()) {
     E.shake = Math.max(0, E.shake - dt);
+    E.fixT = Math.max(0, (E.fixT || 0) - dt);
     E.n = 0;
   }
   for (let i = HS.out.length - 1; i >= 0; i--) {
@@ -483,7 +488,7 @@ function houseUpdate(dt) {
   const PW = AR_H.power;
   let drain = 0;
   const DV = AR_H.devices;
-  for (const r of HS.rooms) if (hLit(r)) drain += PW.light + (hTurOn(r) ? PW.turret[r.turret] : 0);
+  for (const r of HS.rooms) drain += (PW.light * hLamps(r)) / 3 + (hTurOn(r) ? PW.turret[r.turret] : 0);
   if (hDev('sensor')) drain += DV.sensor.drain;
   if (hDev('flood')) drain += DV.flood.drain;
   if (hDev('fence')) drain += DV.fence.drain * hEnts().filter(e => e.elec).length;
@@ -497,7 +502,9 @@ function houseUpdate(dt) {
       sfx.powerDown();
     }
   }
-  if (!A.hive) A.darkTarget = hLit(cur) ? 0 : 1;
+  if (!A.hive) A.darkTarget = hLitAll(cur) ? 0 : 1;
+  // 只開部分的燈：整體是暗的，亮著的那幾盞各照亮自己那一段
+  if (!hLitAll(cur) && HS.power > 0) cur.lamps.forEach((on, i) => on && A.spots.push({ x: LAMP_X[i], y: 118, r: 118 }));
   // 砲塔（亮燈才會動）：目前這間
   const T = AR_H.turret;
   if (hTurOn(cur)) {
@@ -620,9 +627,10 @@ function houseKey(e, k) {
       A.banner = '沒電了';
       A.bannerT = 1;
     } else {
-      r.light = !r.light;
+      const i = clamp(Math.floor((aMouse().x / LW) * 3), 0, 2); // 準心在畫面的左、中、右哪一段，就開關那一盞
+      r.lamps[i] = !r.lamps[i];
       sfx.toggle();
-      TL.ev('light', { room: r.i, on: r.light });
+      TL.ev('light', { room: r.i, lamp: i, on: r.lamps[i] });
     }
     return true;
   }
@@ -676,6 +684,15 @@ function houseDrawEnts() {
           ar(ax, xx, yy, 4, 1, '#bfe8ff');
           ar(ax, xx + 3, yy + 1, 3, 1, '#fff');
         }
+    }
+    if (E.fixT > 0) {
+      // 維修工正在修這個入口：一把扳手在敲
+      const up = Math.sin(A.t * 14) > 0 ? 0 : 2;
+      ar(ax, R.x + R.w + 4, R.y + 6 + up, 2, 8, '#c8ccd0');
+      ar(ax, R.x + R.w + 2, R.y + 4 + up, 6, 3, '#c8ccd0');
+      ar(ax, R.x + R.w + 2, R.y - 4, 6, 6, '#60c060');
+      ar(ax, R.x + R.w + 4, R.y - 3, 2, 4, '#eaffea');
+      ar(ax, R.x + R.w + 3, R.y - 2, 4, 2, '#eaffea');
     }
     const by = R.y - 9;
     ar(ax, R.x, by, R.w, 3, '#1a1410');
@@ -746,6 +763,24 @@ function houseBackWarn() {
 }
 function houseDrawWorld() {
   const r = HS.rooms[HS.cur];
+  for (let i = 0; i < 3; i++) {
+    const on = HS.power > 0 && r.lamps[i]; // 天花板上的三盞燈
+    ar(ax, LAMP_X[i] - 1, 30, 2, 5, '#2a2e3a');
+    ar(ax, LAMP_X[i] - 7, 35, 14, 4, on ? '#fff2a0' : '#2a2e3a');
+    ar(ax, LAMP_X[i] - 6, 39, 12, 1, on ? '#ffd24a' : '#14161e');
+  }
+  if (!r.sv.dead && r.sv.beam && !r.sv.inside) {
+    const q = aProj(r.sv.u, r.sv.z), // 小孩的手電筒光束
+      b = r.sv.beam;
+    ax.globalAlpha = 0.16;
+    ax.fillStyle = '#fff2a0';
+    ax.beginPath();
+    ax.moveTo(q.x + 6, q.y - 26 * q.s);
+    ax.lineTo(b.x - 14, b.y - 16);
+    ax.lineTo(b.x + 14, b.y + 16);
+    ax.fill();
+    ax.globalAlpha = 1;
+  }
   if (r.turProp && !r.turProp.dead) {
     const q = aProj(r.turProp.u, r.turProp.z); // 砲塔的彈道
     ax.strokeStyle = '#fff0a0';
@@ -835,7 +870,11 @@ function houseHUD() {
     ctx.strokeRect(x, y, 78, 48);
     ctx.textAlign = 'left';
     ctx.fillStyle = hLit(r) ? '#cde' : '#667';
-    ctx.fillText(r.name.split(' · ')[1] + (hLit(r) ? '' : '·暗'), x + 4, y + 13);
+    ctx.fillText(r.name.split(' · ')[1], x + 4, y + 13);
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = HS.power > 0 && r.lamps[i] ? '#ffe060' : '#333a4a'; // 三盞燈的開關狀態
+      ctx.fillRect(x + 36 + i * 5, y + 4, 4, 4);
+    }
     if (r.turret) {
       ctx.fillStyle = r.turHp > 0 ? '#7fe0c0' : '#ff5040';
       ctx.fillText(r.turHp > 0 ? '砲' + r.turret : '砲壞', x + 50, y + 13);
@@ -870,7 +909,7 @@ function houseHUD() {
   }
   ctx.textAlign = 'right';
   ctx.fillStyle = '#778';
-  ctx.fillText('A/D 轉身 · 按住 E 修補／升級入口 · T 開關燈', W - 20, 78);
+  ctx.fillText('A/D 轉身 · 按住 E 修補／升級入口 · T 開關準心那一側的燈', W - 20, 78);
   // 要電的設備：亮綠色＝運作中
   ctx.textAlign = 'left';
   let dx = 20;
@@ -882,8 +921,20 @@ function houseHUD() {
     ctx.fillText(D.key.toUpperCase() + ' ' + D.name + (hDev(dk) ? ' ●' : ' ○'), dx, 78);
     dx += 104;
   }
-  ctx.fillStyle = '#ffb0a0';
-  ctx.fillText('倖存者 ' + hAlive() + '/' + HS.rooms.length, dx, 78);
+  // 三個倖存者現在在做什麼
+  HS.rooms.forEach((r, i) => {
+    const sv = r.sv;
+    ctx.fillStyle = sv.dead
+      ? '#644'
+      : sv.st === 'flee'
+        ? Math.sin(A.t * 12) > 0
+          ? '#ff5040'
+          : '#933'
+        : sv.safe && sv.busy
+          ? '#9cff7a'
+          : '#9ab';
+    ctx.fillText(r.name.split(' · ')[0] + ' ' + sv.K.name + '：' + hSvStatus(sv), 20, 98 + i * 17);
+  });
   ctx.textAlign = 'left';
 }
 /* ================= 白天 ================= */

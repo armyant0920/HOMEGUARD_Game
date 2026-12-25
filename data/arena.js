@@ -20,6 +20,11 @@ HG_DATA.arena={
   dark:{spd:1.3,blind:true,black:0.97,torch:50,litSpd:0.7,litPoise:1.5},   // litSpd / litPoise＝被別人的手電筒照到的怪：速度倍率、硬直累積倍率   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
   crashRush:{n:5,gap:0.5,kinds:['shambler','shambler','runner','crawler']},   // 車撞破牆之後，從破口湧進來的那一群
   shove:{cd:3,minZ:0.68,knock:0.3,stun:0.75,dmg:1},
+  /* 手榴彈（V）：丟到準心的位置，fuse 秒後爆炸。離自己太近也會被炸到 */
+  grenade:{start:1,max:4,fuse:0.9,boom:{ru:0.36,rz:0.28,dmg:24}},
+  /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
+     green＝這些怪種流綠色的血 */
+  gore:{corpseStay:9,pool:1.7,maxCorpses:14,green:['spitter','bloater','crawler']},
   molotov:{start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
   /* 怪物：hp｜spd 每秒前進的 z｜dmg 攻擊扣幾心｜kb 擊退抗性(1 正常)｜hw/h 判定框(造型像素，半寬/高)｜score */
   monsters:{
@@ -54,14 +59,15 @@ HG_DATA.arena={
   hive:{hp:420,closedMul:0.12,openMul:1.6,stunEvery:4,stun:5,tentacles:[3,5],tentacleEvery:[3.2,2.0],spikeEvery:[6.5,4],addEvery:9},
   /* 場景物件：cover 掩體（可打爛）｜barrel 油桶（打爆：範圍傷害＋留下火）｜crate 物資箱（搜索目標）｜gen 發電機（護衛目標，怪會去打它） */
   props:{exit:{hp:160,hw:25,h:88},cover:{hp:40,hw:27,h:24,cover:true},pew:{hp:55,hw:34,h:30,cover:true},rack:{hp:30,hw:22,h:50,cover:true},ext:{hp:1,hw:5,h:26,freeze:{ru:0.36,rz:0.28,t:3.5}},
-    sandbag:{hp:70,hw:30,h:13,block:0.22},turret:{hp:16,hw:9,h:24,block:0.1},locker:{hp:45,hw:12,h:42,shelter:true},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30},lamp:{hp:1,hw:8,h:14,hang:true,boom:{ru:0.3,rz:0.22,dmg:16,fire:0}}},
+    sandbag:{hp:70,hw:30,h:13,block:0.22},turret:{hp:16,hw:9,h:24,block:0.1},locker:{hp:45,hw:12,h:42,shelter:true},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30},lamp:{hp:1,hw:8,h:14,hang:true,light:95,boom:{ru:0.3,rz:0.22,dmg:12,fire:4}}},
   /* 室內工事（守家白天佈置）：block＝擋路的半寬（u）。走到它前面的怪要嘛拆它（blockDmg 每下的傷害），要嘛繞到旁邊
      sandbag 沙包｜turret 室內砲塔（會被打壞）｜locker 躲藏櫃（shelter：倖存者可以躲進去，怪要先打爛櫃子）
      blocking：detour＝各怪種遇到擋路的東西時選擇繞路的機率（其餘會停下來拆）；every＝幾秒打一下；dmg＝每下傷害（kindMul 倍率） */
   blocking:{detour:{runner:0.9,crawler:0.8,shambler:0.5,spitter:0.6,sniper:1,climber:0.9,bloater:0.3,brute:0},every:0.9,dmg:5,kindMul:{brute:4,bloater:2}},
   /* cover（翻倒的桌子）、pew（長椅）、rack（貨架）＝掩體：掩體射手躲在後面探頭，衝刺者會先躲著再撲出來（cover:true）
      ext＝滅火器：射爆後範圍內的怪結冰 t 秒，不能動、也不會攻擊
-     lamp＝吊在天花板的油燈：射它會砸下來，砸到的範圍受傷並起火（hang＝掛在空中，位置的 u、z 是它正下方的地面）
+     lamp＝吊在天花板的油燈：掛著時照亮周圍（light＝半徑），射下來砸到的範圍受傷並燒 fire 秒，之後那裡就沒有光了
+     （以下舊說明）lamp＝吊在天花板的油燈：射它會砸下來，砸到的範圍受傷並起火（hang＝掛在空中，位置的 u、z 是它正下方的地面）
      twists＝波次異變：群戰第 3 波起、路線較深的節點，每波有機率抽一個。chance＝各模式的機率
        blackout 停電｜fog 濃霧（遠處的怪看不清楚）｜frenzy 狂暴（怪更快 spd 倍，分數 score 倍）
      arenaScenes＝群戰一局會經過幾個場景（每 2 波換一個） */
@@ -73,19 +79,21 @@ HG_DATA.arena={
      loot：掉落權重（molotov 汽油彈、ammo 備彈回滿、heal 回 1 心〔受傷時才會出〕、scrap 零件）；dropKinds＝這些怪死掉必掉 */
   bird:{every:[9,15],speed:[150,210],r:13,ratChance:0.4,ratSpeed:[70,110]},   // ratChance＝這次出來的是沿牆腳跑的老鼠（不是烏鴉）的機率
   breaks:{chance:0.5},
-  loot:{molotov:50,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
+  loot:{molotov:50,grenade:28,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
   /* 不是清光怪的過關條件：怪會無限來（endless），達成目標後剩下的怪會退走。
      survive 撐過 time 秒｜breakout 打爛封住出口的木板｜hunt 殺掉首領（leader：依深度選的怪種與血量倍率） */
   /* pulse＝突圍時怪一陣一陣來：surge 秒湧入、lull 秒空檔（空檔時不出怪，讓你打木板） */
   pulse:{surge:9,lull:6},
   goals:{survive:{time:[40,6]},hunt:{appear:5,hpMul:5,deep:{from:4,kind:'brute',hpMul:2.2},kind:'spitter'},endlessRate:[1.5,0.11]},   // endlessRate＝每 1 成本隔幾秒＝[0]-[1]×排數
   /* 菁英詞綴（路線的菁英節點）：血量 ×hpMul、零件 ×scrapMul */
-  elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫'},
+  elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫',eater:'啃屍'},
     /* 新詞綴的數值。commander：ru/rz 範圍內的其他怪速度 ×spd、受到的傷害 ×dmg
        shield：正面傷害 ×block（貫穿、爆炸、火焰、牠出手的瞬間不受影響）
        grabber：抓住玩家 hold 秒，這段時間不能開槍，推擊(F)可以掙脫；沒掙脫就扣 dmg 心
-       screamer：停在 holdZ 不靠近，每 every 秒叫來 n 隻 kind */
-    commander:{ru:0.5,rz:0.3,spd:1.3,dmg:0.6},shield:{block:0.1},grabber:{hold:2.2,dmg:2},screamer:{holdZ:0.3,every:4.5,n:2,kind:'crawler'}},
+       screamer：停在 holdZ 不靠近，每 every 秒叫來 n 隻 kind
+       eater 啃屍者：一開始只是血多、走得慢（spd）。牠會去吃地上的屍體，每吃一具（time 秒）就長大：血量上限 ×hp、體型 +size、速度 ×grow；
+             吃到第 dmgAt 具起攻擊多扣 1 心，最多長 max 次。火可以把屍體燒掉 */
+    commander:{ru:0.5,rz:0.3,spd:1.3,dmg:0.6},shield:{block:0.1},grabber:{hold:2.2,dmg:2},screamer:{holdZ:0.3,every:4.5,n:2,kind:'crawler'},eater:{spd:0.8,time:2.4,hp:1.5,size:0.22,grow:1.12,dmgAt:2,max:4}},
   /* 場景主題：各地點的配色、入口、有沒有燈、擺哪些物件。props＝[種類,u,z] */
   /* 場景。可以用 editor.html 的「場景」分頁用拖的編輯。
      wall(5 色，由暗到亮) / wains 腰牆(3) / floor(4) / rug 地毯(2 色，null＝沒有) / curtain 窗簾
@@ -106,10 +114,10 @@ HG_DATA.arena={
     store    :{name:'便利商店',wall:['#1a1e1c','#20261f','#262d25','#2c352b','#38442f'],wains:['#2c2c26','#4a4a40','#24241e'],floor:['#22241f','#2a2c26','#32342c','#3a3c33'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'shutter',type:'shutter',x:345},{id:'vent',type:'vent',x:180},{id:'sideR',type:'side',side:1,z:0.42}],decor:[['fridge',14],['fridge',72],['magrack',136],['poster',274],['counter',410]],props:[['rack',-0.5,0.36],['rack',0.05,0.44],['rack',0.52,0.36],['ext',0.8,0.3],['lamp',-0.2,0.52]]},
     gas      :{name:'加油站',wall:['#201a16','#2a2019','#33271d','#3c2e22','#4a3828'],wains:['#2a2622','#4a443c','#221e1a'],floor:['#1e1e20','#252528','#2d2d31','#35353a'],rug:null,curtain:'#5a3a1a',wallStyle:'brick',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'winR',type:'window',x:349},{id:'hatch',type:'hatch',u:-0.42,z:0.44},{id:'crash',type:'crash',x:110}],decor:[['locker',16],['tires',150],['poster',274],['vending',400]],props:[['barrel',-0.55,0.4],['barrel',-0.4,0.5],['barrel',0.6,0.56],['cover',0.3,0.36],['ext',0.85,0.34]]},
     church   :{name:'教堂',wall:['#19151c','#201a22','#271f29','#2e2531','#3c3040'],wains:['#2a2228','#4a3c44','#221c20'],floor:['#231c1c','#2b2222','#332929','#3c3030'],rug:['#3a1014','#521820'],curtain:'#3a1a3a',wallStyle:'paper',floorStyle:'wood',windowStyle:'stained',dark:0.55,ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'hole',type:'hole',u:0.3,z:0.4}],decor:[['candles',36],['candles',70],['statue',166],['cross',278],['altar',396]],props:[['pew',-0.45,0.3],['pew',0.45,0.3],['pew',-0.5,0.48],['pew',0.5,0.48],['lamp',-0.3,0.45],['lamp',0.0,0.3]]},
-    basement :{name:'地下室',wall:['#121416','#17191c','#1c1f22','#22262a','#2a3036'],wains:['#1c1e20','#34383c','#16181a'],floor:['#18191b','#1e2022','#242629','#2a2d30'],rug:null,curtain:'#22262a',wallStyle:'brick',floorStyle:'concrete',dark:0.85,ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'vent2',type:'vent',x:140},{id:'hatch',type:'hatch',u:0.35,z:0.5}],decor:[['pipes',20],['boiler',160],['crates',330],['locker',400]],props:[['barrel',0.5,0.45],['cover',-0.4,0.4],['ext',-0.8,0.32]]},
-    warehouse:{name:'倉庫',wall:['#15171a','#1b1e22','#21252a','#282d33','#343a42'],wains:['#22262a','#3c424a','#1a1d20'],floor:['#1a1b1d','#202224','#27292c','#2e3134'],rug:null,curtain:'#2a3038',wallStyle:'concrete',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'sideL',type:'side',side:-1,z:0.38},{id:'sideR',type:'side',side:1,z:0.5},{id:'hole',type:'hole',u:-0.3,z:0.36}],decor:[['crates',40],['locker',110],['pipes',300],['crates',400]],props:[['rack',-0.5,0.4],['cover',0.45,0.34],['barrel',0.1,0.5],['barrel',-0.2,0.6],['ext',0.85,0.4],['lamp',0.4,0.5]]},
+    basement :{name:'地下室',wall:['#121416','#17191c','#1c1f22','#22262a','#2a3036'],wains:['#1c1e20','#34383c','#16181a'],floor:['#18191b','#1e2022','#242629','#2a2d30'],rug:null,curtain:'#22262a',wallStyle:'brick',floorStyle:'concrete',dark:0.85,ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'vent2',type:'vent',x:140},{id:'hatch',type:'hatch',u:0.35,z:0.5}],decor:[['pipes',20],['boiler',160],['crates',330],['locker',400]],props:[['barrel',0.5,0.45],['cover',-0.4,0.4],['sandbag',0.0,0.52],['ext',-0.8,0.32],['lamp',-0.5,0.5]]},
+    warehouse:{name:'倉庫',wall:['#15171a','#1b1e22','#21252a','#282d33','#343a42'],wains:['#22262a','#3c424a','#1a1d20'],floor:['#1a1b1d','#202224','#27292c','#2e3134'],rug:null,curtain:'#2a3038',wallStyle:'concrete',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'sideL',type:'side',side:-1,z:0.38},{id:'sideR',type:'side',side:1,z:0.5},{id:'hole',type:'hole',u:-0.3,z:0.36}],decor:[['crates',40],['locker',110],['pipes',300],['crates',400]],props:[['rack',-0.5,0.4],['cover',0.45,0.34],['sandbag',0.0,0.5],['barrel',0.3,0.42],['barrel',-0.2,0.6],['ext',0.85,0.4],['lamp',0.4,0.5]]},
     subway   :{name:'地鐵站',wall:['#16201f','#1b2827','#21302f','#283a38','#35504c'],wains:['#20302e','#3a5450','#182422'],floor:['#191c1c','#202424','#282d2d','#303636'],rug:null,curtain:'#2a4440',wallStyle:'tile',floorStyle:'tile',dark:0.3,ents:[{id:'door',type:'door',x:240},{id:'trainL',type:'train',x:100},{id:'trainR',type:'train',x:380},{id:'hatch',type:'hatch',u:0.0,z:0.4},{id:'hatch2',type:'hatch',u:-0.6,z:0.3}],decor:[['mapboard',280],['clock',196]],props:[['pew',0.5,0.36],['pew',-0.5,0.5],['barrel',-0.2,0.6],['ext',0.85,0.3],['lamp',0.3,0.5]]},
-    hospital :{name:'醫院',wall:['#1c2226','#232b30','#2a343a','#323e45','#42525a'],wains:['#283238','#46565e','#1e262a'],floor:['#20262a','#283036','#303a40','#3a454c'],rug:null,curtain:'#3a5a6a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'sideL',type:'side',side:-1,z:0.45},{id:'hole',type:'hole',u:0.45,z:0.42},{id:'vent',type:'vent',x:290},{id:'lift',type:'elevator',x:120}],decor:[['medcab',20],['clock',170],['poster',274],['vending',410]],props:[['cover',-0.3,0.36],['cover',0.55,0.44],['ext',-0.85,0.34],['lamp',-0.1,0.5]]},
+    hospital :{name:'醫院',wall:['#1c2226','#232b30','#2a343a','#323e45','#42525a'],wains:['#283238','#46565e','#1e262a'],floor:['#20262a','#283036','#303a40','#3a454c'],rug:null,curtain:'#3a5a6a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'sideL',type:'side',side:-1,z:0.45},{id:'hole',type:'hole',u:0.45,z:0.42},{id:'vent',type:'vent',x:290},{id:'lift',type:'elevator',x:120}],decor:[['medcab',20],['clock',170],['poster',274],['vending',410]],props:[['cover',-0.3,0.36],['sandbag',0.5,0.5],['ext',-0.85,0.34],['lamp',-0.1,0.5]]},
   },
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
   /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。
@@ -127,6 +135,7 @@ HG_DATA.arena={
     limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.4,armBreak:0.25,
       poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.1,near:1.6},turret:{torso:0.3}},
       knock:{pistol:0.2,smg:0.2,magnum:1,shotgun:1}},
+    countMul:0.45,   // 套在群戰、撤離路線的波次上時，每一批的數量倍率
     houseRate:2.4,   // 套在守家結構上時，出怪間隔的倍率（怪硬很多，所以來得少）
     lurk:['runner'],lurkFlee:0.7,lurkRetreats:2,lurkBack:[5,9],
     waves:[

@@ -7,7 +7,7 @@ let state = 'title',
   menuView = 'main';
 /* G：跨模式共用的少量狀態。mouse＝滑鼠在 960×540 畫布上的位置；map / menu / mapLog 由路線模式使用 */
 const G = { mouse: { x: 480, y: 300 }, mode: 'house', map: null, menu: null, mapLog: '' };
-const CONTROLS = '左鍵射擊（按住連發）· 右鍵或 F 推擊 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈 · B 標記 · M 靜音 · ESC 選單';
+const CONTROLS = '左鍵射擊（按住連發）· 右鍵或 F 推擊 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈 · V 手榴彈 · M 靜音 · ESC 選單';
 function newGame(mode) {
   mode = mode || META.mode;
   (GAME_MODES.find(m => m.id === mode) || GAME_MODES[0]).start();
@@ -93,13 +93,21 @@ function titleClick(mx, my) {
       sfx.toggle();
       return true;
     }
+  const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
+  if (cur.rulesToggle && hitBtn(mx, my, TITLE_RULES)) {
+    META.heavy = META.heavy === false; // 預設是厚血慢節奏
+    saveMeta();
+    sfx.toggle();
+    return true;
+  }
   if (hitBtn(mx, my, TITLE_EDITOR)) {
     window.open('editor.html', '_blank');
     return true;
   }
-  return my >= 290 && my <= 344; // 選項列的空隙不算「開始」，避免誤觸
+  return my >= 290 && my <= 464; // 選項列的空隙不算「開始」，避免誤觸
 }
-const TITLE_EDITOR = [W / 2 - 110, 392, 220, 32];
+const TITLE_EDITOR = [W / 2 - 110, 430, 220, 30];
+const TITLE_RULES = [W / 2 - 230, 388, 460, 32]; // 群戰與撤離路線可以切換怪的類型
 function drawTitle() {
   rect(0, 0, W, H, '#05060a');
   for (let k = 0; k < 60; k++) rect((k * 137) % W, (k * 89) % 240, 2, 2, '#234');
@@ -109,7 +117,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v21', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v22', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -132,11 +140,17 @@ function drawTitle() {
   ctx.font = '14px monospace';
   ctx.fillText('最佳：' + GAME_MODES.map(m => m.best()).join(' · '), 480, 372);
   ctx.textAlign = 'left';
+  if (cur.rulesToggle)
+    btn(
+      TITLE_RULES,
+      META.heavy === false ? '怪物：成群雜魚（點一下切換）' : '怪物：少而硬、打哪裡有差、子彈有限（點一下切換）',
+      META.heavy !== false,
+    );
   btn(TITLE_EDITOR, '開啟編輯器', false);
   ctx.textAlign = 'center';
   ctx.fillStyle = Math.sin(Date.now() / 300) > 0 ? '#ffd24a' : '#996';
   ctx.font = 'bold 26px monospace';
-  ctx.fillText('▶ 點其他地方開始', 480, 480);
+  ctx.fillText('▶ 點其他地方開始', 480, 500);
   ctx.textAlign = 'left';
 }
 
@@ -156,6 +170,8 @@ const HELP = [
   '• 散彈槍貼臉最痛、範圍內全中｜衝鋒槍每發緩速｜麥格農貫穿，對巨怪、菁英、BOSS 傷害加倍｜手槍子彈無限。',
   '• 菁英怪頭上有彩色標記：持盾（等牠出手或用貫穿、火）、指揮官（先殺）、抓人（按 F 掙脫）、尖叫（會叫援軍）。',
   '• 頭上出現紅色「！」＝要攻擊了。這時用重擊（散彈、麥格農、推擊）可以打斷。',
+  '• V 丟手榴彈：過一下才爆，別丟在腳邊。吊燈掛著時是光源，射下來會砸怪並燒一陣子，之後那裡就暗了。',
+  '• 菁英「啃屍者」會去吃地上的屍體，越吃越大。用火或手榴彈把屍體清掉。',
   '• 射飛過的烏鴉、打破牆上的畫框和掛鐘會掉補給。油桶射爆起火、滅火器射爆讓怪結冰、吊燈射下來砸怪。',
   '• 衝刺者會先躲到貨架、長椅後面再撲出來。',
   '• 爬牆者在天花板上被打中會摔下來｜掩體射手只有探頭時打得到，或打爛掩體、用火逼出來。',

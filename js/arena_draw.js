@@ -15,254 +15,7 @@ ALM.width = 120;
 ALM.height = 68;
 const alx = ALM.getContext('2d');
 const AGUN = {};
-function ar(c, x, y, w, h, col) {
-  c.fillStyle = col;
-  c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-}
 
-/* ---------- 背景：每個場景主題畫一次 ---------- */
-const ABGS = {};
-function aBuildBg(id) {
-  const S = AR.stages[id],
-    cv2 = document.createElement('canvas');
-  cv2.width = LW;
-  cv2.height = LH;
-  const c = cv2.getContext('2d'),
-    Wl = S.wall,
-    Wn = S.wains,
-    F = S.floor,
-    has = e => S.ents.indexOf(e) >= 0;
-  // 後牆：壁紙（直條 + 菱形花紋），越上面越暗
-  for (let y = 0; y < 118; y++) ar(c, 0, y, LW, 1, y < 50 ? Wl[0] : y < 78 ? Wl[1] : Wl[2]);
-  for (let x = 0; x < LW; x += 16) {
-    ar(c, x, 36, 1, 82, Wl[3]);
-    ar(c, x + 8, 36, 1, 82, Wl[0]);
-  }
-  for (let y = 44; y < 112; y += 18)
-    for (let x = 8 + (((y / 18) | 0) % 2) * 8; x < LW; x += 16) {
-      ar(c, x, y, 1, 3, Wl[4]);
-      ar(c, x - 1, y + 1, 3, 1, Wl[4]);
-    }
-  // 天花板：一條有樑的深色帶，爬牆者會倒掛在這裡
-  for (let y = 0; y < 30; y++) ar(c, 0, y, LW, 1, y < 12 ? '#07080d' : y < 22 ? '#0b0d14' : '#10131c');
-  c.strokeStyle = '#05060a';
-  c.lineWidth = 1;
-  for (let i = -9; i <= 9; i++) {
-    c.beginPath();
-    c.moveTo(240 + i * 52 + 0.5, 30);
-    c.lineTo(240 + i * 110 + 0.5, 0);
-    c.stroke();
-  }
-  for (const by of [7, 18]) ar(c, 0, by, LW, 2, '#1a1e2a');
-  ar(c, 0, 30, LW, 3, Wn[1]);
-  ar(c, 0, 33, LW, 2, '#0b0d17');
-  ar(c, 0, 35, LW, 1, Wl[4]);
-  // 腰牆
-  ar(c, 0, 118, LW, 30, Wn[0]);
-  ar(c, 0, 118, LW, 2, Wn[1]);
-  ar(c, 0, 120, LW, 1, '#15121a');
-  for (let x = 6; x < LW; x += 34) {
-    ar(c, x, 124, 28, 19, Wn[2]);
-    ar(c, x, 124, 28, 1, Wn[1]);
-    ar(c, x, 124, 1, 19, Wn[1]);
-    ar(c, x + 27, 124, 1, 19, '#15121a');
-    ar(c, x, 142, 28, 1, '#15121a');
-  }
-  ar(c, 0, 145, LW, 3, Wn[1]);
-  ar(c, 0, 147, LW, 1, '#0d0b12');
-  // 地板：透視木板
-  for (let y = FLOOR0; y < LH; y++) {
-    const k = (y - FLOOR0) / (LH - FLOOR0);
-    ar(c, 0, y, LW, 1, k < 0.15 ? F[0] : k < 0.4 ? F[1] : k < 0.7 ? F[2] : F[3]);
-  }
-  let yy = FLOOR0,
-    hh = 3;
-  while (yy < LH) {
-    ar(c, 0, yy, LW, 1, '#141010');
-    yy += hh;
-    hh = Math.min(26, hh * 1.38);
-  }
-  c.strokeStyle = '#141010';
-  c.lineWidth = 1;
-  for (let i = -12; i <= 12; i++) {
-    c.beginPath();
-    c.moveTo(240 + i * 30 + 0.5, FLOOR0);
-    c.lineTo(240 + i * 86 + 0.5, LH);
-    c.stroke();
-  }
-  for (let i = 0; i < 260; i++) {
-    const x = (i * 97) % LW,
-      y = FLOOR0 + ((i * 53) % (LH - FLOOR0)),
-      k = (y - FLOOR0) / (LH - FLOOR0);
-    ar(c, x, y, 1 + Math.round(k * 3), 1, i % 3 ? F[0] : F[3]);
-  } // 木紋
-  // 地毯
-  c.fillStyle = S.rug[0];
-  c.beginPath();
-  c.ellipse(240, 214, 150, 30, 0, 0, 6.28);
-  c.fill();
-  c.fillStyle = S.rug[1];
-  c.beginPath();
-  c.ellipse(240, 214, 136, 25, 0, 0, 6.28);
-  c.fill();
-  c.strokeStyle = Wn[1];
-  c.lineWidth = 1;
-  c.beginPath();
-  c.ellipse(240, 214, 120, 21, 0, 0, 6.28);
-  c.stroke();
-  c.strokeStyle = S.rug[0];
-  c.beginPath();
-  c.ellipse(240, 214, 100, 16, 0, 0, 6.28);
-  c.stroke();
-  // 窗（左、右）
-  for (const [wx, key] of [
-    [96, 'winL'],
-    [322, 'winR'],
-  ]) {
-    if (!has(key)) continue;
-    ar(c, wx - 5, 53, 64, 66, '#0c0e18');
-    ar(c, wx - 3, 55, 60, 62, Wn[1]);
-    ar(c, wx, 58, 54, 56, '#16233c');
-    for (let y = 58; y < 114; y += 2) ar(c, wx, y, 54, 1, y < 80 ? '#1e3152' : '#192944');
-    c.fillStyle = '#dfe8f8';
-    c.beginPath();
-    c.arc(wx + 38, 72, 7, 0, 6.28);
-    c.fill();
-    c.fillStyle = '#16233c';
-    c.beginPath();
-    c.arc(wx + 41, 70, 6, 0, 6.28);
-    c.fill(); // 月亮
-    ar(c, wx, 90, 54, 24, '#0e1422');
-    for (let i = 0; i < 7; i++) ar(c, wx + i * 9 - 2, 86 + ((i * 5) % 7), 7, 10, '#0e1422'); // 遠處樹影
-    ar(c, wx + 26, 58, 2, 56, Wn[1]);
-    ar(c, wx, 85, 54, 2, Wn[1]);
-    ar(c, wx - 8, 50, 12, 74, S.curtain);
-    ar(c, wx + 50, 50, 12, 74, S.curtain);
-    for (let i = 0; i < 3; i++) {
-      ar(c, wx - 6 + i * 4, 50, 1, 74, 'rgba(0,0,0,0.35)');
-      ar(c, wx + 52 + i * 4, 50, 1, 74, 'rgba(0,0,0,0.35)');
-    } // 窗簾
-    ar(c, wx - 10, 48, 74, 3, '#6a5a40');
-    ar(c, wx - 6, 114, 66, 5, Wn[1]);
-    ar(c, wx - 6, 114, 66, 1, Wl[4]);
-  }
-  // 門
-  ar(c, 203, 56, 58, 92, '#0c0e18');
-  ar(c, 205, 58, 54, 90, '#4a3a30');
-  ar(c, 209, 62, 46, 86, '#2c2028');
-  // 通風口
-  if (has('vent')) {
-    ar(c, 283, 130, 28, 17, '#0c0e18');
-    ar(c, 285, 132, 24, 13, '#3a3f4c');
-  }
-  // 家具：沒有窗的那一側擺櫃子；另有畫框與掛鐘
-  const shelf = x => {
-    ar(c, x - 2, 52, 62, 96, '#0e0c12');
-    ar(c, x, 54, 58, 94, '#33241e');
-    ar(c, x, 54, 58, 2, '#4e382c');
-    for (let s2 = 0; s2 < 4; s2++) {
-      const sy = 58 + s2 * 22;
-      ar(c, x + 3, sy, 52, 18, '#17110f');
-      let bx = x + 4;
-      for (let b = 0; b < 9 && bx < x + 52; b++) {
-        const bw = 3 + ((b * 7 + s2 * 3) % 4),
-          bh = 10 + ((b * 5 + s2) % 7);
-        ar(c, bx, sy + 18 - bh, bw, bh, ['#6a2a2a', '#2a4a6a', '#5a5a2a', '#4a2a5a', '#2a5a4a', '#7a6a50'][(b + s2 * 2) % 6]);
-        ar(c, bx, sy + 18 - bh, 1, bh, '#0c0a0a');
-        bx += bw + 1;
-      }
-    }
-  };
-  shelf(has('winL') ? 16 : 96);
-  if (!has('winR')) shelf(318);
-  ar(c, 396, 100, 72, 48, '#0e0c12');
-  ar(c, 398, 102, 68, 46, '#33241e');
-  ar(c, 398, 102, 68, 2, '#4e382c');
-  ar(c, 402, 110, 28, 34, '#281b17');
-  ar(c, 434, 110, 28, 34, '#281b17');
-  ar(c, 414, 125, 3, 4, '#b09050');
-  ar(c, 446, 125, 3, 4, '#b09050');
-  if (!(S.dark > 0.5)) {
-    ar(c, 428, 84, 8, 18, '#5a4a30');
-    ar(c, 420, 70, 24, 15, '#d8c08a');
-    ar(c, 420, 70, 24, 2, '#f2e2b0');
-    ar(c, 424, 100, 16, 2, '#5a4a30');
-  } // 檯燈（暗的場景沒有）
-  else {
-    ar(c, 430, 86, 4, 16, '#cfcfd6');
-    ar(c, 430, 82, 4, 4, '#ffb030');
-  } // 改放一根蠟燭
-  ar(c, 160, 62, 30, 36, '#0c0e18');
-  ar(c, 162, 64, 26, 32, '#6a5a40');
-  ar(c, 165, 67, 20, 26, '#1e2a24');
-  c.fillStyle = '#4a6a5a';
-  c.beginPath();
-  c.arc(175, 82, 6, 0, 6.28);
-  c.fill();
-  ar(c, 170, 87, 10, 6, '#2a3a34');
-  ar(c, 274, 60, 22, 26, '#0c0e18');
-  ar(c, 276, 62, 18, 22, '#6a5a40');
-  ar(c, 279, 65, 12, 16, '#2a2030');
-  c.fillStyle = '#0c0e18';
-  c.beginPath();
-  c.arc(388, 66, 11, 0, 6.28);
-  c.fill();
-  c.fillStyle = '#d8d0b8';
-  c.beginPath();
-  c.arc(388, 66, 9, 0, 6.28);
-  c.fill();
-  ar(c, 388, 60, 1, 7, '#1a1410');
-  ar(c, 388, 66, 5, 1, '#1a1410');
-  // 窗外月光落在地板上
-  c.globalAlpha = 0.08;
-  c.fillStyle = '#a8c8ff';
-  for (const [wx, key] of [
-    [96, 'winL'],
-    [322, 'winR'],
-  ]) {
-    if (!has(key)) continue;
-    c.beginPath();
-    c.moveTo(wx, FLOOR0);
-    c.lineTo(wx + 54, FLOOR0);
-    c.lineTo(wx + 54 + (wx < 240 ? 70 : -10), 222);
-    c.lineTo(wx + (wx < 240 ? 10 : -70), 222);
-    c.fill();
-  }
-  c.globalAlpha = 1;
-  // 近景：左下沙發扶手、右下桌角（壓暗，做出景深）
-  c.fillStyle = '#0b0a10';
-  c.beginPath();
-  c.moveTo(0, 232);
-  c.lineTo(46, 226);
-  c.lineTo(70, 244);
-  c.lineTo(78, LH);
-  c.lineTo(0, LH);
-  c.fill();
-  c.fillStyle = '#17131c';
-  c.beginPath();
-  c.moveTo(0, 236);
-  c.lineTo(44, 230);
-  c.lineTo(64, 246);
-  c.lineTo(70, LH);
-  c.lineTo(0, LH);
-  c.fill();
-  c.fillStyle = '#0b0a10';
-  c.beginPath();
-  c.moveTo(LW, 238);
-  c.lineTo(424, 244);
-  c.lineTo(410, LH);
-  c.lineTo(LW, LH);
-  c.fill();
-  c.fillStyle = '#1c1512';
-  c.beginPath();
-  c.moveTo(LW, 242);
-  c.lineTo(428, 247);
-  c.lineTo(418, LH);
-  c.lineTo(LW, LH);
-  c.fill();
-  return cv2;
-}
-/* ---------- 槍與手（槍口朝上的小圖，繪製時旋轉指向準心） ---------- */
 function aBuildGuns() {
   const pal = PX.hexs([
     null,
@@ -434,54 +187,6 @@ function aGib(m) {
   adx.globalAlpha = 1;
 }
 
-function aDrawEntrances() {
-  const E = A.ent;
-  // 門
-  {
-    const e = E.door,
-      j = e.bang > 0 ? Math.round(rand(-1, 1)) : 0;
-    if (e.open) {
-      ar(ax, 209, 62, 46, 86, '#030306');
-      ar(ax, 209, 62, 9, 86, '#241a20');
-      ar(ax, 209, 62, 1, 86, '#4a3a30');
-    } else {
-      ar(ax, 209 + j, 62, 46, 86, '#3a2a26');
-      for (let r = 0; r < 2; r++) {
-        ar(ax, 214 + j, 68 + r * 42, 36, 34, '#2e201e');
-        ar(ax, 214 + j, 68 + r * 42, 36, 1, '#4e3a32');
-      }
-      ar(ax, 247 + j, 106, 3, 5, '#b09050');
-    }
-  }
-  // 窗
-  for (const k of ['winL', 'winR']) {
-    const e = E[k],
-      wx = k === 'winL' ? 96 : 322;
-    if (!e.broken || A.stage.ents.indexOf(k) < 0) continue;
-    ar(ax, wx, 58, 54, 56, '#05070c');
-    ax.fillStyle = '#7fa8d8';
-    for (const [x0, y0, x1, y1, x2, y2] of [
-      [0, 0, 14, 0, 0, 16],
-      [54, 0, 40, 0, 54, 12],
-      [0, 56, 0, 42, 10, 56],
-      [54, 56, 54, 44, 42, 56],
-      [20, 0, 30, 0, 24, 9],
-    ]) {
-      ax.beginPath();
-      ax.moveTo(wx + x0, 58 + y0);
-      ax.lineTo(wx + x1, 58 + y1);
-      ax.lineTo(wx + x2, 58 + y2);
-      ax.fill();
-    }
-  }
-  // 通風口
-  if (A.stage.ents.indexOf('vent') >= 0) {
-    const e = E.vent;
-    if (e.open) ar(ax, 285, 132, 24, 13, '#030306');
-    else for (let i = 0; i < 5; i++) ar(ax, 287 + i * 5, 133, 2, 11, '#14161e');
-  }
-  aHook('drawEntrances');
-}
 function aCloakSeen(m) {
   const q = aPos(m),
     mo = aMouse();
@@ -568,7 +273,42 @@ function aDrawMon(m) {
     ar(ax, q.x + 2, topY - 10, 2, 2, c);
   } // 菁英標記（小星）
 }
+/* 濃霧：蓋住房間遠的那一半（畫在遠處的怪之後、近處的怪之前） */
+function aDrawFog() {
+  const y1 = aProj(0, 0.36).y;
+  for (let i = 0; i < 6; i++) {
+    ax.globalAlpha = 0.13 + i * 0.02;
+    ar(ax, 0, 30, LW, y1 - 30 - i * 6, '#6a7686');
+  }
+  ax.globalAlpha = 0.35;
+  for (let i = 0; i < 9; i++) {
+    const x = ((A.t * (8 + i * 2) + i * 70) % (LW + 120)) - 60;
+    ar(ax, x, y1 - 14 + (i % 3) * 5, 70 + i * 6, 5, '#aab4c2');
+  }
+  ax.globalAlpha = 1;
+  return true;
+}
 function aDrawProp(p) {
+  if (p.P.hang) {
+    if (p.dead && p.boomT <= 0) return;
+    const h = aHangPos(p),
+      w = p.P.hw * h.s,
+      hh = p.P.h * h.s,
+      lit = p.flash > 0;
+    if (!p.dead) ar(ax, h.x, h.top, 1, h.y - hh * 0.6 - h.top, '#8a8478'); // 鍊子
+    ar(ax, h.x - w * 0.35, h.y - hh * 0.6, w * 0.7, hh * 0.22, '#3a3026');
+    ar(ax, h.x - w, h.y - hh * 0.4, w * 2, hh * 0.8, lit ? '#fff' : '#b8862a');
+    ar(
+      ax,
+      h.x - w * 0.7,
+      h.y - hh * 0.3,
+      w * 1.4,
+      hh * 0.55,
+      lit ? '#fff' : Math.sin(A.t * 9 + p.u * 7) > 0 ? '#ffe08a' : '#ffc850',
+    );
+    ar(ax, h.x - w, h.y + hh * 0.4, w * 2, hh * 0.15, '#3a3026');
+    return;
+  }
   if (p.kind === 'exit') {
     if (p.dead) return;
     const k = p.hp / p.maxHp,
@@ -576,13 +316,13 @@ function aDrawProp(p) {
     for (let i = 0; i < 6; i++) {
       if (i / 6 >= k + 0.05) continue;
       const yy = 66 + i * 14 + (i % 2) * 2;
-      ar(ax, 203 + j, yy, 58, 9, '#0b0a10');
-      ar(ax, 204 + j, yy + 1, 56, 7, p.flash > 0 ? '#fff' : i % 2 ? '#7a5a3c' : '#6a4c32');
-      ar(ax, 204 + j, yy + 1, 56, 1, '#a8845a');
-      ar(ax, 207 + j, yy + 4, 2, 2, '#2a2018');
-      ar(ax, 255 + j, yy + 4, 2, 2, '#2a2018');
+      ar(ax, p.x - 29 + j, yy, 58, 9, '#0b0a10');
+      ar(ax, p.x - 28 + j, yy + 1, 56, 7, p.flash > 0 ? '#fff' : i % 2 ? '#7a5a3c' : '#6a4c32');
+      ar(ax, p.x - 28 + j, yy + 1, 56, 1, '#a8845a');
+      ar(ax, p.x - 25 + j, yy + 4, 2, 2, '#2a2018');
+      ar(ax, p.x + 23 + j, yy + 4, 2, 2, '#2a2018');
     }
-    ar(ax, 214, 56, 36, 3, '#221a10');
+    ar(ax, p.x - 18, 56, 36, 3, '#221a10');
     ar(ax, 214, 56, 36 * k, 3, '#ffd24a');
     return;
   }
@@ -649,7 +389,7 @@ function aDrawLights() {
   if (A.darkK < 0.98 && !(A.stage.dark > 0.5))
     punch(432, 96, 150, (1 - A.darkK) * 0.9); // 檯燈
   else punch(432, 90, 46, 0.6); // 蠟燭
-  if (A.hive && A.hive.hp > 0) punch(232, 100, A.hive.stun > 0 ? 110 : 70, A.hive.stun > 0 ? 0.9 : 0.5);
+  if (A.hive && A.hive.hp > 0) punch(A.hive.x, 100, A.hive.stun > 0 ? 110 : 70, A.hive.stun > 0 ? 0.9 : 0.5);
   punch(123, 150, 70, 0.4);
   punch(349, 150, 70, 0.4); // 月光
   punch(mo.x, mo.y, lerp(46, 74, A.darkK), lerp(0.3, 0.95, A.darkK)); // 手電筒（跟著準心）
@@ -705,7 +445,8 @@ function arenaRender() {
   ax.setTransform(1, 0, 0, 1, 0, 0);
   ax.globalAlpha = 1;
   ax.drawImage(ABGS[A.stageId], 0, 0);
-  aDrawEntrances();
+  aDrawEntrances(ax, A.stage, A.ent, A.t);
+  aHook('drawEntrances');
   for (const m of A.mons) if (m.kind === 'core') aDrawMon(m); // 巢母之眼長在後牆上，最先畫
   ax.drawImage(ADEC, 0, 0);
   for (const b of A.breaks) {
@@ -743,9 +484,20 @@ function arenaRender() {
     if (m.kind !== 'core') list.push({ k: m.st === 'ceil' || m.st === 'drop' || m.st === 'cfall' ? 2 + m.c : m.z, m });
   for (const p of A.props) list.push({ k: p.z, p });
   list.sort((a, b) => a.k - b.k);
-  for (const e of list)
+  let fogged = A.twist !== 'fog';
+  for (const e of list) {
+    if (!fogged && e.k >= 0.36) fogged = aDrawFog();
     if (e.p) aDrawProp(e.p);
-    else aDrawMon(e.m);
+    else if (e.m.st === 'enter' && e.m.ein === 'rise') {
+      ax.save(); // 從地板爬上來：腳下那條線以下不畫
+      ax.beginPath();
+      ax.rect(0, 0, LW, aProj(e.m.u, e.m.z).y + 1);
+      ax.clip();
+      aDrawMon(e.m);
+      ax.restore();
+    } else aDrawMon(e.m);
+  }
+  if (!fogged) aDrawFog();
   // 飛行物
   for (const b of A.birds) {
     const up = Math.sin(b.t * 18) > 0,
@@ -1072,7 +824,12 @@ function aDrawWaveBanner() {
     ctx.fillStyle = '#ffd24a';
     ctx.font = 'bold 36px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(A.banner, 480, 157);
+    ctx.fillText(A.banner, 480, A.bannerSub ? 148 : 157);
+    if (A.bannerSub) {
+      ctx.font = '17px monospace';
+      ctx.fillStyle = '#ffe8c0';
+      ctx.fillText(A.bannerSub, 480, 172);
+    }
     ctx.globalAlpha = 1;
   }
   ctx.textAlign = 'left';

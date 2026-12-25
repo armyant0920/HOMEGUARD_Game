@@ -293,7 +293,7 @@ function runHouse(noise, react) {
         else if (nailCd <= 0 && HS.planks > 0) {
           const E = HS.rooms[HS.cur].ents.find(e => e.open || (e.n && e.hp < e.maxHp * 0.5));
           if (E) {
-            const R = H_RECT[E.at];
+            const R = hRect(E);
             G.mouse = { x: (R.x + R.w / 2) * 2, y: (R.y + R.h / 2) * 2 };
             HS.nail = true;
             for (let i = 0; i < 32; i++) {

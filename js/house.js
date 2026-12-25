@@ -8,11 +8,8 @@
    - 白天：行動點用來修補、搜刮、休息、升級入口與砲塔；零件還可以在工坊買強化。 */
 const AR_H = HG_DATA.house;
 let HS = null;
-const H_RECT = {
-  winL: { x: 96, y: 58, w: 54, h: 56 },
-  winR: { x: 322, y: 58, w: 54, h: 56 },
-  vent: { x: 285, y: 132, w: 24, h: 13 },
-};
+/* 守家的入口 E（有耐久的那一份）在畫面上的範圍 */
+const hRect = E => aEntRect(aStageEnt(AR.stages[HS.rooms[E.room].stage], E.at));
 /* 守家模式接到戰鬥核心的掛勾（各掛勾的意義見 js/arena.js 的 aNewRun） */
 const HOUSE_HOOKS = {
   update: dt => houseUpdate(dt),
@@ -84,8 +81,18 @@ function houseStart() {
         turT: 1,
         store: null,
         ents: AR.stages[r.stage].ents
-          .filter(e => e !== 'door')
-          .map(at => ({ room: i, at, lvl: 0, hp: AR_H.ent.hp[0], maxHp: AR_H.ent.hp[0], open: false, shake: 0, thudT: 0 })),
+          .filter(e => e.type !== 'door') // 門通往走廊，不是對外的入口
+          .map(e => ({
+            room: i,
+            at: e.id,
+            type: e.type,
+            lvl: 0,
+            hp: AR_H.ent.hp[0],
+            maxHp: AR_H.ent.hp[0],
+            open: false,
+            shake: 0,
+            thudT: 0,
+          })),
       };
     }),
     out: [],
@@ -111,7 +118,7 @@ function hMkStore(room) {
   const store = aRoomNew(room.stage);
   for (let k = 0; k < room.barrels; k++) store.props.push(aMkProp('barrel', rand(-0.65, 0.65), rand(0.38, 0.62)));
   room.barrels = 0;
-  store.ent.door.open = 1;
+  for (const e of AR.stages[room.stage].ents) if (e.type === 'door') store.ent[e.id].open = 1;
   return store;
 }
 function hLoad(i) {
@@ -193,7 +200,7 @@ function houseNight() {
 /* 怪挑入口：只考慮牠能走的入口，越弱（耐久越低、已打穿）越容易被選中 */
 function hEntFor(kind, not) {
   const M = AR.monsters[kind],
-    c = hEnts().filter(e => e !== not && (M.vent || kind === 'crawler' ? e.at === 'vent' : e.at !== 'vent'));
+    c = hEnts().filter(e => e !== not && (M.vent || kind === 'crawler' ? e.type === 'vent' : e.type !== 'vent'));
   if (!c.length) return hEnts()[0];
   let tot = 0;
   const w = c.map(e => {
@@ -213,7 +220,7 @@ function hEnter(o) {
   TL.ev('enter', { k: o.kind, room: E.room, at: E.at });
   if (E.room === HS.cur) aSpawn(o.kind, E.at);
   else {
-    const m = aMkMon(o.kind, E.at);
+    const m = aMkMon(o.kind, E.at, AR.stages[HS.rooms[E.room].stage]);
     m.st = 'walk';
     m.z = 0.02;
     HS.rooms[E.room].store.mons.push(m);
@@ -292,7 +299,7 @@ function houseUpdate(dt) {
     if (E.thudT <= 0) {
       E.thudT = rand(0.5, 0.9);
       const dr = E.room - HS.cur;
-      SND.pan = clamp(dr * 0.7 + (dr === 0 ? AENT[E.at].u * 0.6 : 0), -1, 1);
+      SND.pan = clamp(dr * 0.7 + (dr === 0 ? aEntPos(aStageEnt(AR.stages[HS.rooms[E.room].stage], E.at)).u * 0.6 : 0), -1, 1);
       SND.vol = dr === 0 ? 1 : 0.55;
       sfx.thud();
       SND.pan = 0;
@@ -330,7 +337,7 @@ function houseUpdate(dt) {
   const mo = aMouse();
   let hov = null;
   for (const E of cur.ents) {
-    const R = H_RECT[E.at];
+    const R = hRect(E);
     if (mo.x >= R.x - 8 && mo.x <= R.x + R.w + 8 && mo.y >= R.y - 8 && mo.y <= R.y + R.h + 8) hov = E;
   }
   HS.hov = hov;
@@ -501,10 +508,10 @@ function houseKey(e, k) {
 /* ---------- 夜晚的繪製 ---------- */
 function houseDrawEnts() {
   for (const E of HS.rooms[HS.cur].ents) {
-    const R = H_RECT[E.at],
+    const R = hRect(E),
       j = E.shake > 0 ? Math.round(rand(-1, 1)) : 0,
       k = clamp(E.hp / E.maxHp, 0, 1),
-      vent = E.at === 'vent';
+      vent = E.type === 'vent';
     if (!E.open) {
       // 依等級畫不同的加固：木條 → 鐵條 → 鐵板
       if (E.lvl >= 3) {
@@ -602,7 +609,7 @@ function houseHUD() {
     if (HS.hov && (HS.hov.open || HS.hov.hp < HS.hov.maxHp)) {
       ctx.textAlign = 'center';
       ctx.fillStyle = HS.planks > 0 ? '#ffd24a' : '#933';
-      const R = H_RECT[HS.hov.at];
+      const R = hRect(HS.hov);
       ctx.fillText(
         HS.planks > 0 ? (HS.hov.open ? '按住 E 釘木板堵住破口' : '按住 E 釘木板') : '沒有木板',
         (R.x + R.w / 2) * 2,
@@ -659,9 +666,9 @@ function houseHUD() {
           : kk > 0.25
             ? '#e0a030'
             : '#d83030';
-      ctx.fillRect(ex, y + 19, 20, E.at === 'vent' ? 5 : 9);
+      ctx.fillRect(ex, y + 19, 20, E.type === 'vent' ? 5 : 9);
       ctx.fillStyle = '#000';
-      ctx.fillRect(ex + 20 * kk, y + 19, 20 * (1 - kk), E.at === 'vent' ? 5 : 9);
+      ctx.fillRect(ex + 20 * kk, y + 19, 20 * (1 - kk), E.type === 'vent' ? 5 : 9);
       if (E.n) {
         ctx.fillStyle = '#ff5040';
         ctx.fillText('▲' + E.n, ex, y + 41);
@@ -702,13 +709,13 @@ function hRoomRect(i) {
 }
 function hEntRect(E) {
   const b = hRoomRect(E.room),
-    R = H_RECT[E.at],
+    R = hRect(E),
     k = b.w / LW;
   return {
     x: b.x + R.x * k - 6,
-    y: b.y + (E.at === 'vent' ? 128 : 56),
+    y: b.y + (E.type === 'vent' ? 128 : 56),
     w: Math.max(26, R.w * k + 12),
-    h: E.at === 'vent' ? 18 : 44,
+    h: E.type === 'vent' ? 18 : 44,
   };
 }
 function houseDayButtons() {
@@ -806,7 +813,7 @@ function houseDayButtons() {
         hLog(
           HS.rooms[E.room].name +
             '的' +
-            (E.at === 'vent' ? '通風口' : '窗') +
+            (E.type === 'vent' ? '通風口' : '窗') +
             '加固成' +
             AR_H.ent.names[E.lvl] +
             '（耐久 ' +
@@ -1027,7 +1034,7 @@ function houseDrawDay() {
     ctx.fillText(
       HS.rooms[E.room].name +
         '的' +
-        (E.at === 'vent' ? '通風口' : '窗') +
+        (E.type === 'vent' ? '通風口' : '窗') +
         ' · ' +
         AR_H.ent.names[E.lvl] +
         ' · 耐久 ' +

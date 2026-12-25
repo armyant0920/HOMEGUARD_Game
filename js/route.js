@@ -16,7 +16,7 @@ function pickWeighted(list, wOf) {
 function genMap() {
   const R = ROUTE.rows,
     rows = [],
-    locIds = Object.keys(AR.stages);
+    locIds = Object.keys(AR.stages).filter(id => !AR.stages[id].reserved);
   for (let r = 0; r < R; r++) {
     const n = r === 0 || r === R - 1 ? 1 : Math.random() < 0.5 ? 2 : 3,
       row = [];
@@ -125,7 +125,7 @@ function genWaves(d, type, stageId) {
   const pool = Object.keys(W.cost).filter(
     k =>
       d >= W.from[k] &&
-      !(k === 'climber' && !S.ents.some(e => e[0] === 'w')) &&
+      !(k === 'climber' && !aStageHasRole(S, 'win')) &&
       !(k === 'sniper' && !(S.props || []).some(p => p[0] === 'cover')),
   );
   for (let w = 0; w < n; w++) {
@@ -208,12 +208,13 @@ function enterNode(nd) {
         k =>
           d >= WG.from[k] &&
           k !== 'brute' &&
-          !(k === 'climber' && !S.ents.some(e => e[0] === 'w')) &&
+          !(k === 'climber' && !aStageHasRole(S, 'win')) &&
           !(k === 'sniper' && !(S.props || []).some(p => p[0] === 'cover')),
       ),
     };
     if (nd.variant === 'survive') enc.time = GL.survive.time[0] + GL.survive.time[1] * d;
   }
+  enc.twists = nd.row >= 3 && nd.type !== 'boss' ? AR.twists.chance.route : 0;
   aBegin(enc);
 }
 /* 遭遇結束：發獎勵 → 三選一 → 回地圖 */

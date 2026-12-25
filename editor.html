@@ -21,11 +21,12 @@
   .f{display:flex;gap:8px;align-items:center;margin:2px 0}.f label{width:190px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.f .d{color:#778;font-size:11px;flex:1}
   canvas{image-rendering:pixelated;background:#1a1c26;border:1px solid #2a3348}
   .voice{border:1px solid #2a3348;padding:6px;margin:6px 0}.voice.off{opacity:.45}
+  #stgProps .f label{width:120px}#stgProps input[type=color]{width:30px;height:24px;padding:0;flex:none}#stgItems .item{display:flex;justify-content:space-between;align-items:center}#stgItems button{padding:1px 8px}
 </style>
 </head>
 <body>
 <div id="tabs">
-  <button data-tab="sound" class="on">音效</button><button data-tab="music">音樂</button><button data-tab="content">數值</button><button data-tab="look">造型</button>
+  <button data-tab="sound" class="on">音效</button><button data-tab="music">音樂</button><button data-tab="content">數值</button><button data-tab="look">造型</button><button data-tab="stage">場景</button>
   <span></span><a href="triggore_prototype.html" target="_blank">▶ 開遊戲</a>
 </div>
 
@@ -78,6 +79,21 @@
   <div class="col right"><h3>說明</h3><p class="dim">怪物造型是程式依「身體比例」和「調色盤」逐像素畫出來的。改數值會立刻重畫所有動作。存下來後，群戰、撤離路線、守家模式都會用新的造型。</p>
     <div class="row"><button id="lookExport">匯出造型改動</button><button id="lookImport">匯入</button><button id="lookCopy">複製給其他 AI</button></div></div>
 </div>
+<div class="page" id="p-stage">
+  <div class="col left"><div id="stgList"></div><div class="row"><button id="stgNew">＋ 複製成新場景</button></div></div>
+  <div class="col mid"><h3 id="stgTitle"></h3>
+    <canvas id="stgCv" width="480" height="270" style="width:960px;height:540px;cursor:crosshair"></canvas>
+    <div class="dim">在畫面上按住拖曳：入口、裝飾、物件都可以移動。紅字的入口開在房間中間，怪一出來就很近。綠框＝可以打破掉補給。</div>
+    <div class="row"><button id="stgSave" class="go">存下來</button><button id="stgPlay">▶ 存檔並試玩這個場景</button><button id="stgReset">恢復預設</button></div>
+    <div class="msg" id="stgMsg"></div>
+    <div id="stgAdd"></div>
+    <h3>完整資料 <small>（可以直接改，或貼上其他 AI 設計的場景）</small></h3>
+    <textarea id="stgJson" rows="10" spellcheck="false"></textarea>
+    <div class="row"><button id="stgCopy">複製給其他 AI</button><button id="stgExport">匯出所有改過的場景</button><button id="stgImport">匯入</button></div>
+  </div>
+  <div class="col right"><h3>外觀</h3><div id="stgProps"></div><h3>場上的東西</h3><div id="stgItems"></div>
+    <p class="dim">存下來的場景會出現在群戰與撤離路線的隨機場景裡。守家的三個房間也可以改，但入口只能用門、窗、通風口。</p></div>
+</div>
 <canvas id="cv" width="8" height="8" hidden></canvas>
 <input id="file" type="file" accept=".json,application/json,.txt" hidden>
 
@@ -86,6 +102,7 @@
 <script>window.HG_DEFAULTS=JSON.parse(JSON.stringify(HG_DATA,(k,v)=>typeof v==='function'?undefined:v));</script>
 <script src="js/content.js"></script><script src="js/core.js"></script><script src="js/audio.js"></script><script src="js/music.js"></script>
 <script src="js/pixel.js"></script><script src="js/sprites_arena.js"></script>
+<script src="js/stage.js"></script><script src="js/stage_draw.js"></script><script src="js/editor_stage.js"></script>
 <script>
 "use strict";
 /* 統合編輯器。四個分頁都遵守同一套做法（與 proxy-war 的編輯器一致）：
@@ -97,7 +114,7 @@ function copy(text,msgEl){const done=()=>{msgEl.textContent='已複製。貼給 
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,()=>{download('for_ai.txt',text);msgEl.textContent='無法使用剪貼簿，已改成下載 for_ai.txt。';});else{download('for_ai.txt',text);msgEl.textContent='已下載 for_ai.txt。';}}
 let importCb=null;function importFile(cb){importCb=cb;$('file').click();}
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{let t=fr.result;const i=t.indexOf('```');if(i>=0){const j=t.indexOf('\n',i),k=t.indexOf('```',j);t=t.slice(j,k);}try{importCb(JSON.parse(t));}catch(err){alert('匯入失敗：'+err.message);}};fr.readAsText(f);e.target.value='';};
-document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.tab));MUSIC.stop();if(b.dataset.tab==='look')lookDraw();});
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.tab));MUSIC.stop();if(b.dataset.tab==='look')lookDraw();if(b.dataset.tab==='stage')stgRefresh(true);});
 function listOf(el,groups,cur,isChanged,onPick){el.innerHTML='';for(const g in groups){const h=document.createElement('h3');h.textContent=g;el.appendChild(h);
     for(const it of groups[g]){const d=document.createElement('div');d.className='item'+(it.id===cur?' on':'');d.innerHTML='<span>'+it.name+'</span><small>'+(it.sub||'')+'</small>'+(isChanged(it.id)?'<span class="dot">●</span>':'');d.onclick=()=>onPick(it.id);el.appendChild(d);}}}
 
@@ -213,6 +230,8 @@ $('lookImport').onclick=()=>importFile(j=>{look={pal:j.pal||{},spec:j.spec||{}};
 $('lookCopy').onclick=()=>{const k=lookKind,sp=PX.SPEC[k];copy('這是一隻 2D 像素怪物的造型資料：身體比例（單位是像素）與 16 色調色盤。請依我的要求調整，並**只回傳一個 JSON**：{"pal":{"'+k+'":[16 個色碼，第 0 個填 null]},"spec":{"'+k+'":{要改的欄位:值}}}。\n調色盤索引：1 描邊｜2–4 身體暗/中/亮｜5–7 特色部位｜8 口腔｜9 牙｜10–11 眼｜12 血｜13–15 背光側肢體。\n\n我的要求：（請在這裡描述，例如更瘦長、頭更大、改成偏綠的腐爛色）\n\n欄位說明：'+Object.keys(SPEC_DESC).map(f=>f+'＝'+SPEC_DESC[f]).join('；')+'\n\n目前：\n'+JSON.stringify({pal:{[k]:PX.PAL[k].map(hexOf)},spec:sp?{[k]:JSON.parse(JSON.stringify(sp,(kk,v)=>typeof v==='function'?undefined:v))}:{}},null,1),$('lookMsg'));};
 
 PX.buildMonsters(look);sndRefresh();musRefresh();cntRefresh();lookRefresh();
+
+stgInit();
 </script>
 </body>
 </html>

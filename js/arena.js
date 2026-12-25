@@ -3,21 +3,8 @@
    怪物是有真實位置的個體：u＝左右(-1..1)、z＝遠近(0 在後牆入口 .. 1 貼臉)，會互相推擠、被擊退、被轟飛。
    畫面以 480×270 繪製後放大（js/arena_draw.js）。狀態放在 A：玩家相關的欄位（心、武器、強化、零件）跨遭遇保留，
    其餘在每次 aBegin(enc) 重設。enc＝{waves, stage, type, final, elite, onClear}。 */
-const AR = HG_DATA.arena,
-  LW = 480,
-  LH = 270,
-  FLOOR0 = 148,
-  FLOOR1 = 262,
-  CEIL_Y = 38;
-const AENT = { door: { u: -0.05 }, winL: { u: -0.78, sill: -36 }, winR: { u: 0.72, sill: -36 }, vent: { u: 0.38 } };
 let A = null;
-function aProj(u, z) {
-  return { x: 240 + u * lerp(150, 214, z), y: lerp(FLOOR0, FLOOR1, z), s: lerp(0.45, 1.8, z) };
-}
-function aUnproj(x, y) {
-  const z = clamp((y - FLOOR0) / (FLOOR1 - FLOOR0), 0, 1);
-  return { z, u: clamp((x - 240) / lerp(150, 214, z), -1, 1) };
-}
+const aPick = list => list[(Math.random() * list.length) | 0];
 const aMouse = () => ({ x: G.mouse.x / 2, y: G.mouse.y / 2 });
 const aAlive = () => A.mons.filter(m => m.st !== 'dead');
 const aFoes = () => A.mons.filter(m => m.st !== 'dead' && !m.M.part); // 不含巢母的身體部位
@@ -96,6 +83,8 @@ function aNewRun(mode, hooks) {
     darkTarget: 0,
     acid: 0,
     banner: '',
+    bannerSub: '',
+    twist: null, // 這一波的異變（data 的 twists.kinds）
     bannerT: 0,
     perks: null,
     endT: 0,
@@ -125,7 +114,7 @@ function aRoomNew(stageId) {
     decals = document.createElement('canvas');
   decals.width = LW;
   decals.height = LH;
-  for (const k of ['door', 'winL', 'winR', 'vent']) ent[k] = { open: 0, bang: 0, broken: false };
+  for (const e of S.ents) ent[e.id] = { open: 0, bang: 0, broken: false };
   return {
     stageId,
     decals, // 血跡、彈孔、焦痕
@@ -135,7 +124,7 @@ function aRoomNew(stageId) {
     fires: [],
     parts: [],
     birds: [],
-    breaks: AR.breaks.spots.map(s => Object.assign({ broken: false }, s)),
+    breaks: aStageBreaks(S),
     ent,
     hive: null,
     queue: [],
@@ -189,7 +178,10 @@ function aBegin(enc) {
   } else if (enc.type === 'survive') {
     A.obj = { kind: 'survive', t: enc.time, done: false };
   } else if (enc.type === 'breakout') {
-    const x = aMkProp('exit', -0.05, 0.015);
+    const door = A.stage.ents.find(e => e.type === 'door'),
+      x = aMkProp('exit', aEntPos(door).u, 0.015);
+    x.x = door.x; // 木板釘在這扇門上
+    x.entId = door.id;
     A.props.push(x);
     A.obj = { kind: 'breakout', exit: x, done: false };
   } else if (enc.type === 'hunt') {
@@ -225,7 +217,13 @@ function arenaStart() {
     hive = Math.random() < 0.5;
   if (hive) waves[waves.length - 1] = AR.hiveWave;
   TL.start('arena', { hearts: A.hearts, boss: hive ? 'hive' : 'maw' });
-  aBegin({ waves, stage: 'house', type: 'arena', final: true, perksBetween: true });
+  // 一局經過幾個不同的場景
+  const pool = Object.keys(AR.stages).filter(id => !AR.stages[id].reserved),
+    stageSeq = [];
+  while (stageSeq.length < AR.arenaScenes && pool.length) stageSeq.push(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
+  const forced = new URLSearchParams(location.search).get('stage'); // 編輯器的「試玩這個場景」
+  if (AR.stages[forced]) ((stageSeq.length = 0), stageSeq.push(forced));
+  aBegin({ waves, stage: stageSeq[0], stageSeq, type: 'arena', final: true, perksBetween: true, twists: AR.twists.chance.arena });
 }
 function aMkProp(kind, u, z) {
   const P = AR.props[kind];
@@ -238,9 +236,21 @@ function aNextWave() {
   A.queue = [];
   for (const e of W.events) for (let i = 0; i < e.n; i++) A.queue.push({ t: e.t + i * e.gap, at: e.at, k: e.k });
   A.queue.sort((a, b) => a.t - b.t);
+  // 換場景：enc.stageSeq 有列的話，每 2 波退到下一個地點
+  const seq = A.enc.stageSeq,
+    nextId = seq ? seq[Math.min(seq.length - 1, A.wave >> 1)] : A.stageId,
+    moved = nextId !== A.stageId;
+  if (moved) aRoomEnter(aRoomNew(nextId));
+  // 波次異變
+  const TW = AR.twists,
+    chance = A.enc.twists || 0;
+  A.twist = !W.boss && A.wave >= 2 && Math.random() < chance ? aPick(Object.keys(TW.kinds)) : null;
   A.banner = W.name;
-  A.bannerT = 2.4;
-  A.darkTarget = Math.max(A.stage.dark || 0, W.fx === 'dark' ? 1 : 0);
+  A.bannerSub =
+    (moved ? '退到：' + A.stage.name : '') +
+    (A.twist ? (moved ? '　·　' : '') + '異變「' + TW.kinds[A.twist].name + '」' + TW.kinds[A.twist].desc : '');
+  A.bannerT = A.bannerSub ? 3.2 : 2.4;
+  A.darkTarget = Math.max(A.stage.dark || 0, W.fx === 'dark' || A.twist === 'blackout' ? 1 : 0);
   A.phase = 'wave';
   if (W.fx === 'shatter') A.shatterT = 1.2;
   if (W.hive) aHiveStart();
@@ -250,7 +260,7 @@ function aNextWave() {
         s = A.ws[k];
       if (w.reserve > 0) s.reserve = Math.min(w.reserve, s.reserve + Math.ceil(w.reserve * 0.35));
     } // 每波補一些備彈
-  TL.ev('enc', { wave: A.wave, name: W.name, stage: A.stageId, type: A.enc.type });
+  TL.ev('enc', { wave: A.wave, name: W.name, stage: A.stageId, type: A.enc.type, twist: A.twist || undefined });
   sfx.wave();
 }
 function aShatter(at) {
@@ -258,7 +268,8 @@ function aShatter(at) {
   if (!E || E.broken) return;
   E.broken = true;
   E.open = 1;
-  const p = aProj(AENT[at].u, 0);
+  const R = aEntRect(aStageEnt(A.stage, at)),
+    p = { x: R.x + R.w / 2 };
   sfx.breach();
   for (let i = 0; i < 26; i++)
     A.parts.push({
@@ -275,47 +286,47 @@ function aShatter(at) {
     });
 }
 /* 這個場景沒有的入口就換一個最接近的 */
+/* 波次表寫的出怪位置（入口 id 或角色名）→ 這個場景實際的入口 id */
 function aResolveEnt(at, kind) {
-  let E = A.stage.ents;
-  if (A.obj && A.obj.kind === 'breakout') {
-    E = E.filter(e => e !== 'door');
-    if (!E.length) E = ['winL'];
-  } // 突圍：門被封死，怪從別處來
-  if (E.indexOf(at) >= 0) return at;
-  if (at === 'door' && E.indexOf('door') < 0) return E[(Math.random() * E.length) | 0];
-  if (at === 'vent') return 'door';
-  const w = E.filter(e => e[0] === 'w');
-  return w.length ? w[(Math.random() * w.length) | 0] : 'door';
+  if (kind === 'boss') return A.stage.ents.find(e => e.type === 'door').id; // BOSS 只走正門
+  const sealed = A.obj && A.obj.kind === 'breakout'; // 突圍：門被封死，怪從別處來
+  return aStagePickEnt(A.stage, at, sealed ? e => e.type === 'door' : null).id;
 }
 function aSpawn(kind, at) {
   at = aResolveEnt(at, kind);
   const E = A.ent[at];
   E.open = 1;
-  E.bang = 0.3;
-  if (at[0] === 'w') aShatter(at);
+  E.bang = Math.max(E.bang, 0.3);
+  if (aStageEnt(A.stage, at).type === 'window') aShatter(at);
   const m = aMkMon(kind, at);
   A.mons.push(m);
   TL.ev('spawn', { k: kind, at });
   sfxAtA(m, 'alert');
   return m;
 }
-/* 建立一隻怪（不放進場上）；守家模式用它把怪放進玩家不在的房間 */
-function aMkMon(kind, at) {
+/* 造一隻從入口 at 出現的怪（不放進場上）。stage 省略＝目前的場景；守家替不在場的房間造怪時會指定 */
+function aMkMon(kind, at, stage) {
   const M = AR.monsters[kind],
-    big = kind === 'boss';
+    big = kind === 'boss',
+    E = aStageEnt(stage || A.stage, at),
+    T = ENT_TYPES[E.type],
+    pos = aEntPos(E),
+    t0 = big ? 1.2 : T.t;
   const m = {
     id: A.nid++,
     kind,
     M,
     at,
-    u: AENT[at].u + rand(-0.04, 0.04),
-    z: 0,
+    u: pos.u + rand(-0.04, 0.04),
+    z: pos.z,
+    ein: T.enter || null, // 出現的方式：null 從後牆走出來｜rise｜fall｜side
+    sill: T.sill || 0,
     tu: big ? 0 : rand(-0.62, 0.62),
     hp: M.hp,
     maxHp: M.hp,
     st: 'enter',
-    t: big ? 1.2 : 0.5,
-    t0: big ? 1.2 : 0.5,
+    t: t0,
+    t0,
     anim: rand(0, 1),
     vz: 0,
     flash: 0,
@@ -326,7 +337,7 @@ function aMkMon(kind, at) {
     zig: rand(0, 6.28),
     air: 0,
     c: 0,
-    leapt: false,
+    leapt: !!T.enter, // 從房間中間冒出來的怪已經很近了，不再飛撲
     charged: false,
     spitT: M.spitEvery ? rand(1.2, 2.4) : 0,
     cyc: 0,
@@ -342,10 +353,9 @@ function aMkMon(kind, at) {
     m.hp = m.maxHp = M.hp * AR.elite.hpMul;
     if (m.elite === 'frenzy') m.spdMul = 1.5;
   }
+  if (A.twist === 'frenzy' && !M.part && !big) m.spdMul *= AR.twists.kinds.frenzy.spd;
   if (kind === 'climber') {
-    if (at[0] !== 'w') {
-      m.st = 'enter';
-    } else {
+    if (E.type === 'window') {
       m.st = 'wallup';
       m.t = m.t0 = 0.9;
     }
@@ -472,7 +482,7 @@ function aKill(m, o) {
   A.bestCombo = Math.max(A.bestCombo, A.combo);
   const el = m.elite ? AR.elite.scrapMul : 1,
     sc = Math.round(m.M.score * el * (1 + Math.min(A.combo, 20) * 0.1));
-  A.score += sc;
+  A.score += sc * (A.twist === 'frenzy' ? AR.twists.kinds.frenzy.score : 1);
   A.scrap += (m.M.scrap || 0) * el;
   aText(p.x, p.y - m.M.h * p.s - 4, '+' + sc, '#ffd24a');
   m.gib = !!(o && o.gib) && !m.M.part;
@@ -665,7 +675,7 @@ function aHitProp(p, dmg, by) {
   if (p.kind === 'exit') {
     aDebris(q.x, q.y - 30, 30, FLOOR0 + 4, ['#4a3626', '#7a5a3c', '#a8845a']);
     sfx.breach();
-    A.ent.door.open = 1;
+    A.ent[p.entId].open = 1;
     aGoalDone('出口打開了 — 走！');
   } else if (p.kind === 'cover') {
     aDebris(q.x, q.y - 12 * q.s, 18, q.y, ['#4a3626', '#7a5a3c', '#a8845a']);
@@ -677,6 +687,9 @@ function aHitProp(p, dmg, by) {
       }
   } else if (p.kind === 'barrel') {
     p.boomT = 0.07;
+  } else if (p.kind === 'lamp') {
+    p.boomT = p.fallT = 0.32; // 掉到地上才炸
+    sfx.crack();
   } else if (p.kind === 'crate') {
     aDebris(q.x, q.y - 8 * q.s, 12, q.y, ['#7a5a3c', '#a8845a']);
     A.obj.found++;
@@ -745,7 +758,7 @@ function aCeilPos(m, c) {
   return { x: 240 + m.u * lerp(150, 214, c), y: lerp(CEIL_Y, 4, c), s: lerp(0.5, 1.5, c) };
 }
 function aPos(m) {
-  if (m.kind === 'core') return { x: 232, y: 138, s: 1 };
+  if (m.kind === 'core') return { x: A.hive ? A.hive.x : 232, y: 138, s: 1 };
   if (m.st === 'wallup') {
     const k = 1 - m.t / m.t0;
     return { x: aProj(m.u, 0).x, y: lerp(112, CEIL_Y + 10, k), s: 0.5 };
@@ -762,16 +775,19 @@ function aPos(m) {
     return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k * k), s: lerp(a.s, b.s, k), flip: k < 0.45 };
   }
   const p = aProj(m.u, m.z);
-  let oy = 0;
+  let oy = 0,
+    ox = 0;
   if (m.st === 'enter' && !m.M.part) {
-    const k = m.t / m.t0,
-      sill = AENT[m.at].sill;
-    if (sill) oy = sill * k;
+    const k = m.t / m.t0; // 1 → 0
+    if (m.ein === 'rise') oy = m.M.h * p.s * k;
+    else if (m.ein === 'fall') oy = -(p.y - CEIL_Y) * k * k;
+    else if (m.ein === 'side') ox = (m.u < 0 ? -1 : 1) * 46 * k;
+    else if (m.sill) oy = m.sill * k;
   }
   if (m.st === 'leap') oy = -Math.sin(m.air * Math.PI) * 44;
   if (m.st === 'hide') oy = m.M.h * p.s * 0.62;
   else if (m.st === 'peek') oy = m.M.h * p.s * 0.62 * clamp((m.t - (m.M.peek - 0.25)) / 0.25, 0, 1);
-  return { x: p.x, y: p.y + oy, s: p.s * (m.st === 'attack' && m.t > 0.3 && !m.M.part ? 1.1 : 1) };
+  return { x: p.x + ox, y: p.y + oy, s: p.s * (m.st === 'attack' && m.t > 0.3 && !m.M.part ? 1.1 : 1) };
 }
 /* 回傳 null 或 {crit,weak}。px,py＝準心；pad＝額外寬容；pierce＝可打到掩體後面 */
 function aHitTest(m, px, py, pad, pierce) {
@@ -828,8 +844,20 @@ function aPix(f) {
   }
   return d;
 }
+/* 吊著的物件（油燈）在畫面上的位置；被打掉後往地面掉 */
+function aHangPos(p) {
+  const q = aProj(p.u, p.z),
+    s = 0.5 + q.s * 0.45,
+    top = CEIL_Y + 8 + 18 * s,
+    k = p.dead ? 1 - clamp(p.boomT / p.fallT, 0, 1) : 0;
+  return { x: q.x, y: lerp(top, q.y - 6, k * k), s, top: 30 };
+}
 function aPropHit(p, px, py, pad) {
-  if (p.kind === 'exit') return px >= 205 && px <= 259 && py >= 58 && py <= 148;
+  if (p.kind === 'exit') return Math.abs(px - p.x) <= 27 && py >= 58 && py <= 148;
+  if (p.P.hang) {
+    const h = aHangPos(p);
+    return Math.abs(px - h.x) <= p.P.hw * h.s + 2 + (pad || 0) && Math.abs(py - h.y) <= p.P.h * h.s * 0.6 + 2 + (pad || 0);
+  }
   const q = aProj(p.u, p.z);
   return Math.abs(px - q.x) <= p.P.hw * q.s + (pad || 0) && py <= q.y + 2 && py >= q.y - p.P.h * q.s - (pad || 0);
 }
@@ -994,7 +1022,7 @@ function aFire() {
     }
     for (const p of A.props) {
       if (p.dead) continue;
-      const q = p.kind === 'exit' ? { x: 232, y: 148, s: 1 } : aProj(p.u, p.z);
+      const q = p.kind === 'exit' ? { x: p.x, y: 148, s: 1 } : aProj(p.u, p.z);
       if (Math.hypot(px - q.x, py - (q.y - p.P.h * q.s * 0.5)) <= w.radius + p.P.hw * q.s * 0.6) {
         hits++;
         aHitProp(p, w.dmg * lerp(w.near[0], w.near[1], clamp((p.z - nz[0]) / (nz[1] - nz[0]), 0, 1)), key);
@@ -1459,9 +1487,10 @@ function aBoss(m, dt) {
 /* ---------------- 巨型 BOSS「巢母」：觸手、尖刺、眼睛共用血條 ---------------- */
 function aHiveStart() {
   const H = AR.hive;
-  A.hive = { hp: H.hp, maxHp: H.hp, stun: 0, tk: 0, tT: 1.5, sT: 5, aT: 7 };
-  A.ent.door.open = 1;
-  aSpawnPart('core', -0.05, 0);
+  const door = A.stage.ents.find(e => e.type === 'door'); // 巢母的眼睛長在這扇門裡
+  A.hive = { hp: H.hp, maxHp: H.hp, stun: 0, tk: 0, tT: 1.5, sT: 5, aT: 7, x: door.x };
+  A.ent[door.id].open = 1;
+  aSpawnPart('core', aEntPos(door).u, 0);
   sfx.boss();
   A.shake = 1.2;
 }
@@ -1702,9 +1731,17 @@ function aUpdWaves(dt) {
   if (A.shatterT > 0) {
     A.shatterT -= dt;
     if (A.shatterT <= 0) {
-      aShatter('winL');
-      aShatter('winR');
+      for (const e of A.stage.ents) if (e.type === 'window') aShatter(e.id);
       A.shake = 1;
+    }
+  }
+  // 快要出怪的入口先震動（開在房間中間的入口會閃「！」），讓玩家來得及看過去
+  for (const q of A.queue) {
+    if (q.t - A.waveT > 0.9) break;
+    if (!q.warned) {
+      q.warned = true;
+      q.at = aResolveEnt(q.at, q.k);
+      A.ent[q.at].bang = Math.max(A.ent[q.at].bang, 0.9);
     }
   }
   while (A.queue.length && A.queue[0].t <= A.waveT && aFoes().length < AR.maxAlive) {
@@ -1732,6 +1769,7 @@ function aUpdFires(dt) {
     for (const p of A.props)
       if (
         !p.dead &&
+        !p.P.hang &&
         p.kind !== 'gen' &&
         p.kind !== 'crate' &&
         p.kind !== 'exit' &&
@@ -1749,7 +1787,7 @@ function aUpdBarrels(dt) {
       if (p.boomT <= 0) {
         const q = aProj(p.u, p.z);
         aDebris(q.x, q.y - 10 * q.s, 16, q.y, ['#a82a1e', '#e0503a', '#ffd23a']);
-        aBoomAt(p.u, p.z, p.P.boom, 'barrel', p);
+        aBoomAt(p.u, p.z, p.P.boom, p.kind, p);
       }
     }
 }

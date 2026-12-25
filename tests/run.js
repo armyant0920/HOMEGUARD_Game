@@ -8,6 +8,7 @@
      quality  靜態量測：行長、函式長度、全域名稱數與撞名（超過門檻只警告，數字見 tests/quality.js）
      smoke    三個模式都能開始、暫停選單能回主畫面、沒有 JavaScript 錯誤
      editor   編輯器四個分頁的改動會存下來，而且遊戲讀得到
+     stages   每個場景的資料合格；每個入口都能出怪；巢母與三種波次異變在每個場景都能跑
      audio    所有音效配方與曲子通過格式檢查，實際合成後有聲音且不爆音
      perf     16 隻怪時每幀的更新與繪製耗時
      weapons  武器分工：每把槍在自己的情境最快
@@ -44,6 +45,7 @@ const SUITES = {
     const q = quality.measure(ROOT);
     console.log(quality.format(q));
     report('quality: 沒有重複的全域名稱', q.duplicates.length === 0, q.duplicates.join(', '));
+    report('quality: 共用的檔案不認得任何模式（耦合）', q.coupling.length === 0, q.coupling.join(', '));
     report(
       'quality: 門檻（超過只是警告）',
       true,
@@ -113,6 +115,29 @@ const SUITES = {
       head: PX.SPEC.shambler.head,
     }));
     report('editor: 四個分頁的改動遊戲都讀得到', r.dmg === 7 && r.shell && r.bpm === 90 && r.head === 13, JSON.stringify(r));
+    await p.click('#tabs button[data-tab=stage]');
+    await p.click('#stgList .item:has-text("倉庫")');
+    const box = await p.locator('#stgCv').boundingBox();
+    await p.mouse.move(box.x + 464, box.y + 200);
+    await p.mouse.down();
+    await p.mouse.move(box.x + 600, box.y + 200, { steps: 4 });
+    await p.mouse.up();
+    await p.click('button[data-add="ents.hatch"]');
+    await p.click('#stgSave');
+    const g2 = await ctx.newPage();
+    await g2.goto(URL + 'triggore_prototype.html?stage=warehouse');
+    await g2.waitForTimeout(600);
+    const s2 = await g2.evaluate(() => ({
+      state,
+      stage: A.stageId,
+      door: A.stage.ents.find(e => e.type === 'door').x,
+      hatch: A.stage.ents.some(e => e.type === 'hatch'),
+    }));
+    report(
+      'editor: 場景分頁拖曳、新增入口後，試玩讀得到',
+      s2.state === 'arena' && s2.stage === 'warehouse' && s2.door > 290 && s2.hatch,
+      JSON.stringify(s2),
+    );
     await p.evaluate(() => localStorage.clear());
     report('editor: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await ctx.close();
@@ -172,6 +197,37 @@ const SUITES = {
       JSON.stringify([r.badSounds, r.silentSounds]),
     );
     report('audio: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
+    await p.context().close();
+  },
+  async stages(b) {
+    const { p, errors } = await page(b, 'triggore_prototype.html');
+    const r = await p.evaluate(() => {
+      const bad = [];
+      let n = 0;
+      for (const id in AR.stages) {
+        const S = AR.stages[id],
+          errs = aStageCheck(S);
+        if (errs.length) bad.push(id + '：' + errs.join('；'));
+        newGame('arena');
+        A.maxHearts = A.hearts = 999;
+        aRoomEnter(aRoomNew(id));
+        A.queue = [];
+        // 每個入口、每種走法都出一次；波次表用的角色名也都要找得到入口
+        for (const e of S.ents) for (const k of ['shambler', 'runner', 'crawler', 'climber', 'sniper']) aSpawn(k, e.id);
+        for (const k of ['door', 'winL', 'winR', 'vent']) aSpawn('shambler', k);
+        for (const tw of [null, 'fog', 'blackout', 'frenzy']) {
+          A.twist = tw;
+          for (let i = 0; i < 40; i++) (arenaUpdate(1 / 30), arenaRender());
+        }
+        A.mons.length = 0;
+        aHiveStart();
+        for (let i = 0; i < 120; i++) (arenaUpdate(1 / 30), arenaRender());
+        n++;
+      }
+      return { bad, n };
+    });
+    report('stages: ' + r.n + ' 個場景的資料都合格', r.bad.length === 0, r.bad.join(' | '));
+    report('stages: 每個場景的每個入口都能出怪、巢母能開場、三種異變能畫', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },
   async perf(b) {
@@ -262,7 +318,11 @@ const SUITES = {
   },
 };
 (async () => {
-  const groups = { all: Object.keys(SUITES), quick: ['quality', 'smoke', 'editor', 'audio', 'perf'], play: ['weapons', 'play'] },
+  const groups = {
+      all: Object.keys(SUITES),
+      quick: ['quality', 'smoke', 'stages', 'editor', 'audio', 'perf'],
+      play: ['weapons', 'play'],
+    },
     list = groups[which] || [which];
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   for (const s of list) {

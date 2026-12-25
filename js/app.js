@@ -107,7 +107,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v15', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v16', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -307,4 +307,5 @@ window.addEventListener('keydown', e => {
 
 /* 開機 */
 PX.buildMonsters();
+if (new URLSearchParams(location.search).get('stage')) newGame('arena'); // 從編輯器按「試玩這個場景」進來
 requestAnimationFrame(loop);

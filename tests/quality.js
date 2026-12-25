@@ -5,7 +5,18 @@ const fs = require('fs'),
 const LIMITS = { maxLine: 140, maxFunctionLines: 80, maxGlobals: 150, minCommentRatio: 0.06 };
 
 /* 共用的檔案，以及只屬於某個模式的名稱（守家的 HS、AR_H、house…；路線的 route…、G.map） */
-const SHARED = ['core.js', 'app.js', 'arena.js', 'arena_draw.js', 'audio.js', 'music.js', 'telemetry.js', 'pixel.js'];
+const SHARED = [
+  'core.js',
+  'app.js',
+  'arena.js',
+  'arena_draw.js',
+  'stage.js',
+  'stage_draw.js',
+  'audio.js',
+  'music.js',
+  'telemetry.js',
+  'pixel.js',
+];
 const MODE_NAMES = /\b(HS|AR_H|H_RECT|house[A-Z]\w*|route[A-Z]\w*|genMap|drawMap|mapClick|A\.mode\s*[!=]==)/;
 
 function measure(root) {
@@ -14,11 +25,16 @@ function measure(root) {
   const seen = {};
   let code = 0,
     comments = 0;
-  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort()) {
+  for (const f of fs
+    .readdirSync(dir)
+    .filter(f => f.endsWith('.js'))
+    .sort()) {
     const src = fs.readFileSync(path.join(dir, f), 'utf8'),
       lines = src.split('\n');
     // 最上層的宣告（全域名稱）
-    const names = [...src.matchAll(/^(?:function\s+([A-Za-z_$][\w$]*)|(?:const|let)\s+([A-Za-z_$][\w$]*))/gm)].map(m => m[1] || m[2]);
+    const names = [...src.matchAll(/^(?:function\s+([A-Za-z_$][\w$]*)|(?:const|let)\s+([A-Za-z_$][\w$]*))/gm)].map(
+      m => m[1] || m[2],
+    );
     for (const n of names) {
       if (seen[n]) out.duplicates.push(n + '（' + seen[n] + '、' + f + '）');
       seen[n] = f;
@@ -46,10 +62,15 @@ function measure(root) {
   // 耦合：共用的檔案不可以認得任何一個模式（模式要透過掛勾與登記處接進來）
   out.coupling = [];
   for (const f of SHARED) {
-    fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => {
-      const code = l.replace(/\/\/.*$/, '').replace(/^\s*\*.*$/, '').replace(/\/\*.*?\*\//g, '');
-      if (MODE_NAMES.test(code)) out.coupling.push(f + ':' + (i + 1));
-    });
+    fs.readFileSync(path.join(dir, f), 'utf8')
+      .split('\n')
+      .forEach((l, i) => {
+        const code = l
+          .replace(/\/\/.*$/, '')
+          .replace(/^\s*\*.*$/, '')
+          .replace(/\/\*.*?\*\//g, '');
+        if (MODE_NAMES.test(code)) out.coupling.push(f + ':' + (i + 1));
+      });
   }
   out.functions.sort((a, b) => b.lines - a.lines);
   out.bytes = code;
@@ -57,19 +78,44 @@ function measure(root) {
   out.longLines = out.files.reduce((s, f) => s + f.longLines, 0);
   const big = out.functions.filter(f => f.lines > LIMITS.maxFunctionLines);
   if (out.longLines) out.warnings.push('超過 ' + LIMITS.maxLine + ' 字元的行 ' + out.longLines + ' 行');
-  if (big.length) out.warnings.push('超過 ' + LIMITS.maxFunctionLines + ' 行的函式 ' + big.length + ' 個（最長 ' + big[0].name + ' ' + big[0].lines + ' 行）');
-  if (out.globals > LIMITS.maxGlobals) out.warnings.push('全域名稱 ' + out.globals + ' 個（目標 ' + LIMITS.maxGlobals + ' 以內）');
-  if (out.commentRatio < LIMITS.minCommentRatio) out.warnings.push('註解比例 ' + out.commentRatio + '（目標 ' + LIMITS.minCommentRatio + ' 以上）');
+  if (big.length)
+    out.warnings.push(
+      '超過 ' + LIMITS.maxFunctionLines + ' 行的函式 ' + big.length + ' 個（最長 ' + big[0].name + ' ' + big[0].lines + ' 行）',
+    );
+  if (out.globals > LIMITS.maxGlobals)
+    out.warnings.push('全域名稱 ' + out.globals + ' 個（目標 ' + LIMITS.maxGlobals + ' 以內）');
+  if (out.commentRatio < LIMITS.minCommentRatio)
+    out.warnings.push('註解比例 ' + out.commentRatio + '（目標 ' + LIMITS.minCommentRatio + ' 以上）');
   return out;
 }
 
 function format(q) {
   const pad = (s, n) => String(s).padEnd(n);
-  const rows = q.files.map(f => '  ' + pad(f.file, 20) + pad(f.bytes, 8) + pad(f.lines, 7) + pad(f.longLines, 8) + pad(f.maxLine, 8) + f.globals);
+  const rows = q.files.map(
+    f => '  ' + pad(f.file, 20) + pad(f.bytes, 8) + pad(f.lines, 7) + pad(f.longLines, 8) + pad(f.maxLine, 8) + f.globals,
+  );
   return (
-    '  ' + pad('檔案', 20) + pad('字元', 8) + pad('行', 7) + pad('過長行', 8) + pad('最長行', 8) + '全域\n' + rows.join('\n') +
-    '\n  合計 ' + q.bytes + ' 字元 · 全域名稱 ' + q.globals + ' · 過長行 ' + q.longLines + ' · 註解比例 ' + q.commentRatio +
-    '\n  最長的函式：' + q.functions.slice(0, 8).map(f => f.name + ' ' + f.lines + ' 行').join('、')
+    '  ' +
+    pad('檔案', 20) +
+    pad('字元', 8) +
+    pad('行', 7) +
+    pad('過長行', 8) +
+    pad('最長行', 8) +
+    '全域\n' +
+    rows.join('\n') +
+    '\n  合計 ' +
+    q.bytes +
+    ' 字元 · 全域名稱 ' +
+    q.globals +
+    ' · 過長行 ' +
+    q.longLines +
+    ' · 註解比例 ' +
+    q.commentRatio +
+    '\n  最長的函式：' +
+    q.functions
+      .slice(0, 8)
+      .map(f => f.name + ' ' + f.lines + ' 行')
+      .join('、')
   );
 }
 module.exports = { measure, format, LIMITS };

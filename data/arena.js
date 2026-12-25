@@ -17,7 +17,7 @@ HG_DATA.arena={
   /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
      dark＝黑暗（場景本來就暗、停電、熄燈）時：spd 怪的速度倍率；blind＝準心不再變色提示打不打得到 */
   holster:1.8,
-  dark:{spd:1.3,blind:true,black:0.97,torch:50},   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
+  dark:{spd:1.3,blind:true,black:0.97,torch:50,litSpd:0.7,litPoise:1.5},   // litSpd / litPoise＝被別人的手電筒照到的怪：速度倍率、硬直累積倍率   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
   crashRush:{n:5,gap:0.5,kinds:['shambler','shambler','runner','crawler']},   // 車撞破牆之後，從破口湧進來的那一群
   shove:{cd:3,minZ:0.68,knock:0.3,stun:0.75,dmg:1},
   molotov:{start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
@@ -53,7 +53,12 @@ HG_DATA.arena={
      眼睛平常閉著（傷害 ×closedMul）；每打斷 stunEvery 根觸手，牠會痛得睜眼 stun 秒（傷害 ×openMul）。 */
   hive:{hp:420,closedMul:0.12,openMul:1.6,stunEvery:4,stun:5,tentacles:[3,5],tentacleEvery:[3.2,2.0],spikeEvery:[6.5,4],addEvery:9},
   /* 場景物件：cover 掩體（可打爛）｜barrel 油桶（打爆：範圍傷害＋留下火）｜crate 物資箱（搜索目標）｜gen 發電機（護衛目標，怪會去打它） */
-  props:{exit:{hp:160,hw:25,h:88},cover:{hp:40,hw:27,h:24,cover:true},pew:{hp:55,hw:34,h:30,cover:true},rack:{hp:30,hw:22,h:50,cover:true},ext:{hp:1,hw:5,h:26,freeze:{ru:0.36,rz:0.28,t:3.5}},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30},lamp:{hp:1,hw:8,h:14,hang:true,boom:{ru:0.3,rz:0.22,dmg:16,fire:0}}},
+  props:{exit:{hp:160,hw:25,h:88},cover:{hp:40,hw:27,h:24,cover:true},pew:{hp:55,hw:34,h:30,cover:true},rack:{hp:30,hw:22,h:50,cover:true},ext:{hp:1,hw:5,h:26,freeze:{ru:0.36,rz:0.28,t:3.5}},
+    sandbag:{hp:70,hw:30,h:13,block:0.22},turret:{hp:16,hw:9,h:24,block:0.1},locker:{hp:45,hw:12,h:42,shelter:true},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30},lamp:{hp:1,hw:8,h:14,hang:true,boom:{ru:0.3,rz:0.22,dmg:16,fire:0}}},
+  /* 室內工事（守家白天佈置）：block＝擋路的半寬（u）。走到它前面的怪要嘛拆它（blockDmg 每下的傷害），要嘛繞到旁邊
+     sandbag 沙包｜turret 室內砲塔（會被打壞）｜locker 躲藏櫃（shelter：倖存者可以躲進去，怪要先打爛櫃子）
+     blocking：detour＝各怪種遇到擋路的東西時選擇繞路的機率（其餘會停下來拆）；every＝幾秒打一下；dmg＝每下傷害（kindMul 倍率） */
+  blocking:{detour:{runner:0.9,crawler:0.8,shambler:0.5,spitter:0.6,sniper:1,climber:0.9,bloater:0.3,brute:0},every:0.9,dmg:5,kindMul:{brute:4,bloater:2}},
   /* cover（翻倒的桌子）、pew（長椅）、rack（貨架）＝掩體：掩體射手躲在後面探頭，衝刺者會先躲著再撲出來（cover:true）
      ext＝滅火器：射爆後範圍內的怪結冰 t 秒，不能動、也不會攻擊
      lamp＝吊在天花板的油燈：射它會砸下來，砸到的範圍受傷並起火（hang＝掛在空中，位置的 u、z 是它正下方的地面）

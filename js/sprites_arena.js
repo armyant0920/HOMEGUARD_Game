@@ -1047,6 +1047,67 @@ const ASPR = {};
         rectf(b, ox + 6, gy - 27, 1, 8, 1);
       }),
     ];
+    // 沙包：兩層疊起來的矮牆
+    P.sandbag = [
+      one(84, 30, (b, ox, gy) => {
+        for (let r = 0; r < 2; r++)
+          for (let k = 0; k < (r ? 4 : 5); k++) {
+            const x = ox - 34 + k * 14 + (r ? 7 : 0),
+              y = gy - 8 - r * 7;
+            rectf(b, x, y, 14, 8, 1);
+            rectf(b, x + 1, y + 1, 12, 6, 3);
+            rectf(b, x + 1, y + 1, 12, 1, 4);
+            rectf(b, x + 6, y + 2, 1, 4, 2);
+          }
+      }),
+      one(84, 30, (b, ox, gy) => {
+        for (let k = 0; k < 4; k++) {
+          rectf(b, ox - 30 + k * 15, gy - 5 - (k % 2) * 2, 12, 5, 1);
+          rectf(b, ox - 29 + k * 15, gy - 4 - (k % 2) * 2, 10, 3, 2);
+        }
+      }),
+    ];
+    // 室內砲塔：三腳架上的自動機槍
+    P.turret = [
+      one(34, 44, (b, ox, gy) => {
+        line(b, ox, gy - 16, ox - 9, gy - 1, 1);
+        line(b, ox, gy - 16, ox + 9, gy - 1, 1);
+        line(b, ox, gy - 16, ox, gy - 1, 14);
+        rectf(b, ox - 8, gy - 28, 16, 12, 1);
+        rectf(b, ox - 7, gy - 27, 14, 10, 13);
+        rectf(b, ox - 7, gy - 27, 14, 2, 15);
+        rectf(b, ox - 2, gy - 23, 4, 4, 10);
+        rectf(b, ox - 3, gy - 34, 6, 7, 14);
+        rectf(b, ox - 1, gy - 38, 2, 5, 1);
+      }),
+      one(34, 44, (b, ox, gy) => {
+        rectf(b, ox - 10, gy - 8, 20, 8, 1);
+        rectf(b, ox - 9, gy - 7, 18, 6, 12);
+        line(b, ox - 8, gy - 8, ox + 6, gy - 14, 14);
+        rectf(b, ox + 3, gy - 12, 5, 4, 8);
+      }),
+    ];
+    // 躲藏櫃：一個人躲得進去的鐵櫃
+    P.locker = [
+      one(34, 56, (b, ox, gy) => {
+        rectf(b, ox - 12, gy - 46, 24, 46, 1);
+        rectf(b, ox - 11, gy - 45, 22, 44, 14);
+        rectf(b, ox - 11, gy - 45, 22, 2, 15);
+        rectf(b, ox, gy - 43, 1, 41, 12);
+        for (let k = 0; k < 3; k++) {
+          rectf(b, ox - 8, gy - 40 + k * 3, 6, 1, 1);
+          rectf(b, ox + 3, gy - 40 + k * 3, 6, 1, 1);
+        }
+        rectf(b, ox - 3, gy - 24, 2, 5, 9);
+        rectf(b, ox + 2, gy - 24, 2, 5, 9);
+      }),
+      one(34, 56, (b, ox, gy) => {
+        rectf(b, ox - 14, gy - 9, 28, 9, 1);
+        rectf(b, ox - 13, gy - 8, 26, 7, 13);
+        rectf(b, ox - 16, gy - 14, 10, 6, 14);
+        rectf(b, ox + 6, gy - 12, 9, 4, 12);
+      }),
+    ];
     ASPR.prop = P;
   }
   /* ---------- 組裝 ---------- */

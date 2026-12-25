@@ -14,7 +14,7 @@ const TL = {
     this.log = {
       format: 'homeguard-playlog',
       version: 1,
-      build: 'v20',
+      build: 'v21',
       mode,
       meta: meta || {},
       started: new Date().toISOString(),

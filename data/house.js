@@ -12,8 +12,8 @@
    power：max 電力｜light＝每個亮燈的方向每秒耗電｜turret[等級]＝亮燈方向的砲塔每秒再耗多少
           genMul 發電機各級的耗電倍率｜fuse 撿到保險絲回多少｜nightly 每晚回多少
    turret：各級的 [傷害, 間隔秒]；只有亮燈的方向會運作，你沒看著時也會射擊
-   survivor：每個方向躲著一個倖存者。hp＝被打幾下會死；白天的行動點＝day.apBase＋還活著的人數
-   turretHp：砲塔被打幾下會壞（壞了不會動，白天花 day.turretFix 零件修）
+   白天的行動點＝day.apBase＋還活著的倖存者人數
+   turretHp：非 0＝砲塔是好的（壞了白天花 day.turretFix 零件修，或讓電工修）。砲塔是房間裡的實體（AR.props.turret），會被怪打壞
    devices：要電的設備，夜裡可以個別開關。drain＝開著時每秒耗電
      sensor 動態感應器（Z）：開著才看得到背後的怪有多近｜flood 屋外探照燈（X）：門外的怪打入口的力道 ×breakMul、出怪間隔 ×spawnMul
      fence 通電鐵網（C）：通了電的入口，打它的怪每秒受 dps 傷害、打入口的力道 ×breakMul（drain 是每個入口）
@@ -21,11 +21,20 @@
    day：白天行動點與各項價格（零件） */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
-  rooms:[{name:'左 · 臥室',stage:'h_bed'},{name:'前 · 客廳',stage:'h_living'},{name:'右 · 廚房',stage:'h_kitchen'}],
+  rooms:[{name:'左 · 臥室',stage:'h_bed',survivor:'kid'},{name:'前 · 客廳',stage:'h_living',survivor:'electric'},{name:'右 · 廚房',stage:'h_kitchen',survivor:'fixer'}],
   startScrap:8,
   scrapMul:0.5,   // 殺怪拿到的零件倍率（守家一局很長，不打折會多到花不完）
   nightUpgradeTime:1.6,   // 夜裡對著滿耐久的入口按住 E 幾秒可以直接升級（價格同白天的 day.upgrade）
-  survivor:{hp:3},
+  /* 倖存者：每個方向一個（rooms 的 survivor）。speed＝[左右, 遠近] 的移動速度｜home＝沒事時站的位置 [u, z]
+     coverDmg＝人躲在掩體後面挨打時，掩體受的傷害｜hunters＝各怪種把倖存者當目標的機率
+     kinds：hp 挨幾下會死｜electric.drain 躲好時全屋耗電倍率、fixTurret 幾秒修好砲塔｜fixer.repair 每秒修入口多少耐久
+            kid.fitsLocker 躲得進躲藏櫃、lightR 手電筒照亮的半徑
+     looks：外觀配色 */
+  survivors:{speed:[0.55,0.28],home:[0.7,0.72],coverDmg:6,hunters:{crawler:0.6,runner:0.5,shambler:0.25,climber:0.4},
+    kinds:{electric:{name:'電工',hp:3,drain:0.7,fixTurret:10},fixer:{name:'維修工',hp:3,repair:5},kid:{name:'小孩',hp:2,fitsLocker:true,lightR:46}},
+    looks:{electric:{hat:'#e8c020',body:'#3a5a8a',trim:'#e8c020',legs:'#2a3a5a'},fixer:{hat:'#a03020',body:'#7a5a3c',trim:'#c8b890',legs:'#3a3a40'},kid:{hat:'#4a3020',body:'#4a8a5a',trim:'#8ac89a',legs:'#3a4a6a'}}},
+  /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */
+  forts:{sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
   turretHp:4,
   devices:{sensor:{name:'感應器',key:'z',drain:0.25},flood:{name:'探照燈',key:'x',drain:0.5,breakMul:0.6,spawnMul:1.25},fence:{name:'鐵網',key:'c',drain:0.2,dps:2.2,breakMul:0.5}},
   ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:2,nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5},bored:9},
@@ -41,5 +50,5 @@ HG_DATA.house={
   power:{max:100,light:0.35,turret:[0,0.4,0.6,0.85],genMul:[1,0.65,0.45],fuse:30,nightly:50},
   turret:[[0,0],[3,0.8],[4.5,0.6],[6,0.45]],
   back:{slow:1.25,firstHit:1.0,hitEvery:2.2},
-  day:{apBase:2,rest:2,turretFix:5,flood:12,fence:8,scavenge:{scrap:[5,9],hurt:0.15,weapon:0.35},upgrade:[6,11,18],turret:[14,12,16],generator:[10,14],barrels:4,perk:8,nailUp:[7,10],lootUp:[7,10]},
+  day:{apBase:2,rest:2,turretFix:5,flood:12,fence:8,sandbag:6,locker:8,scavenge:{scrap:[5,9],hurt:0.15,weapon:0.35},upgrade:[6,11,18],turret:[14,12,16],generator:[10,14],barrels:4,perk:8,nailUp:[7,10],lootUp:[7,10]},
 };

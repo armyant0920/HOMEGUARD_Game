@@ -259,6 +259,11 @@ function runHouse(noise, react, mode) {
           A.scrap -= D.turret[0];
           HS.rooms.find(r => r.i !== 1 && !r.turret).turret = 1;
           for (const r of HS.rooms) r.turHp = AR_H.turretHp;
+        } else if (HS.rooms.some(r => !r.sandbags.length) && sc >= D.sandbag + 4) {
+          const r = HS.rooms.find(r => !r.sandbags.length); // 每個方向至少一格沙包
+          A.scrap -= D.sandbag;
+          r.sandbags.push(1);
+          if (!r.locker && A.scrap >= D.locker) ((A.scrap -= D.locker), (r.locker = true));
         } else if (weak) {
           HS.ap--;
           A.scrap -= D.upgrade[weak.lvl];

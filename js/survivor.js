@@ -1,0 +1,194 @@
+'use strict';
+/* 守家的倖存者：每個方向一個，是房間裡真的會走動的人。
+   - 有掩體（沙包、翻倒的桌子、躲藏櫃）就躲到後面；沒有的話只能往怪少的那一邊逃。
+   - 躲好了、或這個方向沒有怪，才能發揮專長（data/house.js 的 survivors.kinds）：
+     電工 electric：讓全屋耗電變少，並修好這個方向壞掉的砲塔
+     維修工 fixer：修這個方向的入口與沙包
+     小孩 kid：躲得進躲藏櫃；拿手電筒照你沒照到的怪，被照到的怪變慢、更容易硬直
+   - 有些怪會優先找倖存者（survivors.hunters）。人躲在掩體後面時，怪要先把掩體打爛。
+   資料存在 room.sv。怪把它當目標時用的是戰鬥核心原本的「目標物」機制（m.tg）。 */
+const SVD = AR_H.survivors;
+function hSvNew(kind, room) {
+  const K = SVD.kinds[kind];
+  const sv = {
+    kind,
+    K,
+    room,
+    hp: K.hp,
+    maxHp: K.hp,
+    u: 0.7,
+    z: 0.72,
+    st: 'idle',
+    cover: null,
+    inside: false,
+    dead: false,
+    flash: 0,
+    anim: 0,
+    workT: 0,
+    safe: false,
+  };
+  sv.onHit = () => hSvHit(sv);
+  return sv;
+}
+/* 被打了一下：躲在掩體後面的話，挨打的是掩體 */
+function hSvHit(sv) {
+  const r = HS.rooms[sv.room],
+    side = r.name.split(' · ')[1];
+  if (sv.cover && !sv.cover.dead && sv.st === 'hide') {
+    if (sv.room === HS.cur) aHitProp(sv.cover, SVD.coverDmg, 'monster');
+    else hPropHurt(r, sv.cover, SVD.coverDmg);
+    return;
+  }
+  sv.hp--;
+  sv.flash = 0.3;
+  sfx.hurt();
+  A.banner = sv.hp > 0 ? side + '的' + sv.K.name + '在求救！' : side + '的' + sv.K.name + '遇害了';
+  A.bannerSub = '';
+  A.bannerT = 1.8;
+  if (sv.hp <= 0) {
+    sv.dead = true;
+    TL.ev('lost', { what: 'survivor', kind: sv.kind, room: sv.room });
+  }
+}
+/* 不在場的房間裡，東西被打（不能用戰鬥核心的 aHitProp，它會把碎片畫在你眼前的房間） */
+function hPropHurt(r, p, dmg) {
+  p.hp -= dmg;
+  if (p.hp <= 0 && !p.dead) {
+    p.dead = true;
+    hFortLost(r, p);
+  }
+}
+/* 每幀：決定躲哪、移動、發揮專長。viewing＝玩家正看著這個方向 */
+function hSvUpdate(r, dt, viewing) {
+  const sv = r.sv;
+  if (sv.dead) return;
+  const mons = (viewing ? A.mons : r.store.mons).filter(m => m.st !== 'dead' && !m.M.part),
+    props = viewing ? A.props : r.store.props,
+    shelters = props.filter(p => !p.dead && (p.P.shelter || p.P.cover || p.kind === 'sandbag'));
+  sv.flash = Math.max(0, sv.flash - dt);
+  // 躲哪：小孩優先躲藏櫃，其他人挑最近的掩體
+  let best = null;
+  for (const p of shelters) {
+    const score = Math.abs(p.u - sv.u) + Math.abs(p.z - sv.z) - (p.P.shelter && sv.K.fitsLocker ? 5 : 0);
+    if (!best || score < best.score) best = { p, score };
+  }
+  sv.cover = best ? best.p : null;
+  let tu = SVD.home[0],
+    tz = SVD.home[1];
+  if (sv.cover) ((tu = sv.cover.u), (tz = Math.min(0.82, sv.cover.z + 0.08)));
+  else if (mons.length) {
+    const mean = mons.reduce((s, m) => s + m.u, 0) / mons.length;
+    tu = mean > 0 ? -0.78 : 0.78; // 沒地方躲：往怪少的那一邊跑
+    tz = 0.8;
+  }
+  const du = clamp(tu - sv.u, -SVD.speed[0] * dt, SVD.speed[0] * dt),
+    dz = clamp(tz - sv.z, -SVD.speed[1] * dt, SVD.speed[1] * dt);
+  sv.u += du;
+  sv.z += dz;
+  const arrived = Math.abs(tu - sv.u) < 0.03 && Math.abs(tz - sv.z) < 0.02;
+  if (!arrived) sv.anim += dt * 8;
+  sv.st = sv.cover && arrived ? 'hide' : mons.length && !sv.cover ? 'flee' : arrived ? 'idle' : 'move';
+  sv.inside = sv.st === 'hide' && !!sv.cover.P.shelter && !!sv.K.fitsLocker;
+  sv.safe = sv.st === 'hide' || !mons.length;
+  if (sv.safe) hSvWork(r, sv, dt, viewing, mons);
+  // 會找倖存者的怪：看著的方向才有完整的行為；沒看著的方向由 hBackHit 處理
+  if (viewing)
+    for (const m of mons) {
+      if (m.svAsked || m.st === 'enter') continue;
+      m.svAsked = true;
+      if (Math.random() < (SVD.hunters[m.kind] || 0)) m.tg = sv;
+    }
+  for (const m of mons) if (m.tg === sv) m.tu = sv.u; // 人會動，怪跟著追
+}
+/* 專長 */
+function hSvWork(r, sv, dt, viewing, mons) {
+  const K = sv.K;
+  if (sv.kind === 'fixer') {
+    const E = r.ents.filter(e => e.open || e.hp < e.maxHp).sort((a, b) => a.hp - b.hp)[0];
+    if (E) {
+      E.hp = Math.min(E.maxHp, E.hp + K.repair * dt);
+      if (E.open && E.hp >= AR_H.ent.openHp) E.open = false;
+    }
+    const props = viewing ? A.props : r.store.props;
+    for (const p of props) if (!p.dead && p.kind === 'sandbag') p.hp = Math.min(p.maxHp, p.hp + K.repair * 0.5 * dt);
+  } else if (sv.kind === 'electric') {
+    if (r.turret > 0 && r.turHp <= 0) {
+      sv.workT += dt;
+      if (sv.workT >= K.fixTurret) {
+        sv.workT = 0;
+        r.turHp = AR_H.turretHp;
+        hPlaceTurret(r, viewing ? A.props : r.store.props);
+        if (viewing) aText(aProj(sv.u, sv.z).x, 120, '電工把砲塔修好了', '#7fe0c0', true);
+      }
+    }
+  } else if (sv.kind === 'kid') {
+    if (!viewing) {
+      for (const m of mons) m.lit = 0.2; // 沒看著時：那個方向的怪被照著，走得慢
+      return;
+    }
+    // 照離你準心最遠的那隻
+    const mo = aMouse();
+    let far = null;
+    for (const m of mons) {
+      if (m.st === 'enter') continue;
+      const q = aPos(m),
+        d = Math.hypot(q.x - mo.x, q.y - m.M.h * q.s * 0.5 - mo.y);
+      if (d > AR.dark.torch && (!far || d > far.d)) far = { m, q, d };
+    }
+    if (far) {
+      far.m.lit = 0.2;
+      A.spots.push({ x: far.q.x, y: far.q.y - far.m.M.h * far.q.s * 0.5, r: K.lightR });
+    }
+  }
+}
+/* 全屋的耗電倍率：每個躲好的電工都讓它變少 */
+const hSvDrainMul = () =>
+  HS.rooms.reduce((k, r) => k * (!r.sv.dead && r.sv.kind === 'electric' && r.sv.safe ? r.sv.K.drain : 1), 1);
+
+/* 畫一個倖存者（跟怪物一起依遠近排序）。三種人的帽子、衣服、手上的東西不同 */
+function hSvDraw(sv) {
+  if (sv.inside) return;
+  const q = aProj(sv.u, sv.z),
+    s = q.ps * 0.9,
+    L = SVD.looks[sv.kind],
+    small = sv.kind === 'kid' ? 0.72 : 1,
+    H = 30 * s * small,
+    step = sv.st === 'hide' ? 0 : Math.sin(sv.anim) * 2 * s,
+    duck = sv.st === 'hide' ? H * 0.28 : 0,
+    x = q.x,
+    y = q.y,
+    B = (dx, dy, w, h, c) =>
+      ar(ax, x + dx * s * small, y - H + duck + dy * s * small, w * s * small, h * s * small, sv.flash > 0 ? '#fff' : c);
+  ax.globalAlpha = 0.3;
+  ax.fillStyle = '#000';
+  ax.beginPath();
+  ax.ellipse(x, y, 7 * s, 2 * s, 0, 0, 6.28);
+  ax.fill();
+  ax.globalAlpha = 1;
+  ax.save();
+  ax.beginPath();
+  ax.rect(0, 0, LW, y + 1);
+  ax.clip();
+  B(-4, 19, 3.4, 11, L.legs); // 腿
+  B(0.6, 19, 3.4, 11, L.legs);
+  ar(ax, x - 4 * s * small, y - 2 * s + step, 3.4 * s * small, 2 * s, '#1a1410');
+  ar(ax, x + 0.6 * s * small, y - 2 * s - step, 3.4 * s * small, 2 * s, '#1a1410');
+  B(-5.5, 8, 11, 12, '#0b0a10');
+  B(-4.5, 9, 9, 10, L.body); // 身體
+  B(-4.5, 9, 9, 2, L.trim);
+  B(-7, 10, 2.5, 8, L.body); // 手
+  B(4.5, 10, 2.5, 8, L.body);
+  B(-4, 0, 8, 8, '#0b0a10');
+  B(-3, 1, 6, 6, '#e8c8a8'); // 頭
+  B(-2, 3.4, 1.2, 1.2, '#1a1410');
+  B(1, 3.4, 1.2, 1.2, '#1a1410');
+  B(-3.6, -1, 7.2, 2.6, L.hat); // 帽子或頭髮
+  if (sv.kind === 'electric') B(-4.6, 1, 9.2, 1, L.hat);
+  if (sv.kind === 'fixer') B(5.5, 13, 1.6, 7, '#a8acb4'); // 扳手
+  if (sv.kind === 'kid') {
+    B(5.5, 13, 3.5, 2, '#d8d8e0'); // 手電筒
+    B(8.6, 12.6, 1, 2.8, '#fff2a0');
+  }
+  ax.restore();
+  for (let i = 0; i < sv.hp; i++) ar(ax, x - sv.maxHp * 2 + i * 4, y - H + duck - 6, 3, 3, '#ff6a6a');
+}

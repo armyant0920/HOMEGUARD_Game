@@ -429,6 +429,8 @@ function aDrawLights() {
     const p = aProj(f.u, f.z);
     punch(p.x, p.y - 10, 90, 0.9);
   }
+  for (const sp of A.spots) punch(sp.x, sp.y, sp.r, 0.9); // 模式加的光源（倖存者的手電筒）
+  A.spots.length = 0;
   if (A.muzzle > 0) {
     alx.fillStyle = 'rgba(0,0,0,' + Math.min(0.85, A.muzzle * 16) + ')';
     alx.fillRect(0, 0, 120, 68);
@@ -515,11 +517,13 @@ function arenaRender() {
   for (const m of A.mons)
     if (m.kind !== 'core') list.push({ k: m.st === 'ceil' || m.st === 'drop' || m.st === 'cfall' ? 2 + m.c : m.z, m });
   for (const p of A.props) list.push({ k: p.z, p });
+  aHook('worldItems', list);
   list.sort((a, b) => a.k - b.k);
   let fogged = A.twist !== 'fog';
   for (const e of list) {
     if (!fogged && e.k >= 0.36) fogged = aDrawFog();
-    if (e.p) aDrawProp(e.p);
+    if (e.draw) e.draw();
+    else if (e.p) aDrawProp(e.p);
     else if (e.m.st === 'enter' && e.m.ein === 'rise') {
       ax.save(); // 從地板爬上來：腳下那條線以下不畫
       ax.beginPath();

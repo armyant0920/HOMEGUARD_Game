@@ -3,7 +3,8 @@
    玩家站在屋子中央，顧三個方向（程式裡叫 room），一次只看得到一個（A/D 或點小地圖轉身）。每個方向各有自己的怪、物件、血跡（room.store）。
    - 對外的入口（窗、通風口）有耐久。門外的怪要先把它打穿才能進來，而且會挑「目前最弱的入口」下手；
      打太久沒進展會改找更弱的。所以把幾個入口加固到很硬，怪就會被導向你想守的那一間。
-   - 沒看著的方向，怪照樣往你走，走到身邊就從背後打你。那個方向有砲塔且亮燈的話會自己清怪。
+   - 沒看著的方向，怪照樣往你走：先拆擋路的工事，再打倖存者，最後才是你。那個方向有砲塔且亮燈的話會自己清怪。
+   - 倖存者在 js/survivor.js；室內工事（沙包、砲塔、躲藏櫃）是房間裡的物件（AR.props）。
    - 燈要電：亮燈才看得清楚、砲塔才會動；暗房裡的怪動作更快。電不夠同時點亮三間整晚。
    - 白天：行動點用來修補、搜刮、休息、升級入口與砲塔；零件還可以在工坊買強化。 */
 const AR_H = HG_DATA.house;
@@ -38,6 +39,13 @@ const HOUSE_HOOKS = {
     TL.ev('lurk', { to: r.i, dark: !hLit(r) });
     return true;
   },
+  onPropDead(p) {
+    hFortLost(HS.rooms[HS.cur], p);
+  },
+  worldItems(list) {
+    const sv = HS.rooms[HS.cur].sv;
+    if (!sv.dead) list.push({ k: sv.z, draw: () => hSvDraw(sv) });
+  },
   drawEntrances: () => houseDrawEnts(),
   drawWorld: () => houseDrawWorld(),
   drawHud: () => houseHUD(),
@@ -62,7 +70,7 @@ registerMode({
   label: '守家 · 七夜',
   lines: [
     '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
-    '沒看著的方向，怪會先拆那邊的砲塔、再殺躲在那邊的倖存者，最後才打你。',
+    '每個方向有一個倖存者，各有專長（電工、維修工、小孩），躲好了才能發揮。沒看著的方向，怪會先拆工事、再找他們。',
     'A/D 轉身 · 按住 E 加固入口（花零件）· T 開關燈 · Z 感應器 · X 探照燈 · C 鐵網（都耗電）',
   ],
   start: () => houseStart(),
@@ -90,7 +98,10 @@ function houseStart(hooks) {
         stage: r.stage,
         turret: 0,
         turHp: AR_H.turretHp, // 砲塔還能挨幾下；0＝壞了
-        survivor: AR_H.survivor.hp, // 躲在這個方向的倖存者還能挨幾下；0＝死了
+        sv: hSvNew(r.survivor, i), // 這個方向的倖存者（js/survivor.js）
+        sandbags: [], // 堆了沙包的格子（0 左、1 中、2 右）
+        locker: false,
+        turProp: null, // 今晚房間裡的那座砲塔
         barrels: 0,
         light: true,
         turT: 1,
@@ -131,16 +142,45 @@ function houseStart(hooks) {
 }
 const hEnts = () => [].concat(...HS.rooms.map(r => r.ents));
 const hLit = r => r.light && HS.power > 0;
-const hTurOn = r => r.turret > 0 && r.turHp > 0 && hLit(r); // 砲塔會不會動
+const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && hLit(r); // 砲塔會不會動
 const hDev = k => HS.dev[k] && HS.power > 0 && (k !== 'flood' || HS.hasFlood); // 設備有沒有在運作
-const hAlive = () => HS.rooms.filter(r => r.survivor > 0).length;
+const hAlive = () => HS.rooms.filter(r => !r.sv.dead).length;
 /* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
 function hMkStore(room) {
   const store = aRoomNew(room.stage);
   for (let k = 0; k < room.barrels; k++) store.props.push(aMkProp('barrel', rand(-0.65, 0.65), rand(0.38, 0.62)));
   room.barrels = 0;
   for (const e of AR.stages[room.stage].ents) if (e.type === 'door') store.ent[e.id].open = 1;
+  // 室內工事：沙包、躲藏櫃、砲塔
+  const F = AR_H.forts;
+  for (const lane of room.sandbags) {
+    const p = aMkProp('sandbag', F.sandbagLanes[lane], F.sandbagZ);
+    p.lane = lane;
+    store.props.push(p);
+  }
+  if (room.locker) store.props.push(aMkProp('locker', F.lockerAt[0], F.lockerAt[1]));
+  room.turProp = null;
+  if (room.turret > 0 && room.turHp > 0) hPlaceTurret(room, store.props);
+  if (!room.sv.dead) ((room.sv.u = AR_H.survivors.home[0]), (room.sv.z = AR_H.survivors.home[1]), (room.sv.cover = null));
   return store;
+}
+function hPlaceTurret(room, props) {
+  const F = AR_H.forts;
+  room.turProp = aMkProp('turret', F.turretAt[0], F.turretAt[1]);
+  props.push(room.turProp);
+}
+/* 一個工事被打壞了：沙包和躲藏櫃要重買，砲塔要修 */
+function hFortLost(r, p) {
+  const side = r.name.split(' · ')[1];
+  if (p.kind === 'sandbag') r.sandbags = r.sandbags.filter(l => l !== p.lane);
+  else if (p.kind === 'locker') r.locker = false;
+  else if (p.kind === 'turret') {
+    r.turHp = 0;
+    A.banner = side + '的砲塔被拆了';
+    A.bannerSub = '';
+    A.bannerT = 1.8;
+  } else return;
+  TL.ev('lost', { what: p.kind, room: r.i });
 }
 function hLoad(i) {
   const r = HS.rooms[i];
@@ -447,8 +487,9 @@ function houseUpdate(dt) {
   if (hDev('sensor')) drain += DV.sensor.drain;
   if (hDev('flood')) drain += DV.flood.drain;
   if (hDev('fence')) drain += DV.fence.drain * hEnts().filter(e => e.elec).length;
+  for (const r of HS.rooms) hSvUpdate(r, dt, r.i === HS.cur);
   if (drain) {
-    HS.power -= drain * PW.genMul[HS.gen] * dt;
+    HS.power -= drain * PW.genMul[HS.gen] * hSvDrainMul() * dt;
     if (HS.power <= 0) {
       HS.power = 0;
       A.banner = '停電！';
@@ -470,6 +511,7 @@ function houseUpdate(dt) {
         const q = aPos(m),
           hy = q.y - m.M.h * q.s * 0.5;
         HS.tracers.push({ x: q.x, y: hy, t: 0.08 });
+        cur.turProp.flash = 0.05;
         aHit(m, T[cur.turret][0], { w: 'turret', knock: 0.03, stun: 0.12, hx: q.x, hy });
         sfx.turret();
         cur.turT = T[cur.turret][1];
@@ -648,24 +690,15 @@ function houseDrawEnts() {
 }
 /* 沒看著的方向，一隻怪打了一下：先拆砲塔，再打倖存者，最後才是你 */
 function hBackHit(r) {
-  const side = r.name.split(' · ')[1];
   HS.backSide = r.i < HS.cur ? -1 : 1;
   HS.backT = 0.9;
-  if (r.turret > 0 && r.turHp > 0) {
-    r.turHp--;
+  // 順序：擋路的工事（沙包、砲塔）→ 倖存者（躲著的話挨打的是掩體）→ 你
+  const block = r.store.props.find(p => !p.dead && p.P.block);
+  if (block) {
     sfx.clang();
-    if (r.turHp <= 0) {
-      A.banner = side + '的砲塔被拆了';
-      A.bannerT = 1.8;
-      TL.ev('lost', { what: 'turret', room: r.i });
-    }
-  } else if (r.survivor > 0) {
-    r.survivor--;
-    sfx.hurt();
-    A.banner = r.survivor > 0 ? side + '有人在求救！' : side + '的倖存者遇害了';
-    A.bannerT = 1.8;
-    if (r.survivor <= 0) TL.ev('lost', { what: 'survivor', room: r.i });
-  } else aPlayerHurt(1, 'back');
+    hPropHurt(r, block, AR.blocking.dmg);
+  } else if (!r.sv.dead) hSvHit(r.sv);
+  else aPlayerHurt(1, 'back');
 }
 /* 沒看著的方向有多危險：畫面左右邊緣的警示。
    紅條越長＝最近的那隻越靠近你；走到身邊後整條閃爍，並且會開始扣血。 */
@@ -713,31 +746,14 @@ function houseBackWarn() {
 }
 function houseDrawWorld() {
   const r = HS.rooms[HS.cur];
-  if (r.survivor > 0) {
-    // 倖存者：縮在右邊牆角
-    const x = 452,
-      y = 150;
-    ar(ax, x - 1, y - 21, 12, 22, '#0b0a10');
-    ar(ax, x + 2, y - 20, 6, 6, '#e8c8a8');
-    ar(ax, x + 2, y - 21, 6, 2, '#4a3020');
-    ar(ax, x, y - 14, 10, 9, '#3a6a8a');
-    ar(ax, x, y - 5, 10, 5, '#2a3040');
-    if (r.survivor < AR_H.survivor.hp) ar(ax, x + 1, y - 12, 3, 2, '#c02020');
-    for (let i = 0; i < r.survivor; i++) ar(ax, x + i * 4, y - 26, 3, 3, '#ff6a6a');
-  }
-  if (r.turret) {
-    const on = hTurOn(r);
-    ar(ax, 146, 30, 8, 8, '#2a303c');
-    ar(ax, 138, 38, 24, 10, '#4a5468');
-    ar(ax, 148, 48, 4, 7, '#8a94a8');
-    ar(ax, 141, 41, 4, 4, on ? '#7fe0c0' : '#3a2020');
-    for (let i = 1; i < r.turret; i++) ar(ax, 147 + i * 4, 41, 2, 4, '#ffd24a');
+  if (r.turProp && !r.turProp.dead) {
+    const q = aProj(r.turProp.u, r.turProp.z); // 砲塔的彈道
     ax.strokeStyle = '#fff0a0';
     ax.lineWidth = 1;
     for (const t of HS.tracers) {
       ax.globalAlpha = t.t / 0.08;
       ax.beginPath();
-      ax.moveTo(150, 55);
+      ax.moveTo(q.x, q.y - 34 * q.ps);
       ax.lineTo(t.x, t.y);
       ax.stroke();
     }
@@ -824,8 +840,8 @@ function houseHUD() {
       ctx.fillStyle = r.turHp > 0 ? '#7fe0c0' : '#ff5040';
       ctx.fillText(r.turHp > 0 ? '砲' + r.turret : '砲壞', x + 50, y + 13);
     }
-    ctx.fillStyle = r.survivor > 0 ? '#ffb0a0' : '#533';
-    ctx.fillText(r.survivor > 0 ? '♥'.repeat(r.survivor) : '✕', x + 4, y + 44);
+    ctx.fillStyle = r.sv.dead ? '#533' : r.sv.safe ? '#9cff7a' : '#ffb0a0'; // 綠＝躲好了，正在發揮專長
+    ctx.fillText(r.sv.dead ? '✕' : r.sv.K.name[0] + '♥'.repeat(r.sv.hp), x + 4, y + 44);
     r.ents.forEach((E, j) => {
       const ex = x + 5 + j * 24,
         kk = E.hp / E.maxHp;
@@ -1077,6 +1093,38 @@ function houseDayButtons() {
         r.barrels += 2;
         sfx.build();
         hLog(r.name + '今晚多兩個油桶。');
+      },
+    );
+  }
+  if (!sel.ent) {
+    const r = HS.rooms[sel.room],
+      free = [0, 1, 2].find(l => r.sandbags.indexOf(l) < 0);
+    add(
+      300,
+      366,
+      190,
+      free === undefined ? '沙包（三格都有了）' : '堆沙包：' + ['左', '中', '右'][free] + '邊',
+      D.sandbag + ' 零件 · 怪要拆或繞路',
+      free !== undefined && sc >= D.sandbag,
+      () => {
+        A.scrap -= D.sandbag;
+        r.sandbags.push(free);
+        sfx.build();
+        hLog(r.name + '堆了沙包。走到它前面的怪要嘛停下來拆，要嘛繞到沒擋的那一側。');
+      },
+    );
+    add(
+      498,
+      366,
+      190,
+      r.locker ? '躲藏櫃（已有）' : '擺躲藏櫃',
+      D.locker + ' 零件 · ' + (r.sv.K.fitsLocker ? r.sv.K.name + '可以躲進去' : '可以躲在後面'),
+      !r.locker && sc >= D.locker,
+      () => {
+        A.scrap -= D.locker;
+        r.locker = true;
+        sfx.build();
+        hLog(r.name + '擺了躲藏櫃。');
       },
     );
   }

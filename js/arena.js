@@ -27,6 +27,8 @@ function aWdef(k) {
 /* 開始新的一局。hooks＝這個模式的掛勾（都可省略）：
      update(dt)            每幀，在戰鬥更新之前
      pointerDown(b, x, y)  滑鼠按下；回傳 true 表示已處理
+     onPropDead(p)         場上的物件被打壞時
+     worldItems(list)      往 list 加要跟怪物一起依遠近排序畫的東西 { k: z, draw() }
      onRetreat(m)          潛伏者逃出這個房間時；回傳 true 表示模式自己安排牠去哪（守家：躲到別的方向）
      keyDown(e, k) / keyUp(k) / release()   按鍵；release＝放開所有按住的東西（暫停、失焦時）
      drawEntrances() / drawWorld()   畫在低解析度場景上（入口上的木板、砲塔…）
@@ -61,6 +63,7 @@ function aNewRun(mode, hooks) {
     owned: ['pistol'],
     ws,
     mod: { mag: 1, reload: 1, dmg: 1, crit: 0, holster: false },
+    spots: [], // 這一幀額外的光源 { x, y, r }（模式每幀填，畫完就清掉）
     grab: null, // 被「抓人」菁英抓住時：{ m, t 剩餘秒數 }
     fireCd: 0,
     reloading: 0,
@@ -649,7 +652,7 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
     }
     if (m.st === 'windup') add = 1; // 正要打下來的那隻手被打中：一定打斷
   }
-  m.poise += add;
+  m.poise += add * (m.lit > 0 ? AR.dark.litPoise : 1);
   const busy =
     m.st === 'enter' || m.st === 'charge' || m.st === 'drop' || m.st === 'cfall' || m.st === 'leap' || m.st === 'retreat';
   if (m.poise < 1 || busy) return;
@@ -843,7 +846,11 @@ function aHitProp(p, dmg, by) {
       got = '零件 +5';
     }
     aText(q.x, q.y - 30 * q.ps, '物資 ' + A.obj.found + '/' + A.obj.need + '：' + got, '#ffd24a', true);
+  } else {
+    aDebris(q.x, q.y - 10 * q.ps, 18, q.y, ['#5a5040', '#8a7a5a', '#3a404e']); // 工事被拆掉
+    sfx.crack();
   }
+  aHook('onPropDead', p);
 }
 /* ---------------- 位置與判定（畫面像素） ---------------- */
 function aFrame(m) {
@@ -1298,7 +1305,9 @@ function aBehave(m, dt) {
   };
   const strike = () => {
     sfxAtA(m, 'melee');
-    if (gen) {
+    if (gen && gen.onHit)
+      gen.onHit(m); // 目標是模式自己的東西（守家的倖存者）：由它決定挨打的後果
+    else if (gen) {
       gen.hp -= 2;
       gen.flash = 0.1;
       if (gen.hp <= 0 && !gen.dead) {
@@ -2048,7 +2057,9 @@ function aUpdMonsters(dt) {
   }
   for (const m of A.mons) {
     m.cmd = cmds.some(c => c !== m && Math.abs(c.u - m.u) <= EL.commander.ru && Math.abs(c.z - m.z) <= EL.commander.rz);
-    if (m.spd0 && !m.M.part && m.kind !== 'boss') m.spdMul = m.spd0 * dark * (m.cmd ? EL.commander.spd : 1);
+    m.lit = Math.max(0, (m.lit || 0) - dt); // 被倖存者的手電筒照著：變慢、更容易硬直
+    if (m.spd0 && !m.M.part && m.kind !== 'boss')
+      m.spdMul = m.spd0 * dark * (m.cmd ? EL.commander.spd : 1) * (m.lit > 0 ? AR.dark.litSpd : 1);
     if (A.rules && A.rules.limbs) {
       m.poise = Math.max(0, m.poise - dt * A.rules.limbs.decay);
       if (m.wantFlee && m.st === 'walk') {
@@ -2090,7 +2101,37 @@ function aUpdMonsters(dt) {
     else if (m.kind === 'boss' && m.st !== 'enter') aBoss(m, dt);
     else if (m.frozen > 0)
       m.frozen -= dt; // 結冰：站在原地
-    else aBehave(m, dt);
+    else {
+      aBehave(m, dt);
+      aBlocked(m, dt);
+    }
+  }
+}
+/* 擋路的工事（沙包、室內砲塔）：走到它前面的怪會被擋住，然後拆它或繞過去 */
+function aBlocked(m, dt) {
+  if (m.st !== 'walk' || m.M.part || m.kind === 'boss') return;
+  const B = AR.blocking;
+  for (const p of A.props) {
+    if (p.dead || !p.P.block || m.z > p.z + 0.01 || m.z < p.z - 0.06 || Math.abs(m.u - p.u) > p.P.block) continue;
+    m.z = Math.min(m.z, p.z - 0.05);
+    if (m.blk !== p) {
+      m.blk = p; // 第一次碰到：決定要拆還是繞
+      m.detour = Math.random() < (B.detour[m.kind] != null ? B.detour[m.kind] : 0.5);
+      m.blkT = B.every * 0.6;
+    }
+    if (m.detour) {
+      const side = m.u >= p.u ? 1 : -1;
+      m.tu = clamp(p.u + side * (p.P.block + 0.14), -0.9, 0.9);
+      m.u += side * dt * 0.35;
+    } else {
+      m.blkT -= dt;
+      if (m.blkT <= 0) {
+        m.blkT = B.every;
+        sfxAtA(m, 'thud');
+        aHitProp(p, B.dmg * (B.kindMul[m.kind] || 1), 'monster');
+      }
+    }
+    return;
   }
 }
 /* 怪彼此推擠；清掉已經倒下很久的 */

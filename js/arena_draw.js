@@ -216,6 +216,7 @@ function aDrawMon(m) {
     ax.fill();
   }
   ax.globalAlpha = al;
+  if (m.frozen > 0 && !f.f) f.f = PX.flashOf(f.c);
   const img = m.flash > 0 ? f.f : f.c,
     hid = m.st === 'hide' || m.st === 'peek';
   if (q.flip) {
@@ -234,6 +235,10 @@ function aDrawMon(m) {
     ax.drawImage(img, Math.round(q.x - f.ax * s) + sh, Math.round(q.y - f.ay * s), w, h);
     if (m.slow > 0.3 && m.st !== 'dead') {
       ax.globalAlpha = 0.25;
+      ax.drawImage(f.f, Math.round(q.x - f.ax * s), Math.round(q.y - f.ay * s), w, h);
+    }
+    if (m.frozen > 0 && m.st !== 'dead') {
+      ax.globalAlpha = 0.6; // 結冰：整隻泛白
       ax.drawImage(f.f, Math.round(q.x - f.ax * s), Math.round(q.y - f.ay * s), w, h);
     }
     if (hid) ax.restore();
@@ -345,7 +350,7 @@ function aDrawProp(p) {
     Math.round(f.w * s),
     Math.round(f.h * s),
   );
-  if (!p.dead && (p.kind === 'gen' || p.kind === 'crate' || (p.kind === 'cover' && p.hp < p.maxHp))) {
+  if (!p.dead && (p.kind === 'gen' || p.kind === 'crate' || (p.P.cover && p.hp < p.maxHp))) {
     const yy = q.y - p.P.h * s - 6;
     ar(ax, q.x - 12, yy, 24, 2, '#221a10');
     ar(
@@ -799,6 +804,13 @@ function aDrawActionBar() {
     ctx.fillStyle = s.mag === 0 ? '#ff5040' : cur ? '#ffd24a' : '#99a';
     ctx.font = 'bold 15px monospace';
     ctx.fillText(s.mag + '/' + (s.reserve < 0 ? '∞' : s.reserve), x + 8, 524);
+    if (s.hol > 0) {
+      const need = (w.shell ? w.reload * (w.mag - s.mag) : w.reload) * AR.holster; // 收著的槍自己裝填的進度
+      ctx.fillStyle = '#1a1e2a';
+      ctx.fillRect(x + 70, 516, 38, 5);
+      ctx.fillStyle = '#7fe0c0';
+      ctx.fillRect(x + 70, 516, 38 * clamp(s.hol / need, 0, 1), 5);
+    }
   });
   ctx.font = '13px monospace';
   const sk = 1 - A.shoveCd / A.shoveCdMax,
@@ -946,7 +958,7 @@ function aDrawCrosshair() {
         const pp = aProjPos(pr);
         if (Math.hypot(mo.x - pp.x, mo.y - pp.y) <= pp.r + 8) col = '#7fe0c0';
       }
-    if (col === '#fff') {
+    if (col === '#fff' && !(AR.dark.blind && A.darkK > 0.5)) {
       const L = aAlive().sort((a, b) => b.z - a.z);
       for (const m of L) {
         const ht = aHitTest(m, mo.x, mo.y, 0, w.pierce);

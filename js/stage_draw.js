@@ -182,6 +182,24 @@ function bgWindow(c, S, x) {
   ar(c, wx - 5, 53, 64, 66, '#0c0e18');
   ar(c, wx - 3, 55, 60, 62, Wn[1]);
   ar(c, wx, 58, 54, 56, '#16233c');
+  if (S.windowStyle === 'stained') {
+    // 彩繪玻璃：一格一格的色塊，中間一個光環
+    const cols = ['#7a2030', '#20407a', '#806a20', '#2a6a4a', '#5a2a70'];
+    for (let gy = 0; gy < 7; gy++)
+      for (let gx = 0; gx < 6; gx++) ar(c, wx + gx * 9, 58 + gy * 8, 9, 8, cols[(gx * 3 + gy * 2 + ((gx * gy) % 3)) % 5]);
+    for (let gx = 0; gx <= 6; gx++) ar(c, wx + gx * 9, 58, 1, 56, '#0c0e18');
+    for (let gy = 0; gy <= 7; gy++) ar(c, wx, 58 + gy * 8, 54, 1, '#0c0e18');
+    c.fillStyle = '#e8d890';
+    c.beginPath();
+    c.arc(wx + 27, 78, 8, 0, 6.28);
+    c.fill();
+    c.fillStyle = '#b89040';
+    c.beginPath();
+    c.arc(wx + 27, 78, 5, 0, 6.28);
+    c.fill();
+    ar(c, wx - 6, 114, 66, 5, Wn[1]);
+    return;
+  }
   for (let y = 58; y < 114; y += 2) ar(c, wx, y, 54, 1, y < 80 ? '#1e3152' : '#192944');
   c.fillStyle = '#dfe8f8';
   c.beginPath();
@@ -320,6 +338,223 @@ const BG_DECOR = {
     box(x, 120, 26, 28);
     box(x + 26, 126, 24, 22);
     box(x + 8, 98, 24, 22);
+  },
+  /* 冷飲冰箱：亮著的玻璃門，裡面一排排飲料 */
+  fridge(c, S, x) {
+    ar(c, x - 2, 46, 58, 102, '#0a0c10');
+    ar(c, x, 48, 54, 100, '#c8d0d8');
+    ar(c, x, 48, 54, 9, '#2a5a8a');
+    ar(c, x + 6, 51, 42, 3, '#e8f0ff');
+    for (let dn = 0; dn < 2; dn++) {
+      const dx = x + 2 + dn * 26;
+      ar(c, dx, 59, 24, 84, '#0c1a22');
+      ar(c, dx + 1, 60, 22, 82, '#bfe4ee');
+      for (let r = 0; r < 5; r++) {
+        ar(c, dx + 1, 74 + r * 16, 22, 2, '#7a8a94');
+        for (let k = 0; k < 5; k++)
+          ar(c, dx + 2 + k * 4, 64 + r * 16, 3, 10, ['#d83030', '#30a050', '#e0b020', '#3060c0', '#e07020'][(k + r + dn) % 5]);
+      }
+      ar(c, dx + (dn ? 2 : 20), 96, 2, 12, '#5a6a74');
+    }
+    ar(c, x, 143, 54, 5, '#5a6a74');
+  },
+  magrack(c, S, x) {
+    ar(c, x - 1, 84, 42, 64, '#0c0c10');
+    ar(c, x, 85, 40, 63, '#4a4038');
+    for (let r = 0; r < 3; r++) {
+      const y = 88 + r * 20;
+      for (let k = 0; k < 4; k++) {
+        ar(c, x + 2 + k * 9.5, y, 8, 14, ['#c83a3a', '#e8e0c8', '#3a6ac8', '#e0a030', '#5ab070'][(k + r * 2) % 5]);
+        ar(c, x + 3 + k * 9.5, y + 2, 6, 4, '#1a1a20');
+      }
+      ar(c, x, y + 14, 40, 3, '#2a2420');
+    }
+  },
+  counter(c, S, x) {
+    ar(c, x - 1, 112, 68, 36, '#0c0c10');
+    ar(c, x, 113, 66, 35, '#5a4a3a');
+    ar(c, x, 113, 66, 3, '#8a7a66');
+    for (let k = 0; k < 4; k++) ar(c, x + 4 + k * 16, 120, 12, 24, '#4a3c2e');
+    ar(c, x + 10, 96, 22, 17, '#1a1c22');
+    ar(c, x + 12, 98, 18, 8, '#3a8a5a');
+    ar(c, x + 12, 108, 18, 3, '#8a8e98');
+    ar(c, x + 42, 102, 14, 11, '#c8b890');
+    ar(c, x + 44, 99, 10, 3, '#a03020'); // 收銀機與零食盒
+  },
+  vending(c, S, x) {
+    ar(c, x - 1, 56, 42, 92, '#0a0a0e');
+    ar(c, x, 57, 40, 91, '#8a2a2a');
+    ar(c, x, 57, 40, 2, '#c84a4a');
+    ar(c, x + 3, 62, 24, 52, '#101820');
+    for (let r = 0; r < 4; r++)
+      for (let k = 0; k < 4; k++)
+        ar(c, x + 5 + k * 5.5, 65 + r * 12, 4, 8, ['#e0b020', '#30a050', '#e8e8f0', '#3060c0'][(k + r) % 4]);
+    ar(c, x + 30, 64, 7, 10, '#1a1a20');
+    ar(c, x + 31, 66, 5, 2, '#7fe0c0');
+    ar(c, x + 30, 80, 7, 3, '#c8ccd0');
+    ar(c, x + 5, 124, 22, 12, '#1a1012');
+  },
+  /* 聖母像：壁龕裡一尊披著頭巾的立像 */
+  statue(c, S, x) {
+    const poly = (col, pts) => {
+      c.fillStyle = col;
+      c.beginPath();
+      pts.forEach(([px, py], i) => (i ? c.lineTo(x + px, py) : c.moveTo(x + px, py)));
+      c.fill();
+    };
+    ar(c, x - 1, 60, 34, 88, '#0c0a10');
+    ar(c, x, 60, 32, 88, '#2a2430');
+    c.fillStyle = '#2a2430';
+    c.beginPath();
+    c.arc(x + 16, 62, 16, 3.14, 0);
+    c.fill();
+    ar(c, x + 4, 138, 24, 10, '#6a6470');
+    ar(c, x + 4, 138, 24, 2, '#8a8490');
+    poly('#c8c4d0', [
+      [16, 74],
+      [25, 138],
+      [7, 138],
+    ]); // 長袍
+    poly('#7a90c0', [
+      [16, 66],
+      [24, 104],
+      [20, 136],
+      [12, 136],
+      [8, 104],
+    ]); // 頭巾與披肩
+    c.fillStyle = '#e8dcc8';
+    c.beginPath();
+    c.arc(x + 16, 76, 4, 0, 6.28);
+    c.fill();
+    ar(c, x + 13, 96, 6, 5, '#e8dcc8'); // 合十的手
+    c.strokeStyle = '#d8b850';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(x + 16, 75, 8, 3.5, 5.9);
+    c.stroke(); // 光環
+  },
+  cross(c, S, x) {
+    ar(c, x + 9, 44, 8, 62, '#0c0a10');
+    ar(c, x, 58, 26, 8, '#0c0a10');
+    ar(c, x + 10, 45, 6, 60, '#7a5a34');
+    ar(c, x + 1, 59, 24, 6, '#7a5a34');
+    ar(c, x + 10, 45, 2, 60, '#a8845a');
+    ar(c, x + 1, 59, 24, 2, '#a8845a');
+  },
+  candles(c, S, x) {
+    ar(c, x + 11, 104, 4, 40, '#3a3026');
+    ar(c, x + 4, 142, 18, 6, '#3a3026');
+    ar(c, x, 102, 26, 3, '#8a7040');
+    for (let k = 0; k < 3; k++) {
+      const cx = x + 2 + k * 10,
+        up = k === 1 ? 6 : 0;
+      ar(c, cx, 90 - up, 3, 12 + up, '#e8e0d0');
+      ar(c, cx, 86 - up, 3, 4, '#ffb030');
+      ar(c, cx + 1, 84 - up, 1, 2, '#fff2a0');
+    }
+  },
+  altar(c, S, x) {
+    ar(c, x - 1, 104, 72, 44, '#0c0a10');
+    ar(c, x, 105, 70, 43, '#5a4a40');
+    ar(c, x - 2, 103, 74, 5, '#e8e0d0');
+    ar(c, x + 4, 108, 62, 10, '#7a2030');
+    ar(c, x + 31, 118, 8, 24, '#d8b850');
+    ar(c, x + 25, 126, 20, 6, '#d8b850');
+    ar(c, x + 28, 90, 14, 13, '#d8b850');
+    ar(c, x + 31, 86, 8, 5, '#d8b850'); // 聖杯
+  },
+  boiler(c, S, x) {
+    ar(c, x - 1, 62, 54, 86, '#0a0a0c');
+    ar(c, x, 63, 52, 85, '#4a4038');
+    ar(c, x, 63, 6, 85, '#6a5a4c');
+    ar(c, x + 46, 63, 6, 85, '#2e2824');
+    for (let y = 70; y < 144; y += 18) ar(c, x, y, 52, 2, '#2e2824');
+    ar(c, x + 14, 112, 24, 22, '#14100c');
+    ar(c, x + 16, 114, 20, 18, '#e06a20');
+    ar(c, x + 19, 120, 14, 12, '#ffc040');
+    c.fillStyle = '#e8e8e0';
+    c.beginPath();
+    c.arc(x + 26, 84, 7, 0, 6.28);
+    c.fill();
+    ar(c, x + 26, 79, 1, 6, '#a03020'); // 壓力錶
+    ar(c, x + 20, 30, 10, 34, '#3a3430');
+  },
+  tires(c, S, x) {
+    const ring = (cx, cy, rx, ry, col) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.ellipse(cx, cy, rx, ry, 0, 0, 6.28);
+      c.fill();
+    };
+    for (const [dx, dy] of [
+      [0, 0],
+      [22, 0],
+      [11, -18],
+    ]) {
+      ring(x + 12 + dx, 136 + dy, 13, 12, '#08080a');
+      ring(x + 12 + dx, 136 + dy, 11, 10, '#1e1e22');
+      ring(x + 12 + dx, 136 + dy, 5, 4.5, '#4a4a52');
+    }
+  },
+  toolboard(c, S, x) {
+    ar(c, x - 1, 56, 60, 44, '#0c0c10');
+    ar(c, x, 57, 58, 42, '#6a5238');
+    for (let k = 0; k < 6; k++) for (let r = 0; r < 4; r++) ar(c, x + 4 + k * 9, 61 + r * 10, 1, 1, '#2a2018');
+    ar(c, x + 6, 62, 3, 22, '#a8acb4');
+    ar(c, x + 3, 62, 9, 5, '#a8acb4'); // 鎚子
+    ar(c, x + 20, 64, 2, 24, '#c84030');
+    ar(c, x + 17, 62, 8, 4, '#8a8e98'); // 螺絲起子
+    c.strokeStyle = '#a8acb4';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(x + 40, 72, 7, 0.6, 5.6);
+    c.stroke(); // 扳手
+    ar(c, x + 30, 88, 22, 6, '#3a3e48');
+  },
+  mapboard(c, S, x) {
+    ar(c, x - 1, 56, 50, 46, '#0c0e18');
+    ar(c, x, 57, 48, 44, '#e0dccc');
+    ar(c, x, 57, 48, 6, '#2a5a8a');
+    c.lineWidth = 2;
+    for (const [x0, y0, x1, y1, col] of [
+      [4, 76, 40, 76, '#c83a3a'],
+      [8, 68, 8, 96, '#3a6ac8'],
+      [14, 92, 44, 70, '#30a050'],
+    ]) {
+      c.strokeStyle = col;
+      c.beginPath();
+      c.moveTo(x + x0, y0);
+      c.lineTo(x + x1, y1);
+      c.stroke();
+    }
+    for (const [dx, dy] of [
+      [8, 76],
+      [24, 76],
+      [38, 76],
+      [8, 90],
+      [28, 82],
+    ])
+      ar(c, x + dx - 1, dy - 1, 3, 3, '#1a1a20');
+  },
+  medcab(c, S, x) {
+    ar(c, x - 1, 54, 46, 94, '#0a0c10');
+    ar(c, x, 55, 44, 93, '#d0d8dc');
+    ar(c, x + 2, 58, 40, 50, '#9ac8d0');
+    for (let r = 0; r < 3; r++) {
+      ar(c, x + 2, 72 + r * 16, 40, 2, '#8a9aa0');
+      for (let k = 0; k < 6; k++)
+        ar(
+          c,
+          x + 4 + k * 6.3,
+          62 + r * 16 + (k % 2) * 2,
+          4,
+          10 - (k % 2) * 2,
+          ['#e8e8f0', '#c87030', '#3a8ac8', '#e8e8f0', '#50a070', '#a03020'][(k + r) % 6],
+        );
+    }
+    ar(c, x + 21, 58, 1, 50, '#6a7a80');
+    ar(c, x + 16, 118, 12, 3, '#c83030');
+    ar(c, x + 20.5, 114, 3, 11, '#c83030'); // 紅十字
   },
   poster(c, S, x) {
     ar(c, x - 1, 59, 26, 36, '#0c0e18');

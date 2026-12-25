@@ -1,29 +1,35 @@
-/* 守家模式（v2）資料表：用群戰引擎打的七夜守家。三個房間同時運作，玩家一次只在其中一間。
-   rooms：房間與它用的場景主題（AR.stages 的 id）。每間的 door 是通往走廊的室內門（別間的怪會從這裡追過來），
-          窗戶與通風口是對外的入口，可以釘木板、升級。
-   ent：對外入口的耐久＝hp[等級]；nail＝釘一片木板回復多少（每級木板強化 +nailUp）；nailTime 秒；openHp＝把破口重新釘上後的耐久
-        breakDps＝一隻怪每秒對入口的傷害（依怪種倍率 kindMul）；bored＝在同一個入口打多久沒進展就會改找更弱的入口
-   nights：bossHp＝BOSS 血量倍率（守家時武器比較少）｜dur 秒｜rate 每 1 成本隔幾秒出一隻（成本表沿用 route.waveGen.cost，夜數當作深度）｜boss：'maw' 或 'hive'｜dark：開局全屋沒電
-   power：max 電力｜drain 每間亮燈的房間每秒耗電｜genMul 發電機各級的耗電倍率｜fuse 撿到保險絲回多少｜nightly 每晚回多少
-   turret：各級的 [傷害, 間隔秒]；只有亮燈的房間會運作。不在場的房間，砲塔照樣射擊。
-   absent：不在場的房間裡，怪走到底要幾倍時間（越小越快）｜travel 從別間追到你這間的秒數
-   day：白天行動點與各項價格（零件）。 */
+/* 守家模式的資料表。
+   你站在屋子中央，背靠一面牆，要顧三個方向（rooms，由左到右）。A/D 轉身，一次只看得到一個方向。
+   每個方向各有自己的怪、物件、血跡。沒看著的方向，怪照樣往你走，走到身邊就從背後打你。
+   rooms：name 方向與房間名｜stage 用的場景（AR.stages 的 id）
+   startScrap：開局的零件（加固入口要花零件）
+   ent：對外入口（窗、通風口）。
+        hp[等級]＝耐久｜names＝各級的名稱｜thorns[等級]＝倒刺：正在打這個入口的每隻怪每秒受到的傷害
+        nail＝加固一次回復多少耐久（每級「加固強化」+nailUp）｜nailCost＝加固一次花幾個零件｜nailTime 秒｜openHp＝把破口重新堵上後至少有多少耐久
+        breakDps＝一隻怪每秒對入口的傷害（依怪種倍率 kindMul）｜bored＝在同一個入口打多久沒進展就改找更弱的入口
+   nights：dur 秒｜rate 每 1 成本隔幾秒出一隻（越小怪越多；成本表沿用 route.waveGen.cost，夜數當作深度）
+           boss：'maw' 或 'hive'｜bossHp＝BOSS 血量倍率｜dark：開局沒電
+   power：max 電力｜light＝每個亮燈的方向每秒耗電｜turret[等級]＝亮燈方向的砲塔每秒再耗多少
+          genMul 發電機各級的耗電倍率｜fuse 撿到保險絲回多少｜nightly 每晚回多少
+   turret：各級的 [傷害, 間隔秒]；只有亮燈的方向會運作，你沒看著時也會射擊
+   back：沒看著的方向。slow＝怪走到你身邊要幾倍時間（越小越快）｜firstHit＝走到之後多久打第一下｜hitEvery＝之後每幾秒打一下
+   day：白天行動點與各項價格（零件） */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
-  rooms:[{name:'客廳',stage:'h_living'},{name:'臥室',stage:'h_bed'},{name:'廚房',stage:'h_kitchen'}],
-  ent:{hp:[30,70,130,220],names:['原本的窗','木條','鐵條','鐵板'],nail:35,nailUp:18,nailTime:0.9,openHp:35,breakDps:3,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5},bored:9},
+  rooms:[{name:'左 · 臥室',stage:'h_bed'},{name:'前 · 客廳',stage:'h_living'},{name:'右 · 廚房',stage:'h_kitchen'}],
+  startScrap:8,
+  ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:2,nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5},bored:9},
   nights:[
-    {name:'第一夜',  dur:60, rate:2.7},
-    {name:'騷動',    dur:70, rate:2.2},
-    {name:'圍屋',    dur:75, rate:1.9},
-    {name:'巨影',    dur:80, rate:1.9,boss:'maw',bossHp:0.6},
-    {name:'停電夜',  dur:85, rate:1.6,dark:true},
-    {name:'圍攻',    dur:90, rate:1.35},
-    {name:'最後一夜',dur:100,rate:1.4,boss:'hive',bossHp:0.75},
+    {name:'第一夜',  dur:60, rate:1.7},
+    {name:'騷動',    dur:70, rate:1.4},
+    {name:'圍屋',    dur:75, rate:1.2},
+    {name:'巨影',    dur:80, rate:1.3,boss:'maw',bossHp:0.6},
+    {name:'停電夜',  dur:85, rate:1.05,dark:true},
+    {name:'圍攻',    dur:90, rate:0.9},
+    {name:'最後一夜',dur:100,rate:0.95,boss:'hive',bossHp:0.75},
   ],
-  power:{max:100,drain:0.55,genMul:[1,0.6,0.4],fuse:30,nightly:60},
-  turret:[[0,0],[2,0.9],[3,0.7],[4,0.5]],
-  absent:{slow:1.6,travel:2.2},
-  planks:{start:4,max:12,daily:2},
-  day:{ap:4,rest:2,scavenge:{scrap:[4,7],hurt:0.15,weapon:0.35},upgrade:[6,11,18],turret:[14,12,16],generator:[10,14],barrels:4,perk:8,nailUp:[7,10],lootUp:[7,10]},
+  power:{max:100,light:0.4,turret:[0,0.4,0.6,0.85],genMul:[1,0.65,0.45],fuse:30,nightly:50},
+  turret:[[0,0],[3,0.8],[4.5,0.6],[6,0.45]],
+  back:{slow:1.25,firstHit:1.0,hitEvery:2.2},
+  day:{ap:4,rest:2,scavenge:{scrap:[5,9],hurt:0.15,weapon:0.35},upgrade:[6,11,18],turret:[14,12,16],generator:[10,14],barrels:4,perk:8,nailUp:[7,10],lootUp:[7,10]},
 };

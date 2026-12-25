@@ -1,9 +1,9 @@
 'use strict';
 /* 守家模式：用群戰引擎（js/arena.js）打的七夜守家。資料在 data/house.js。
-   三個房間同時運作，玩家一次只在一間（A/D 或點小地圖換房）。每間各有自己的怪、物件、血跡（room.store）。
+   玩家站在屋子中央，顧三個方向（程式裡叫 room），一次只看得到一個（A/D 或點小地圖轉身）。每個方向各有自己的怪、物件、血跡（room.store）。
    - 對外的入口（窗、通風口）有耐久。門外的怪要先把它打穿才能進來，而且會挑「目前最弱的入口」下手；
      打太久沒進展會改找更弱的。所以把幾個入口加固到很硬，怪就會被導向你想守的那一間。
-   - 進了你不在的房間的怪，會穿過走廊從室內門追到你這間（需要一點時間）。有砲塔且亮燈的房間會自己清怪。
+   - 沒看著的方向，怪照樣往你走，走到身邊就從背後打你。那個方向有砲塔且亮燈的話會自己清怪。
    - 燈要電：亮燈才看得清楚、砲塔才會動；暗房裡的怪動作更快。電不夠同時點亮三間整晚。
    - 白天：行動點用來修補、搜刮、休息、升級入口與砲塔；零件還可以在工坊買強化。 */
 const AR_H = HG_DATA.house;
@@ -25,14 +25,10 @@ const HOUSE_HOOKS = {
   drawWorld: () => houseDrawWorld(),
   drawHud: () => houseHUD(),
   lootOptions(opts) {
-    opts.push(['scrap', AR.loot.scrap], ['planks', 14]);
+    opts.push(['scrap', AR.loot.scrap + 14]);
     if (HS.power < AR_H.power.max - 10) opts.push(['fuse', 12]);
   },
   lootTake(kind) {
-    if (kind === 'planks') {
-      HS.planks = Math.min(AR_H.planks.max, HS.planks + 2);
-      return '木板 +2';
-    }
     HS.power = Math.min(AR_H.power.max, HS.power + AR_H.power.fuse);
     return '保險絲：電力 +' + AR_H.power.fuse;
   },
@@ -48,9 +44,9 @@ registerMode({
   order: 1,
   label: '守家 · 七夜',
   lines: [
-    '守住這棟房子 7 個夜晚。三個房間同時被攻擊：怪會挑最弱的入口，進了別間會從走廊追過來。',
-    'A/D 換房間 · 按住 E 釘木板 · T 開關燈（亮燈砲塔才會動）',
-    '白天修補、加固入口、架砲塔、買強化。',
+    '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
+    '沒看著的方向，怪照樣會走到你身邊從背後打你。怪會挑最弱的入口。',
+    'A/D 轉身 · 按住 E 加固入口（花零件）· T 開關這個方向的燈（燈和砲塔都耗電）',
   ],
   start: () => houseStart(),
   best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
@@ -61,8 +57,7 @@ function houseStart() {
   TL.start('house', {});
   HS = {
     night: 1,
-    cur: 0,
-    planks: AR_H.planks.start,
+    cur: 1, // 面向哪個方向（rooms 的索引）；開局看正面
     power: AR_H.power.max,
     gen: 0,
     nailUp: 0,
@@ -96,7 +91,6 @@ function houseStart() {
       };
     }),
     out: [],
-    migr: [],
     tracers: [],
     nail: false,
     nailT: 0,
@@ -107,8 +101,10 @@ function houseStart() {
     bossDone: false,
     switchT: 0,
     dayPerks: [],
-    warnT: 0,
+    backT: 0, // 剛被背後打到：畫面那一側閃紅
+    backSide: 0,
   };
+  A.scrap = AR_H.startScrap;
   houseNight();
 }
 const hEnts = () => [].concat(...HS.rooms.map(r => r.ents));
@@ -150,7 +146,6 @@ function houseNight() {
     r.turT = 1;
   }
   HS.out = [];
-  HS.migr = [];
   HS.tracers = [];
   HS.clock = N.dur;
   HS.dawn = false;
@@ -218,11 +213,14 @@ function hEntFor(kind, not) {
 function hEnter(o) {
   const E = o.E;
   TL.ev('enter', { k: o.kind, room: E.room, at: E.at });
-  if (E.room === HS.cur) aSpawn(o.kind, E.at);
-  else {
+  if (E.room === HS.cur) {
+    const m = aSpawn(o.kind, E.at);
+    m.hp = Math.min(m.maxHp, o.hp);
+  } else {
     const m = aMkMon(o.kind, E.at, AR.stages[HS.rooms[E.room].stage]);
     m.st = 'walk';
     m.z = 0.02;
+    m.hp = Math.min(m.maxHp, o.hp);
     HS.rooms[E.room].store.mons.push(m);
   }
 }
@@ -235,7 +233,6 @@ function houseUpdate(dt) {
     EN = AR_H.ent,
     cur = HS.rooms[HS.cur];
   HS.switchT = Math.max(0, HS.switchT - dt);
-  HS.warnT = Math.max(0, HS.warnT - dt);
   A.birdT -= dt * 0.35 * HS.lootUp;
   for (let i = HS.tracers.length - 1; i >= 0; i--) {
     HS.tracers[i].t -= dt;
@@ -282,6 +279,7 @@ function houseUpdate(dt) {
   for (let i = HS.out.length - 1; i >= 0; i--) {
     const o = HS.out[i],
       E = o.E;
+    if (o.hp === undefined) o.hp = AR.monsters[o.kind].hp;
     if (o.arr > 0) {
       o.arr -= dt;
       continue;
@@ -292,6 +290,18 @@ function houseUpdate(dt) {
       continue;
     }
     E.n++;
+    if (EN.thorns[E.lvl]) {
+      o.hp -= EN.thorns[E.lvl] * dt; // 倒刺：打入口的怪自己也受傷
+      if (o.hp <= 0) {
+        const M = AR.monsters[o.kind];
+        A.kills++;
+        A.score += M.score;
+        A.scrap += M.scrap || 0;
+        TL.ev('kill', { k: o.kind, w: 'thorns', room: E.room });
+        HS.out.splice(i, 1);
+        continue;
+      }
+    }
     E.hp -= EN.breakDps * (EN.kindMul[o.kind] || 1) * dt;
     E.shake = 0.15;
     o.t += dt;
@@ -317,7 +327,6 @@ function houseUpdate(dt) {
         SND.vol = 0.6;
         sfx.breach();
         SND.vol = 1;
-        HS.warnT = 2.5;
       }
     } else if (o.t > EN.bored) {
       const alt = hEntFor(o.kind, E);
@@ -333,7 +342,7 @@ function houseUpdate(dt) {
     A.ent[E.at].broken = E.open;
     A.ent[E.at].open = E.open ? 1 : 0;
   }
-  // 釘木板（按住 E）
+  // 加固入口（按住 E，花零件）
   const mo = aMouse();
   let hov = null;
   for (const E of cur.ents) {
@@ -341,7 +350,7 @@ function houseUpdate(dt) {
     if (mo.x >= R.x - 8 && mo.x <= R.x + R.w + 8 && mo.y >= R.y - 8 && mo.y <= R.y + R.h + 8) hov = E;
   }
   HS.hov = hov;
-  if (HS.nail && hov && HS.planks > 0 && (hov.open || hov.hp < hov.maxHp)) {
+  if (HS.nail && hov && A.scrap >= EN.nailCost && (hov.open || hov.hp < hov.maxHp)) {
     if (HS.nailE !== hov) {
       HS.nailE = hov;
       HS.nailT = 0;
@@ -355,7 +364,7 @@ function houseUpdate(dt) {
         hov.open = false;
         hov.hp = Math.max(EN.openHp, add);
       } else hov.hp = Math.min(hov.maxHp, hov.hp + add);
-      HS.planks--;
+      A.scrap -= EN.nailCost;
       HS.nailT = 0;
       sfx.barricade();
       TL.ev('board', { room: hov.room, at: hov.at, hp: Math.round(hov.hp) });
@@ -364,11 +373,12 @@ function houseUpdate(dt) {
     HS.nailT = 0;
     HS.nailE = null;
   }
-  // 電力
-  let lit = 0;
-  for (const r of HS.rooms) if (hLit(r)) lit++;
-  if (lit) {
-    HS.power -= lit * AR_H.power.drain * AR_H.power.genMul[HS.gen] * dt;
+  // 電力：亮燈的方向耗電，那個方向有砲塔的話再多耗一些
+  const PW = AR_H.power;
+  let drain = 0;
+  for (const r of HS.rooms) if (hLit(r)) drain += PW.light + PW.turret[r.turret];
+  if (drain) {
+    HS.power -= drain * PW.genMul[HS.gen] * dt;
     if (HS.power <= 0) {
       HS.power = 0;
       A.banner = '停電！';
@@ -377,7 +387,6 @@ function houseUpdate(dt) {
     }
   }
   if (!A.hive) A.darkTarget = hLit(cur) ? 0 : 1;
-  for (const m of A.mons) if (!m.M.part && m.kind !== 'boss') m.spdMul = (m.elite === 'frenzy' ? 1.5 : 1) * (hDark() ? 1.3 : 1); // 暗房裡的怪動作更快
   // 砲塔（亮燈才會動）：目前這間
   const T = AR_H.turret;
   if (cur.turret && hLit(cur)) {
@@ -397,10 +406,13 @@ function houseUpdate(dt) {
       } else cur.turT = 0.2;
     }
   }
-  // 不在場的房間：怪往室內門走，走到就追過來；有砲塔且亮燈的話會被打
+  // 沒看著的方向：怪照樣往你走，走到身邊就從背後打你；那個方向有砲塔且亮燈的話會被打
+  const BK = AR_H.back;
+  HS.backT = Math.max(0, HS.backT - dt);
   for (const r of HS.rooms) {
     if (r.i === HS.cur) continue;
     const L = r.store.mons;
+    r.near = 0; // 最靠近你的那隻走到哪了（0 遠..1 貼身），給畫面邊緣的警示用
     for (let i = L.length - 1; i >= 0; i--) {
       const m = L[i];
       if (m.st === 'dead') {
@@ -409,12 +421,19 @@ function houseUpdate(dt) {
         continue;
       }
       if (m.M.part || m.kind === 'boss') continue;
-      m.z += ((Math.max(0.05, m.M.spd) * dt) / AR_H.absent.slow) * (hLit(r) ? 1 : 1.3);
-      if (m.z >= AR.atkZ) {
-        L.splice(i, 1);
-        HS.migr.push({ kind: m.kind, hp: m.hp, t: AR_H.absent.travel });
-        HS.warnT = 2.5;
+      if (m.z < AR.atkZ) {
+        m.z = Math.min(AR.atkZ, m.z + ((Math.max(0.05, m.M.spd) * dt) / BK.slow) * (hLit(r) ? 1 : AR.dark.spd));
+        m.backT = BK.firstHit;
+      } else {
+        m.backT -= dt;
+        if (m.backT <= 0) {
+          m.backT = BK.hitEvery;
+          HS.backSide = r.i < HS.cur ? -1 : 1;
+          HS.backT = 0.9;
+          aPlayerHurt(1, 'back');
+        }
       }
+      r.near = Math.max(r.near, m.z / AR.atkZ);
     }
     if (r.turret && hLit(r)) {
       r.turT -= dt;
@@ -435,22 +454,8 @@ function houseUpdate(dt) {
       }
     }
   }
-  for (let i = HS.migr.length - 1; i >= 0; i--) {
-    const g = HS.migr[i];
-    g.t -= dt;
-    if (g.t <= 0) {
-      HS.migr.splice(i, 1);
-      const m = aSpawn(g.kind, 'door');
-      m.hp = Math.min(m.maxHp, g.hp);
-    }
-  }
   // 天亮
-  if (
-    HS.dawn &&
-    !HS.migr.length &&
-    !aAlive().length &&
-    HS.rooms.every(r => r.i === HS.cur || !r.store.mons.some(m => m.st !== 'dead'))
-  ) {
+  if (HS.dawn && !aAlive().length && HS.rooms.every(r => r.i === HS.cur || !r.store.mons.some(m => m.st !== 'dead'))) {
     TL.ev('enc', { night: HS.night, clear: 1, hp: A.hearts, ents: hEnts().map(e => (e.open ? 'X' : Math.round(e.hp))) });
     if (HS.night >= AR_H.nights.length) {
       A.phase = 'clear';
@@ -545,6 +550,42 @@ function houseDrawEnts() {
     }
   }
 }
+/* 沒看著的方向有多危險：畫面左右邊緣的警示。
+   紅條越長＝最近的那隻越靠近你；走到身邊後整條閃爍，並且會開始扣血。 */
+function houseBackWarn() {
+  for (const r of HS.rooms) {
+    if (r.i === HS.cur) continue;
+    const n = r.store.mons.filter(m => m.st !== 'dead' && !m.M.part).length;
+    if (!n) continue;
+    const left = r.i < HS.cur,
+      x = left ? 6 : W - 18,
+      near = r.near || 0,
+      hot = near >= 1,
+      blink = Math.sin(A.t * (hot ? 22 : 6 + near * 10)) > 0;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(x - 2, 148, 16, 204);
+    ctx.fillStyle = hot ? (blink ? '#ff2020' : '#7a1010') : near > 0.6 ? '#ff7030' : '#c8a030';
+    ctx.fillRect(x, 350 - 200 * near, 12, 200 * near);
+    if (blink || !hot) {
+      ctx.beginPath();
+      ctx.moveTo(left ? 8 : W - 8, 126);
+      ctx.lineTo(left ? 30 : W - 30, 108);
+      ctx.lineTo(left ? 30 : W - 30, 144);
+      ctx.fill();
+    }
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = left ? 'left' : 'right';
+    ctx.fillText((hot ? '背後被攻擊！ ' : '') + r.name.split(' · ')[1] + ' ' + n + ' 隻', left ? 26 : W - 26, 372);
+  }
+  if (HS.backT > 0) {
+    const g = ctx.createLinearGradient(HS.backSide < 0 ? 0 : W, 0, HS.backSide < 0 ? 260 : W - 260, 0);
+    g.addColorStop(0, 'rgba(255,0,0,' + 0.6 * (HS.backT / 0.9) + ')');
+    g.addColorStop(1, 'rgba(255,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(HS.backSide < 0 ? 0 : W - 260, 0, 260, H);
+  }
+  ctx.textAlign = 'left';
+}
 function houseDrawWorld() {
   const r = HS.rooms[HS.cur];
   if (r.turret) {
@@ -601,39 +642,21 @@ function houseHUD() {
   ctx.fillText('電力', 20, 56);
   rect(56, 48, 110, 8, '#141a14');
   rect(56, 48, 110 * pk, 8, low ? '#d04030' : '#6fcf50');
-  ctx.fillStyle = HS.planks > 0 ? '#d8a850' : '#733';
-  ctx.fillText('木板 ' + HS.planks, 180, 56);
   ctx.fillStyle = '#ffd24a';
-  ctx.fillText('零件 ' + Math.floor(A.scrap), 256, 56);
+  ctx.fillText('零件 ' + Math.floor(A.scrap), 180, 56);
   if (A.phase === 'wave') {
     if (HS.hov && (HS.hov.open || HS.hov.hp < HS.hov.maxHp)) {
       ctx.textAlign = 'center';
-      ctx.fillStyle = HS.planks > 0 ? '#ffd24a' : '#933';
-      const R = hRect(HS.hov);
+      const can = A.scrap >= AR_H.ent.nailCost,
+        R = hRect(HS.hov);
+      ctx.fillStyle = can ? '#ffd24a' : '#933';
       ctx.fillText(
-        HS.planks > 0 ? (HS.hov.open ? '按住 E 釘木板堵住破口' : '按住 E 釘木板') : '沒有木板',
+        can ? '按住 E ' + (HS.hov.open ? '堵住破口' : '加固') + '（' + AR_H.ent.nailCost + ' 零件）' : '零件不夠，無法加固',
         (R.x + R.w / 2) * 2,
         (R.y + R.h) * 2 + 26,
       );
     }
-    if (HS.warnT > 0 || HS.migr.length) {
-      ctx.textAlign = 'center';
-      ctx.fillStyle = Math.sin(A.t * 12) > 0 ? '#ff5040' : '#933';
-      ctx.font = 'bold 15px monospace';
-      ctx.fillText(HS.migr.length ? '有東西從走廊過來了（' + HS.migr.length + '）' : '別的房間被闖入了', 480, 82);
-    }
-    // 鏡頭外的房間裡有怪：邊緣箭頭
-    ctx.fillStyle = '#ff2020';
-    if (Math.sin(A.t * 14) > 0)
-      for (const r of HS.rooms) {
-        if (r.i === HS.cur || !r.store.mons.some(m => m.st !== 'dead')) continue;
-        const L = r.i < HS.cur;
-        ctx.beginPath();
-        ctx.moveTo(L ? 8 : W - 8, 250);
-        ctx.lineTo(L ? 34 : W - 34, 226);
-        ctx.lineTo(L ? 34 : W - 34, 274);
-        ctx.fill();
-      }
+    houseBackWarn();
   }
   // 小地圖：每間房一格，顯示入口耐久、門外/屋內的怪數、砲塔、燈
   ctx.font = '12px monospace';
@@ -682,14 +705,13 @@ function houseHUD() {
   }
   ctx.textAlign = 'right';
   ctx.fillStyle = '#778';
-  ctx.fillText('A/D 換房間 · 按住 E 釘木板 · T 開關燈', W - 20, 78);
+  ctx.fillText('A/D 轉身 · 按住 E 加固 · T 開關燈', W - 20, 78);
   ctx.textAlign = 'left';
 }
 /* ================= 白天 ================= */
 function houseDay() {
   state = 'hday';
   HS.ap = AR_H.day.ap;
-  HS.planks = Math.min(AR_H.planks.max, HS.planks + AR_H.planks.daily);
   HS.sel = { room: HS.cur, ent: null };
   const pool = ['mag', 'reload', 'dmg', 'crit', 'shove', 'molotov'].concat(
     ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
@@ -697,7 +719,7 @@ function houseDay() {
   HS.dayPerks = [];
   while (HS.dayPerks.length < 3 && pool.length)
     HS.dayPerks.push({ k: pool.splice((Math.random() * pool.length) | 0, 1)[0], sold: false });
-  HS.log = ['撐過第 ' + HS.night + ' 夜。分配今天的行動，然後準備入夜。木板 +' + AR_H.planks.daily + '。'];
+  HS.log = ['撐過第 ' + HS.night + ' 夜。分配今天的行動，然後準備入夜。'];
   TL.ev('day', { night: HS.night, scrap: Math.floor(A.scrap), hp: A.hearts });
 }
 function hLog(s) {
@@ -754,8 +776,8 @@ function houseDayButtons() {
         for (const k of AR.weaponOrder) if (AR.weapons[k].reserve > 0) A.ws[k].reserve = AR.weapons[k].reserve;
         got.push('備彈回滿');
       } else if (r < 0.7) {
-        HS.planks = Math.min(AR_H.planks.max, HS.planks + 3);
-        got.push('木板 +3');
+        A.scrap += 4;
+        got.push('另外找到零件 +4');
       } else {
         A.molotov = Math.min(AR.molotov.max, A.molotov + 2);
         got.push('汽油彈 +2');
@@ -889,14 +911,14 @@ function houseDayButtons() {
     712,
     240,
     224,
-    nc === undefined ? '木板強化（已滿）' : '木板強化 Lv' + (HS.nailUp + 1),
+    nc === undefined ? '加固強化（已滿）' : '加固強化 Lv' + (HS.nailUp + 1),
     nc === undefined ? '' : nc + ' 零件 · 每片多 +' + AR_H.ent.nailUp + ' 耐久',
     nc !== undefined && sc >= nc,
     () => {
       A.scrap -= nc;
       HS.nailUp++;
       sfx.build();
-      hLog('每片木板現在回復 ' + (AR_H.ent.nail + AR_H.ent.nailUp * HS.nailUp) + ' 耐久。');
+      hLog('每次加固現在回復 ' + (AR_H.ent.nail + AR_H.ent.nailUp * HS.nailUp) + ' 耐久。');
     },
   );
   const lc = D.lootUp[HS.lootUp];
@@ -973,10 +995,6 @@ function houseDrawDay() {
   ctx.fillText(
     '零件 ' +
       Math.floor(A.scrap) +
-      '　木板 ' +
-      HS.planks +
-      '/' +
-      AR_H.planks.max +
       '　電力 ' +
       Math.round(HS.power) +
       '（今晚 +' +
@@ -1006,7 +1024,7 @@ function houseDrawDay() {
     ctx.fillStyle = '#dde';
     ctx.font = '14px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(r.name, b.x + b.w / 2, b.y + 20);
+    ctx.fillText(r.name.split(' · ')[1], b.x + b.w / 2, b.y + 20);
     ctx.font = '11px monospace';
     ctx.fillStyle = '#7fe0c0';
     ctx.fillText((r.turret ? '砲塔 Lv' + r.turret : '') + (r.barrels ? ' 油桶×' + r.barrels : ''), b.x + b.w / 2, b.y + 38);
@@ -1057,11 +1075,11 @@ function houseDrawDay() {
   ctx.fillStyle = '#cbb';
   ctx.font = '12px monospace';
   wrapText(
-    (N.boss ? 'BOSS「' + (N.boss === 'hive' ? '巢母' : '巨口') + '」會在你當時所在的房間現身。' : '') +
+    (N.boss ? 'BOSS「' + (N.boss === 'hive' ? '巢母' : '巨口') + '」會在你當時面對的方向現身。' : '') +
       (N.dark ? '開局全屋沒電，只能靠手電筒和撿到的保險絲。' : '') +
       '夜晚 ' +
       N.dur +
-      ' 秒。怪會找最弱的入口；進了別間的怪會從走廊追過來。',
+      ' 秒。怪會找最弱的入口；沒看著的方向，怪會走到你身邊從背後打你。',
     32,
     334,
     240,

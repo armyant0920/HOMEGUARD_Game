@@ -991,6 +991,62 @@ const ASPR = {};
         for (let k = 0; k < 5; k++) rectf(b, ox - 12 + k * 6, gy - 6 - (k % 2) * 4, 4, 3, 8);
       }),
     ];
+    // 教堂長椅：有高椅背，從後面看是一整面木板
+    P.pew = [
+      one(92, 46, (b, ox, gy) => {
+        rectf(b, ox - 39, gy - 31, 78, 31, 1);
+        rectf(b, ox - 38, gy - 30, 76, 29, 2);
+        rectf(b, ox - 38, gy - 30, 76, 3, 4);
+        rectf(b, ox - 38, gy - 14, 76, 1, 1);
+        for (let k = 0; k < 4; k++) rectf(b, ox - 30 + k * 20, gy - 25, 1, 9, 3);
+        rectf(b, ox - 41, gy - 35, 5, 35, 1);
+        rectf(b, ox - 40, gy - 34, 3, 33, 3);
+        rectf(b, ox + 36, gy - 35, 5, 35, 1);
+        rectf(b, ox + 37, gy - 34, 3, 33, 3);
+      }),
+      one(92, 46, (b, ox, gy) => {
+        rectf(b, ox - 36, gy - 9, 40, 8, 1);
+        rectf(b, ox - 35, gy - 8, 38, 6, 2);
+        rectf(b, ox + 10, gy - 6, 24, 5, 1);
+        rectf(b, ox + 11, gy - 5, 22, 3, 3);
+        for (let k = 0; k < 6; k++) rectf(b, ox - 28 + k * 10, gy - 12 - (k % 3) * 3, 5, 3, 3);
+      }),
+    ];
+    // 貨架：鐵架上三層商品
+    P.rack = [
+      one(64, 64, (b, ox, gy) => {
+        rectf(b, ox - 25, gy - 52, 50, 52, 1);
+        rectf(b, ox - 24, gy - 51, 48, 50, 12);
+        for (let r = 0; r < 3; r++) {
+          const sy = gy - 49 + r * 16;
+          rectf(b, ox - 23, sy + 12, 46, 2, 14);
+          for (let k = 0; k < 7; k++) {
+            const hh = 7 + ((k * 5 + r * 3) % 5);
+            rectf(b, ox - 22 + k * 6.5, sy + 12 - hh, 5, hh, [6, 10, 9, 7, 15, 11, 5][(k + r * 2) % 7]);
+            rectf(b, ox - 22 + k * 6.5, sy + 12 - hh, 5, 1, 9);
+          }
+        }
+        rectf(b, ox - 25, gy - 52, 2, 52, 14);
+        rectf(b, ox + 23, gy - 52, 2, 52, 14);
+      }),
+      one(64, 64, (b, ox, gy) => {
+        rectf(b, ox - 26, gy - 10, 52, 9, 1);
+        rectf(b, ox - 25, gy - 9, 50, 7, 12);
+        rectf(b, ox - 25, gy - 9, 50, 1, 14);
+        for (let k = 0; k < 8; k++) rectf(b, ox - 24 + k * 6, gy - 13 - (k % 3) * 2, 4, 4, [6, 10, 9, 7][k % 4]);
+      }),
+    ];
+    // 滅火器
+    P.ext = [
+      one(20, 34, (b, ox, gy) => {
+        PX.sCaps(b, ox, gy - 18, ox, gy - 4, 4.6, 4.6, 5);
+        rectf(b, ox - 3, gy - 15, 6, 5, 9);
+        rectf(b, ox - 2, gy - 26, 4, 4, 12);
+        rectf(b, ox - 5, gy - 28, 9, 2, 1);
+        rectf(b, ox + 3, gy - 27, 4, 1, 13);
+        rectf(b, ox + 6, gy - 27, 1, 8, 1);
+      }),
+    ];
     ASPR.prop = P;
   }
   /* ---------- 組裝 ---------- */

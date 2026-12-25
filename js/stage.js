@@ -49,6 +49,19 @@ const DECOR_TYPES = {
   frame: { name: '小畫框（可打破）', w: 22, brk: { x: 2, y: 62, w: 18, h: 22 } },
   clock: { name: '掛鐘（可打破）', w: 22, brk: { x: 0, y: 55, w: 22, h: 22 } },
   poster: { name: '海報（可打破）', w: 24, brk: { x: 0, y: 60, w: 24, h: 34 } },
+  fridge: { name: '冷飲冰箱', w: 54 },
+  magrack: { name: '雜誌架', w: 40 },
+  counter: { name: '櫃台與收銀機', w: 66 },
+  vending: { name: '販賣機', w: 40 },
+  statue: { name: '聖母像', w: 32 },
+  cross: { name: '十字架', w: 26 },
+  candles: { name: '燭台', w: 26 },
+  altar: { name: '祭壇', w: 70 },
+  boiler: { name: '鍋爐', w: 52 },
+  tires: { name: '輪胎堆', w: 46 },
+  toolboard: { name: '工具牆', w: 58 },
+  mapboard: { name: '路線圖', w: 48 },
+  medcab: { name: '藥品櫃', w: 44 },
 };
 
 /* 把一個場景整理成固定的格式：入口一律是物件並且有 id，缺的欄位補上預設值。

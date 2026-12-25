@@ -254,10 +254,10 @@ function runHouse(noise, react) {
         } else if (A.hearts <= 3) {
           HS.ap--;
           A.hearts = Math.min(A.maxHearts, A.hearts + D.rest);
-        } else if (!HS.rooms[0].turret && sc >= D.turret[0]) {
-          HS.ap--;
+        } else if (HS.rooms.some(r => r.i !== 1 && !r.turret) && sc >= D.turret[0]) {
+          HS.ap--; // 先在兩側架砲塔顧背後
           A.scrap -= D.turret[0];
-          HS.rooms[0].turret = 1;
+          HS.rooms.find(r => r.i !== 1 && !r.turret).turret = 1;
         } else if (weak) {
           HS.ap--;
           A.scrap -= D.upgrade[weak.lvl];
@@ -283,14 +283,17 @@ function runHouse(noise, react) {
     if (state !== 'arena') break;
     if (A.phase === 'wave') {
       nailCd -= DT;
-      const here = aFoes().filter(m => m.st !== 'enter').length;
-      if (!here && !A.hive) {
+      const here = aFoes().filter(m => m.st !== 'enter').length,
+        hereNear = Math.max(0, ...aFoes().map(m => m.z / AR.atkZ)),
+        danger = HS.rooms.filter(r => r.i !== HS.cur && (r.near || 0) > 0.55 && r.near > hereNear).sort((a, b) => b.near - a.near)[0];
+      if (danger) houseGo(danger.i); // 背後的怪比眼前的更近：轉身
+      else if (!here && !A.hive) {
         const other = HS.rooms
           .filter(r => r.i !== HS.cur)
           .map(r => ({ r, n: r.store.mons.filter(m => m.st !== 'dead').length }))
           .sort((a, b) => b.n - a.n)[0];
-        if (other.n > 0 && !HS.migr.length) houseGo(other.r.i);
-        else if (nailCd <= 0 && HS.planks > 0) {
+        if (other.n > 0) houseGo(other.r.i);
+        else if (nailCd <= 0 && A.scrap >= AR_H.ent.nailCost + 4) {
           const E = HS.rooms[HS.cur].ents.find(e => e.open || (e.n && e.hp < e.maxHp * 0.5));
           if (E) {
             const R = hRect(E);

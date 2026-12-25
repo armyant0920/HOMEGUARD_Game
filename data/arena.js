@@ -6,19 +6,24 @@ HG_DATA.arena={
      knock 擊退（z 單位）｜stun 硬直秒數｜crit 爆頭倍率｜radius 範圍（畫面像素，散彈）｜near 貼臉加成：傷害與擊退從 [遠,近] 內插
      pierce 貫穿｜slow 每發緩速｜heat 連射擴散上限(px) */
   weapons:{
-    pistol :{name:'手槍',  dmg:2.6,rate:0.16, mag:12,reload:0.9, reserve:-1, knock:0.035,stun:0.14,crit:2.2,kick:0.5},
+    pistol :{name:'手槍',  dmg:2.3,rate:0.16, mag:12,reload:0.9, reserve:-1, knock:0.035,stun:0.14,crit:2.2,kick:0.5},
     shotgun:{name:'散彈槍',dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:30,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],   // nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿
       kick:1.6,gib:true},
-    smg    :{name:'衝鋒槍',dmg:1.7,rate:0.062,mag:36,reload:1.3, reserve:216,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
-    magnum :{name:'麥格農',dmg:10.5,  rate:0.5,  mag:6, reload:1.5, reserve:30, knock:0.15,stun:0.4, crit:2.0,pierce:true,kick:1.25},
+    smg    :{name:'衝鋒槍',dmg:1.7,rate:0.062,mag:36,reload:0.95, reserve:216,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
+    magnum :{name:'麥格農',dmg:10.5,  rate:0.5,  mag:6, reload:1.5, reserve:36, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
+       knock:0.15,stun:0.4, crit:2.0,pierce:true,kick:1.25},
   },
   weaponOrder:['pistol','shotgun','smg','magnum'],
+  /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
+     dark＝黑暗（場景本來就暗、停電、熄燈）時：spd 怪的速度倍率；blind＝準心不再變色提示打不打得到 */
+  holster:1.8,
+  dark:{spd:1.3,blind:true},
   shove:{cd:3,minZ:0.68,knock:0.3,stun:0.75,dmg:1},
   molotov:{start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
   /* 怪物：hp｜spd 每秒前進的 z｜dmg 攻擊扣幾心｜kb 擊退抗性(1 正常)｜hw/h 判定框(造型像素，半寬/高)｜score */
   monsters:{
     shambler:{name:'遊蕩者',hp:10,spd:0.09, dmg:1,kb:1,  hw:9, h:52,score:10,scrap:1},
-    runner  :{name:'衝刺者',hp:5, spd:0.2,  dmg:1,kb:1.3,hw:7, h:54,score:15,scrap:1,leapZ:0.5,zig:0.5,leapWind:0.45,leapTime:0.6},   // leapWind＝起跳前蹲下蓄力的秒數；leapTime＝滯空秒數
+    runner  :{ambush:0.5,name:'衝刺者',hp:5, spd:0.2,  dmg:1,kb:1.3,hw:7, h:54,score:15,scrap:1,leapZ:0.5,zig:0.5,leapWind:0.45,leapTime:0.6},   // leapWind＝起跳前蹲下蓄力的秒數；leapTime＝滯空秒數
     crawler :{name:'爬行者',hp:3, spd:0.27, dmg:1,kb:1.4,hw:15,h:16,score:8,scrap:0.5},
     spitter :{name:'吐酸者',hp:9, spd:0.075,dmg:1,kb:1,  hw:9, h:56,score:20,scrap:2,holdZ:0.4,spitEvery:4.2},
     bloater :{name:'膨脹者',hp:12,spd:0.06, dmg:2,kb:0.6,hw:17,h:50,score:20,scrap:2,boom:{ru:0.34,rz:0.2,dmg:9}},
@@ -47,8 +52,10 @@ HG_DATA.arena={
      眼睛平常閉著（傷害 ×closedMul）；每打斷 stunEvery 根觸手，牠會痛得睜眼 stun 秒（傷害 ×openMul）。 */
   hive:{hp:420,closedMul:0.12,openMul:1.6,stunEvery:4,stun:5,tentacles:[3,5],tentacleEvery:[3.2,2.0],spikeEvery:[6.5,4],addEvery:9},
   /* 場景物件：cover 掩體（可打爛）｜barrel 油桶（打爆：範圍傷害＋留下火）｜crate 物資箱（搜索目標）｜gen 發電機（護衛目標，怪會去打它） */
-  props:{exit:{hp:160,hw:25,h:88},cover:{hp:40,hw:27,h:24},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30},lamp:{hp:1,hw:8,h:14,hang:true,boom:{ru:0.26,rz:0.2,dmg:11,fire:1.6}}},
-  /* lamp＝吊在天花板的油燈：射它會砸下來，砸到的範圍受傷並起火（hang＝掛在空中，位置的 u、z 是它正下方的地面）
+  props:{exit:{hp:160,hw:25,h:88},cover:{hp:40,hw:27,h:24,cover:true},pew:{hp:55,hw:34,h:30,cover:true},rack:{hp:30,hw:22,h:50,cover:true},ext:{hp:1,hw:5,h:26,freeze:{ru:0.36,rz:0.28,t:3.5}},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30},lamp:{hp:1,hw:8,h:14,hang:true,boom:{ru:0.3,rz:0.22,dmg:16,fire:0}}},
+  /* cover（翻倒的桌子）、pew（長椅）、rack（貨架）＝掩體：掩體射手躲在後面探頭，衝刺者會先躲著再撲出來（cover:true）
+     ext＝滅火器：射爆後範圍內的怪結冰 t 秒，不能動、也不會攻擊
+     lamp＝吊在天花板的油燈：射它會砸下來，砸到的範圍受傷並起火（hang＝掛在空中，位置的 u、z 是它正下方的地面）
      twists＝波次異變：群戰第 3 波起、路線較深的節點，每波有機率抽一個。chance＝各模式的機率
        blackout 停電｜fog 濃霧（遠處的怪看不清楚）｜frenzy 狂暴（怪更快 spd 倍，分數 score 倍）
      arenaScenes＝群戰一局會經過幾個場景（每 2 波換一個） */
@@ -65,7 +72,7 @@ HG_DATA.arena={
      survive 撐過 time 秒｜breakout 打爛封住出口的木板｜hunt 殺掉首領（leader：依深度選的怪種與血量倍率） */
   goals:{survive:{time:[40,6]},hunt:{appear:5,hpMul:5,deep:{from:4,kind:'brute',hpMul:2.2},kind:'spitter'},endlessRate:[1.5,0.11]},   // endlessRate＝每 1 成本隔幾秒＝[0]-[1]×排數
   /* 菁英詞綴（路線的菁英節點）：血量 ×hpMul、零件 ×scrapMul */
-  elite:{chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形'}},
+  elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形'}},
   /* 場景主題：各地點的配色、入口、有沒有燈、擺哪些物件。props＝[種類,u,z] */
   /* 場景。可以用 editor.html 的「場景」分頁用拖的編輯。
      wall(5 色，由暗到亮) / wains 腰牆(3) / floor(4) / rug 地毯(2 色，null＝沒有) / curtain 窗簾
@@ -73,21 +80,22 @@ HG_DATA.arena={
      dark：0–1，這個場景本來就多暗
      ents：入口。type 與位置的意義見 js/stage.js 的 ENT_TYPES；開在後牆的用 x（畫面像素 0–480），開在房間中間的用 u(-1..1)、z(0 遠..1 近)
            door 門｜window 窗｜vent 通風口｜hatch 地板暗門｜hole 天花板破洞｜side 側門（side:-1 左、1 右）
-     decor：牆上的裝飾 [種類, 左邊緣 x]；畫、畫框、掛鐘、海報可以打破掉補給
-     props：場上的物件 [種類, u, z]（cover 掩體、barrel 油桶）
+     windowStyle:'stained'＝窗戶畫成彩繪玻璃
+     decor：牆上的裝飾 [種類, 左邊緣 x]（種類見 js/stage.js 的 DECOR_TYPES）；畫、畫框、掛鐘、海報可以打破掉補給
+     props：場上的物件 [種類, u, z]（cover 翻倒的桌子、pew 長椅、rack 貨架、barrel 油桶、ext 滅火器、lamp 吊燈）
      reserved：保留給特定模式（守家的三個房間），不會被路線與群戰隨機抽到 */
   stages:{
     h_living :{name:'客廳',reserved:true,wall:['#171b2a','#1c2134','#20263a','#252c44','#2c3550'],wains:['#2a2430','#4a4050','#241f2a'],floor:['#2a1f1c','#33261f','#3b2c23','#443227'],rug:['#3a1620','#4e1e2a'],curtain:'#4a1c26',wallStyle:'paper',floorStyle:'wood',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349}],decor:[['shelf',16],['cabinet',396],['picture',160],['frame',274],['clock',377]],props:[['cover',-0.5,0.36]]},
     h_bed    :{name:'臥室',reserved:true,wall:['#1c1626','#221a2e','#281f36','#30263f','#3e3050'],wains:['#2a2230','#4a3c52','#221c28'],floor:['#241c22','#2c2229','#342930','#3d3038'],rug:['#2a1a3a','#3a2650'],curtain:'#3a2a5a',wallStyle:'paper',floorStyle:'wood',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'vent',type:'vent',x:297}],decor:[['shelf',16],['shelf',318],['cabinet',396],['picture',160],['frame',274]],props:[]},
     h_kitchen:{name:'廚房',reserved:true,wall:['#141c1a','#19231f','#1e2a25','#24322c','#2e4038'],wains:['#222a26','#3c4a42','#1c2420'],floor:['#1c2220','#232a27','#2a322e','#313a35'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'vent',type:'vent',x:297}],decor:[['shelf',96],['cabinet',396],['picture',160],['clock',377]],props:[['barrel',0.55,0.5]]},
     house    :{name:'民宅',wall:['#171b2a','#1c2134','#20263a','#252c44','#2c3550'],wains:['#2a2430','#4a4050','#241f2a'],floor:['#2a1f1c','#33261f','#3b2c23','#443227'],rug:['#3a1620','#4e1e2a'],curtain:'#4a1c26',wallStyle:'paper',floorStyle:'wood',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'vent',type:'vent',x:297}],decor:[['shelf',16],['cabinet',396],['picture',160],['frame',274],['clock',377]],props:[['cover',-0.5,0.36],['barrel',0.62,0.5],['lamp',0.2,0.42]]},
-    store    :{name:'便利商店',wall:['#1a1e1c','#20261f','#262d25','#2c352b','#38442f'],wains:['#2c2c26','#4a4a40','#24241e'],floor:['#22241f','#2a2c26','#32342c','#3a3c33'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'sideR',type:'side',side:1,z:0.42}],decor:[['shelf',16],['poster',170],['frame',274],['clock',377],['locker',410]],props:[['cover',-0.45,0.34],['cover',0.5,0.4],['barrel',0.0,0.55]]},
-    gas      :{name:'加油站',wall:['#201a16','#2a2019','#33271d','#3c2e22','#4a3828'],wains:['#2a2622','#4a443c','#221e1a'],floor:['#1e1e20','#252528','#2d2d31','#35353a'],rug:null,curtain:'#5a3a1a',wallStyle:'brick',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'winR',type:'window',x:349},{id:'hatch',type:'hatch',u:-0.42,z:0.44}],decor:[['locker',30],['pipes',96],['poster',170],['clock',377],['crates',410]],props:[['barrel',-0.55,0.4],['barrel',-0.4,0.5],['barrel',0.6,0.56],['cover',0.3,0.36]]},
-    church   :{name:'教堂',wall:['#19151c','#201a22','#271f29','#2e2531','#3c3040'],wains:['#2a2228','#4a3c44','#221c20'],floor:['#231c1c','#2b2222','#332929','#3c3030'],rug:['#3a1014','#521820'],curtain:'#3a1a3a',wallStyle:'paper',floorStyle:'wood',dark:0.55,ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'hole',type:'hole',u:0.3,z:0.4}],decor:[['shelf',16],['cabinet',396],['picture',160],['frame',274]],props:[['cover',-0.55,0.38],['cover',0.55,0.38],['lamp',-0.3,0.45],['lamp',0.0,0.3]]},
-    basement :{name:'地下室',wall:['#121416','#17191c','#1c1f22','#22262a','#2a3036'],wains:['#1c1e20','#34383c','#16181a'],floor:['#18191b','#1e2022','#242629','#2a2d30'],rug:null,curtain:'#22262a',wallStyle:'brick',floorStyle:'concrete',dark:0.85,ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'winL',type:'window',x:123},{id:'hatch',type:'hatch',u:0.35,z:0.5}],decor:[['pipes',20],['crates',330],['locker',400],['poster',170]],props:[['barrel',0.5,0.45],['cover',-0.4,0.4]]},
-    warehouse:{name:'倉庫',wall:['#15171a','#1b1e22','#21252a','#282d33','#343a42'],wains:['#22262a','#3c424a','#1a1d20'],floor:['#1a1b1d','#202224','#27292c','#2e3134'],rug:null,curtain:'#2a3038',wallStyle:'concrete',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'sideL',type:'side',side:-1,z:0.38},{id:'sideR',type:'side',side:1,z:0.5},{id:'hole',type:'hole',u:-0.3,z:0.36}],decor:[['crates',40],['locker',110],['pipes',300],['poster',170],['crates',400]],props:[['cover',-0.5,0.4],['cover',0.45,0.34],['barrel',0.1,0.5],['barrel',-0.2,0.6],['lamp',0.4,0.5]]},
-    subway   :{name:'地鐵站',wall:['#16201f','#1b2827','#21302f','#283a38','#35504c'],wains:['#20302e','#3a5450','#182422'],floor:['#191c1c','#202424','#282d2d','#303636'],rug:null,curtain:'#2a4440',wallStyle:'tile',floorStyle:'tile',dark:0.3,ents:[{id:'doorL',type:'door',x:110},{id:'doorR',type:'door',x:370},{id:'vent',type:'vent',x:240},{id:'hatch',type:'hatch',u:0.0,z:0.4},{id:'hatch2',type:'hatch',u:-0.6,z:0.3}],decor:[['poster',170],['poster',290],['clock',229],['locker',20],['pipes',410]],props:[['cover',0.5,0.36],['barrel',-0.35,0.52],['lamp',0.3,0.5]]},
-    hospital :{name:'醫院',wall:['#1c2226','#232b30','#2a343a','#323e45','#42525a'],wains:['#283238','#46565e','#1e262a'],floor:['#20262a','#283036','#303a40','#3a454c'],rug:null,curtain:'#3a5a6a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'sideL',type:'side',side:-1,z:0.45},{id:'hole',type:'hole',u:0.45,z:0.42},{id:'vent',type:'vent',x:150}],decor:[['locker',20],['locker',70],['clock',180],['poster',285],['cabinet',396]],props:[['cover',-0.3,0.36],['cover',0.55,0.44],['lamp',-0.1,0.5]]},
+    store    :{name:'便利商店',wall:['#1a1e1c','#20261f','#262d25','#2c352b','#38442f'],wains:['#2c2c26','#4a4a40','#24241e'],floor:['#22241f','#2a2c26','#32342c','#3a3c33'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'vent',type:'vent',x:180},{id:'sideR',type:'side',side:1,z:0.42}],decor:[['fridge',14],['fridge',72],['magrack',136],['poster',274],['clock',300],['counter',410]],props:[['rack',-0.5,0.36],['rack',0.05,0.44],['rack',0.52,0.36],['ext',0.8,0.3],['lamp',-0.2,0.52]]},
+    gas      :{name:'加油站',wall:['#201a16','#2a2019','#33271d','#3c2e22','#4a3828'],wains:['#2a2622','#4a443c','#221e1a'],floor:['#1e1e20','#252528','#2d2d31','#35353a'],rug:null,curtain:'#5a3a1a',wallStyle:'brick',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'winR',type:'window',x:349},{id:'hatch',type:'hatch',u:-0.42,z:0.44}],decor:[['locker',16],['toolboard',70],['tires',136],['poster',274],['vending',400]],props:[['barrel',-0.55,0.4],['barrel',-0.4,0.5],['barrel',0.6,0.56],['cover',0.3,0.36],['ext',0.85,0.34]]},
+    church   :{name:'教堂',wall:['#19151c','#201a22','#271f29','#2e2531','#3c3040'],wains:['#2a2228','#4a3c44','#221c20'],floor:['#231c1c','#2b2222','#332929','#3c3030'],rug:['#3a1014','#521820'],curtain:'#3a1a3a',wallStyle:'paper',floorStyle:'wood',windowStyle:'stained',dark:0.55,ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'hole',type:'hole',u:0.3,z:0.4}],decor:[['candles',36],['candles',70],['statue',166],['cross',278],['altar',396]],props:[['pew',-0.45,0.3],['pew',0.45,0.3],['pew',-0.5,0.48],['pew',0.5,0.48],['lamp',-0.3,0.45],['lamp',0.0,0.3]]},
+    basement :{name:'地下室',wall:['#121416','#17191c','#1c1f22','#22262a','#2a3036'],wains:['#1c1e20','#34383c','#16181a'],floor:['#18191b','#1e2022','#242629','#2a2d30'],rug:null,curtain:'#22262a',wallStyle:'brick',floorStyle:'concrete',dark:0.85,ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'vent2',type:'vent',x:140},{id:'hatch',type:'hatch',u:0.35,z:0.5}],decor:[['pipes',20],['boiler',160],['crates',330],['locker',400]],props:[['barrel',0.5,0.45],['cover',-0.4,0.4],['ext',-0.8,0.32]]},
+    warehouse:{name:'倉庫',wall:['#15171a','#1b1e22','#21252a','#282d33','#343a42'],wains:['#22262a','#3c424a','#1a1d20'],floor:['#1a1b1d','#202224','#27292c','#2e3134'],rug:null,curtain:'#2a3038',wallStyle:'concrete',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'sideL',type:'side',side:-1,z:0.38},{id:'sideR',type:'side',side:1,z:0.5},{id:'hole',type:'hole',u:-0.3,z:0.36}],decor:[['crates',40],['locker',110],['pipes',300],['crates',400]],props:[['rack',-0.5,0.4],['cover',0.45,0.34],['barrel',0.1,0.5],['barrel',-0.2,0.6],['ext',0.85,0.4],['lamp',0.4,0.5]]},
+    subway   :{name:'地鐵站',wall:['#16201f','#1b2827','#21302f','#283a38','#35504c'],wains:['#20302e','#3a5450','#182422'],floor:['#191c1c','#202424','#282d2d','#303636'],rug:null,curtain:'#2a4440',wallStyle:'tile',floorStyle:'tile',dark:0.3,ents:[{id:'doorL',type:'door',x:110},{id:'doorR',type:'door',x:370},{id:'vent',type:'vent',x:240},{id:'hatch',type:'hatch',u:0.0,z:0.4},{id:'hatch2',type:'hatch',u:-0.6,z:0.3}],decor:[['vending',20],['mapboard',160],['clock',229],['poster',290],['pipes',416]],props:[['pew',0.5,0.36],['pew',-0.5,0.5],['barrel',-0.2,0.6],['ext',0.85,0.3],['lamp',0.3,0.5]]},
+    hospital :{name:'醫院',wall:['#1c2226','#232b30','#2a343a','#323e45','#42525a'],wains:['#283238','#46565e','#1e262a'],floor:['#20262a','#283036','#303a40','#3a454c'],rug:null,curtain:'#3a5a6a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'sideL',type:'side',side:-1,z:0.45},{id:'hole',type:'hole',u:0.45,z:0.42},{id:'vent',type:'vent',x:150}],decor:[['medcab',20],['medcab',70],['clock',180],['poster',285],['vending',410]],props:[['cover',-0.3,0.36],['cover',0.55,0.44],['ext',-0.85,0.34],['lamp',-0.1,0.5]]},
   },
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
   /* 波與波之間三選一 */

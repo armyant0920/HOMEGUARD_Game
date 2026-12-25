@@ -21,7 +21,8 @@ const STAGE_FORMAT = [
   '  每個入口的 id 不能重複。開在房間中間的入口（hatch、hole、side）怪一出來就很近，一個場景放 1–2 個就夠。',
   '裝飾種類：shelf 書櫃、cabinet 矮櫃與燈、locker 鐵櫃、pipes 水管、crates 木箱堆、picture 畫、frame 小畫框、clock 掛鐘、poster 海報。',
   '  後四種可以被打破並掉補給。裝飾不要和窗、門重疊。',
-  '物件種類：cover 掩體（掩體射手會躲在後面）、barrel 油桶（射爆）、lamp 吊燈（射下來砸怪並起火）。z 建議 0.3–0.6。',
+  '物件種類：cover 翻倒的桌子、pew 長椅、rack 貨架（三種都是掩體：掩體射手躲在後面，衝刺者會先躲再撲出來）、',
+  '  barrel 油桶（射爆、起火）、ext 滅火器（射爆後附近的怪結冰）、lamp 吊燈（射下來砸怪）。z 建議 0.3–0.6。',
 ].join('\n');
 const STAGE_KEY = 'homeguard:stages';
 const STG = {
@@ -278,7 +279,7 @@ function stgPanel() {
       };
     });
 }
-const STG_PROP_NAMES = { cover: '掩體', barrel: '油桶', lamp: '吊燈' };
+const STG_PROP_NAMES = { cover: '翻倒的桌子', pew: '長椅', rack: '貨架', barrel: '油桶', ext: '滅火器', lamp: '吊燈' };
 /* 套用一個改動，然後重畫。light＝只重畫預覽（拖滑桿、選顏色時不重建右邊的表單） */
 function stgEdit(fn, light) {
   fn();

@@ -337,6 +337,8 @@ function aMkMon(kind, at, stage) {
     zig: rand(0, 6.28),
     air: 0,
     c: 0,
+    ambush: Math.random() < (M.ambush || 0), // 會不會先躲到掩體後面（衝刺者）
+    frozen: 0,
     leapt: !!T.enter, // 從房間中間冒出來的怪已經很近了，不再飛撲
     charged: false,
     spitT: M.spitEvery ? rand(1.2, 2.4) : 0,
@@ -347,13 +349,16 @@ function aMkMon(kind, at, stage) {
     cover: null,
     spdMul: 1,
   };
-  if (A.enc.elite && !M.part && !big && Math.random() < AR.elite.chance) {
+  // 菁英：菁英節點機率高；其他場合從第 3 波起偶爾出現
+  const eliteChance = A.enc.elite ? AR.elite.chance : A.wave >= 2 ? AR.elite.base : 0;
+  if (!M.part && !big && Math.random() < eliteChance) {
     const ks = Object.keys(AR.elite.affixes);
     m.elite = ks[(Math.random() * ks.length) | 0];
     m.hp = m.maxHp = M.hp * AR.elite.hpMul;
     if (m.elite === 'frenzy') m.spdMul = 1.5;
   }
   if (A.twist === 'frenzy' && !M.part && !big) m.spdMul *= AR.twists.kinds.frenzy.spd;
+  m.spd0 = m.spdMul; // 不含黑暗加成的速度倍率
   if (kind === 'climber') {
     if (E.type === 'window') {
       m.st = 'wallup';
@@ -516,6 +521,20 @@ function aKill(m, o) {
     for (const o2 of A.mons) if (o2 !== m && o2.st !== 'dead') aHit(o2, 99, { w: 'boss', gib: true, raw: true });
   }
 }
+const aFreeCover = () => A.props.find(p => p.P.cover && !p.dead && !p.occ);
+/* 滅火器噴開：範圍內的怪結冰 F.t 秒 */
+function aFreezeAt(u, z, F) {
+  const p = aProj(u, z);
+  A.fx.push({ kind: 'pop', x: p.x, y: p.y - 14 * p.s, r: 90 * p.s, t: 0, life: 0.5, c: '#bfe8ff' });
+  aDebris(p.x, p.y - 12 * p.s, 26, p.y, ['#e8f6ff', '#bfe8ff', '#8ac8f0']);
+  sfx.crack();
+  for (const m of A.mons)
+    if (m.st !== 'dead' && m.kind !== 'boss' && !m.M.part && Math.abs(m.u - u) <= F.ru && Math.abs(m.z - z) <= F.rz) {
+      m.frozen = F.t;
+      if (m.st === 'windup' || m.st === 'lwind' || m.st === 'c_wind' || m.st === 'spit') m.st = 'walk'; // 蓄力被打斷
+    }
+  aText(p.x, p.y - 30 * p.s, '結冰！', '#bfe8ff', true);
+}
 function aBoomAt(u, z, B, by, src) {
   const p = aProj(u, z);
   A.fx.push({ kind: 'boom', x: p.x, y: p.y - 20 * p.s, r: 70 * p.s, t: 0, life: 0.35 });
@@ -677,7 +696,7 @@ function aHitProp(p, dmg, by) {
     sfx.breach();
     A.ent[p.entId].open = 1;
     aGoalDone('出口打開了 — 走！');
-  } else if (p.kind === 'cover') {
+  } else if (p.P.cover) {
     aDebris(q.x, q.y - 12 * q.s, 18, q.y, ['#4a3626', '#7a5a3c', '#a8845a']);
     sfx.crack();
     for (const m of A.mons)
@@ -687,6 +706,8 @@ function aHitProp(p, dmg, by) {
       }
   } else if (p.kind === 'barrel') {
     p.boomT = 0.07;
+  } else if (p.P.freeze) {
+    aFreezeAt(p.u, p.z, p.P.freeze);
   } else if (p.kind === 'lamp') {
     p.boomT = p.fallT = 0.32; // 掉到地上才炸
     sfx.crack();
@@ -879,6 +900,7 @@ function aSwitch(k) {
   sfx.swap();
 }
 function aDmgFor(m, ht, w, base) {
+  if (w.heavyMul && (m.kind === 'boss' || m.kind === 'brute' || m.M.part || m.elite)) base *= w.heavyMul;
   if (m.kind === 'boss') return base * (ht.weak ? m.M.weakMul : m.M.bodyMul);
   return ht.crit && m.kind !== 'core' ? base * w.crit : base;
 }
@@ -1309,7 +1331,15 @@ function aBehave(m, dt) {
         m.st = 'walk';
         return;
       }
-      if (m.t <= 0) {
+      if (m.t <= 0 && m.kind === 'runner') {
+        m.cover.occ = null; // 伏擊的衝刺者：從掩體後面直接撲出來
+        m.cover = null;
+        m.ambush = false;
+        m.leapt = true;
+        m.st = 'lwind';
+        m.t = M.leapWind;
+        sfxAtA(m, 'alert');
+      } else if (m.t <= 0) {
         m.st = 'peek';
         m.t = M.peek;
         m.spat = false;
@@ -1330,6 +1360,19 @@ function aBehave(m, dt) {
   }
   // walk
   if (m.kind === 'runner') {
+    // 伏擊：有空的掩體就先躲到後面，等一下直接撲出來
+    if (m.ambush && !m.cover && !gen && m.z < 0.3) {
+      const c = aFreeCover();
+      if (c && c.z > m.z + 0.05) ((m.cover = c), (c.occ = m), (m.tu = c.u));
+      else m.ambush = false;
+    }
+    if (m.cover) {
+      steer(1.6);
+      const tz = m.cover.z - 0.045;
+      m.z = Math.min(tz, m.z + spd * dt);
+      if (m.z >= tz - 0.005 && Math.abs(m.u - m.tu) < 0.05) ((m.st = 'hide'), (m.t = rand(0.9, 1.8)));
+      return;
+    }
     m.zig += dt * 4.4;
     m.u = clamp(m.u + Math.cos(m.zig) * M.zig * dt, -0.9, 0.9);
     m.z += spd * dt;
@@ -1365,7 +1408,7 @@ function aBehave(m, dt) {
     m.z += spd * dt;
   } else if (m.kind === 'sniper') {
     if (!m.cover) {
-      const c = A.props.find(p => p.kind === 'cover' && !p.dead && !p.occ);
+      const c = aFreeCover();
       if (c && m.burn <= 0.2) {
         m.cover = c;
         c.occ = m;
@@ -1703,6 +1746,23 @@ function aUpdParticles(dt) {
 }
 /* 裝填（散彈是一發一發裝） */
 function aUpdReload(dt) {
+  // 收在身上的槍自己慢慢裝填
+  for (const k of A.owned) {
+    const s = A.ws[k],
+      w = aWdef(k);
+    if (k === A.weapon || s.mag >= w.mag || s.reserve === 0) {
+      s.hol = 0;
+      continue;
+    }
+    s.hol = (s.hol || 0) + dt;
+    const need = (w.shell ? w.reload * (w.mag - s.mag) : w.reload) * AR.holster;
+    if (s.hol >= need) {
+      const tk = s.reserve < 0 ? w.mag - s.mag : Math.min(w.mag - s.mag, s.reserve);
+      s.mag += tk;
+      if (s.reserve > 0) s.reserve -= tk;
+      s.hol = 0;
+    }
+  }
   if (A.reloading > 0) {
     A.reloading -= dt;
     if (A.reloading <= 0) {
@@ -1793,7 +1853,9 @@ function aUpdBarrels(dt) {
 }
 /* 每隻怪：擊退位移、行為 */
 function aUpdMonsters(dt) {
+  const dark = A.darkK > 0.5 ? AR.dark.spd : 1; // 黑暗中怪更快
   for (const m of A.mons) {
+    if (m.spd0 && !m.M.part && m.kind !== 'boss') m.spdMul = m.spd0 * dark;
     m.flash = Math.max(0, m.flash - dt);
     m.slow = Math.max(0, m.slow - dt * 0.45);
     m.burn = Math.max(0, m.burn - dt * 0.2);
@@ -1812,6 +1874,8 @@ function aUpdMonsters(dt) {
     }
     if (m.M.part) aPart(m, dt);
     else if (m.kind === 'boss' && m.st !== 'enter') aBoss(m, dt);
+    else if (m.frozen > 0)
+      m.frozen -= dt; // 結冰：站在原地
     else aBehave(m, dt);
   }
 }

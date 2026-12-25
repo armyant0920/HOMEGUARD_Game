@@ -126,7 +126,7 @@ function genWaves(d, type, stageId) {
     k =>
       d >= W.from[k] &&
       !(k === 'climber' && !aStageHasRole(S, 'win')) &&
-      !(k === 'sniper' && !(S.props || []).some(p => p[0] === 'cover')),
+      !(k === 'sniper' && !(S.props || []).some(p => AR.props[p[0]].cover)),
   );
   for (let w = 0; w < n; w++) {
     let budget = W.budget[0] + W.budget[1] * d + w * W.budget[2];
@@ -209,7 +209,7 @@ function enterNode(nd) {
           d >= WG.from[k] &&
           k !== 'brute' &&
           !(k === 'climber' && !aStageHasRole(S, 'win')) &&
-          !(k === 'sniper' && !(S.props || []).some(p => p[0] === 'cover')),
+          !(k === 'sniper' && !(S.props || []).some(p => AR.props[p[0]].cover)),
       ),
     };
     if (nd.variant === 'survive') enc.time = GL.survive.time[0] + GL.survive.time[1] * d;

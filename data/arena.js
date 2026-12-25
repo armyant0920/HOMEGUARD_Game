@@ -106,6 +106,29 @@ HG_DATA.arena={
     hospital :{name:'醫院',wall:['#1c2226','#232b30','#2a343a','#323e45','#42525a'],wains:['#283238','#46565e','#1e262a'],floor:['#20262a','#283036','#303a40','#3a454c'],rug:null,curtain:'#3a5a6a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'sideL',type:'side',side:-1,z:0.45},{id:'hole',type:'hole',u:0.45,z:0.42},{id:'vent',type:'vent',x:290},{id:'lift',type:'elevator',x:120}],decor:[['medcab',20],['clock',170],['poster',274],['vending',410]],props:[['cover',-0.3,0.36],['cover',0.55,0.44],['ext',-0.85,0.34],['lamp',-0.1,0.5]]},
   },
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
+  /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。
+     怪少而硬，打哪裡有差：頭＝高傷害｜腳＝變慢，累積到血量的 legBreak 就斷腿（速度 ×crippleSpd）｜手＝打斷牠正要出的那一下，累積到 armBreak 就廢手（攻擊有一半會落空）
+     scale＝[遠處, 貼臉] 的大小倍率｜maxAlive 同時最多幾隻｜hpMul / hp[怪種]＝血量倍率｜spdMul / spd[怪種]＝速度倍率
+     refill＝每波補多少備彈（比例）｜lootAmmo＝撿到彈藥補多少｜weapons＝覆寫武器數值（手槍子彈有限）
+     limbs.poise[武器][部位]＝這一槍累積多少硬直值，滿 1 就硬直 staggerT 秒並打斷動作；每秒消退 decay。散彈槍依距離從 far 到 near
+     limbs.knock[武器]＝擊退倍率
+     lurk＝潛伏者（這些怪種）：先躲到掩體後面再撲出來；被打到剩 lurkFlee 血以下而且硬直過，就逃出去，lurkBack 秒後從別的入口回來，最多逃 lurkRetreats 次 */
+  heavy:{
+    scale:[1.05,3.6],maxAlive:5,hpMul:5,dropChance:0.22,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
+    hp:{runner:2.5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
+    refill:0.2,lootAmmo:0.5,
+    weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,reserve:56,crit:2.2},shotgun:{reserve:18},smg:{reserve:144},magnum:{reserve:18}},
+    limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.4,armBreak:0.25,
+      poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.1,near:1.6},turret:{torso:0.3}},
+      knock:{pistol:0.2,smg:0.2,magnum:1,shotgun:1}},
+    lurk:['runner'],lurkFlee:0.7,lurkRetreats:2,lurkBack:[5,9],
+    waves:[
+      {name:'第 1 波 — 腳步聲',events:[{t:1,at:'door',k:'shambler',n:3,gap:4},{t:6,at:'winL',k:'shambler',n:1,gap:1}]},
+      {name:'第 2 波 — 有東西躲著',events:[{t:1,at:'door',k:'shambler',n:4,gap:4},{t:5,at:'winR',k:'runner',n:1,gap:1},{t:12,at:'winL',k:'shambler',n:1,gap:1}]},
+      {name:'第 3 波 — 四面',events:[{t:1,at:'door',k:'shambler',n:4,gap:5},{t:4,at:'vent',k:'crawler',n:3,gap:3},{t:10,at:'winL',k:'spitter',n:1,gap:1},{t:13,at:'winR',k:'runner',n:2,gap:7}]},
+      {name:'第 4 波 — 圍上來',events:[{t:1,at:'door',k:'shambler',n:6,gap:4},{t:5,at:'winL',k:'runner',n:2,gap:8},{t:9,at:'door',k:'bloater',n:1,gap:1},{t:16,at:'winR',k:'sniper',n:1,gap:1},{t:20,at:'vent',k:'crawler',n:2,gap:2}]},
+      {name:'第 5 波 — 最後',events:[{t:1,at:'door',k:'shambler',n:6,gap:4},{t:3,at:'vent',k:'crawler',n:3,gap:4},{t:8,at:'winL',k:'runner',n:3,gap:7},{t:14,at:'door',k:'brute',n:1,gap:1},{t:22,at:'winR',k:'spitter',n:1,gap:1}]},
+    ]},
   /* 波與波之間三選一 */
   perks:{
     shotgun:{name:'散彈槍',desc:'貼臉一群怪時最強：範圍傷害，越近越痛，把怪轟飛。',weapon:'shotgun'},

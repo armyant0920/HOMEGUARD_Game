@@ -80,7 +80,9 @@ function drawCross() {
 
 /* ---------------- 標題 ---------------- */
 function titleChips() {
-  return GAME_MODES.map((m, i) => ({ x: W / 2 - 326 + i * 220, y: 300, w: 212, h: 34, mode: m }));
+  const n = GAME_MODES.length,
+    w = Math.min(212, (W - 40) / n - 8);
+  return GAME_MODES.map((m, i) => ({ x: W / 2 - (n * (w + 8)) / 2 + 4 + i * (w + 8), y: 300, w, h: 34, mode: m }));
 }
 /* 回傳 true＝點到選項（不要開始遊戲） */
 function titleClick(mx, my) {
@@ -107,7 +109,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v18', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v19', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -162,6 +164,7 @@ const HELP = [
   '• 守家：沒看著的方向，怪會先拆砲塔、再殺倖存者、最後打你。邊緣的紅條越長牠們越近（要開感應器）。',
   '• 守家：每個活著的倖存者讓你白天多 1 個行動。Z 感應器、X 探照燈、C 通電鐵網都耗電，可以個別關掉省電。',
   '• 燈和砲塔都耗電。黑暗中怪更快，準心也不會變色提示。',
+  '• 圍困模式：打頭最痛、打腳變慢到斷腿、打舉起的手可以打斷。麥格農幾乎一槍硬直，散彈貼臉才有用。子彈有限。',
   '• B 可以標記「這一刻」，之後下載遊玩紀錄時會留在裡面。M 靜音。',
 ];
 function pauseSummary() {

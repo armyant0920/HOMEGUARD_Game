@@ -8,8 +8,14 @@ const aPick = list => list[(Math.random() * list.length) | 0];
 const aMouse = () => ({ x: G.mouse.x / 2, y: G.mouse.y / 2 });
 const aAlive = () => A.mons.filter(m => m.st !== 'dead');
 const aFoes = () => A.mons.filter(m => m.st !== 'dead' && !m.M.part); // 不含巢母的身體部位
+/* 武器的基本數值（套用規則的覆寫，不含這一局的強化） */
+function aWbase(k) {
+  const o = A && A.rules && A.rules.weapons && A.rules.weapons[k];
+  return o ? Object.assign({}, AR.weapons[k], o) : AR.weapons[k];
+}
+const aMaxAlive = () => (A.rules && A.rules.maxAlive) || AR.maxAlive;
 function aWdef(k) {
-  const w = Object.assign({}, AR.weapons[k || A.weapon]);
+  const w = Object.assign({}, aWbase(k || A.weapon));
   w.mag = Math.ceil(w.mag * A.mod.mag);
   w.reload *= A.mod.reload;
   w.dmg *= A.mod.dmg;
@@ -32,10 +38,11 @@ function aWdef(k) {
 function aNewRun(mode, hooks) {
   if (!ASPR.shambler) PX.buildMonsters();
   const ws = {};
-  for (const k of AR.weaponOrder) ws[k] = { mag: AR.weapons[k].mag, reserve: AR.weapons[k].reserve };
+  for (const k of AR.weaponOrder) ws[k] = { mag: aWbase(k).mag, reserve: aWbase(k).reserve };
   A = {
     mode,
     hooks: hooks || {},
+    rules: (hooks && hooks.rules) || null, // 慢節奏之類的整套規則（data 的 heavy）；null＝一般
     ui: Object.assign({ winTitle: '守住了' }, hooks && hooks.ui),
     room: null,
     phase: 'idle',
@@ -92,6 +99,9 @@ function aNewRun(mode, hooks) {
     ent: {},
   };
   G.mode = mode;
+  const R = A.rules;
+  aSetScale(R && R.scale ? R.scale[0] : 0.45, R && R.scale ? R.scale[1] : 1.8);
+  for (const k of AR.weaponOrder) ((A.ws[k].mag = aWbase(k).mag), (A.ws[k].reserve = aWbase(k).reserve));
 }
 function aHook(name, a, b, c) {
   const f = A && A.hooks[name];
@@ -260,9 +270,13 @@ function aNextWave() {
   if (W.hive) aHiveStart();
   if (A.wave > 0)
     for (const k of AR.weaponOrder) {
-      const w = AR.weapons[k],
+      const w = aWbase(k),
         s = A.ws[k];
-      if (w.reserve > 0) s.reserve = Math.min(w.reserve, s.reserve + Math.ceil(w.reserve * 0.35));
+      if (w.reserve > 0)
+        s.reserve = Math.min(
+          w.reserve,
+          s.reserve + Math.ceil(w.reserve * (A.rules && A.rules.refill != null ? A.rules.refill : 0.35)),
+        );
     } // 每波補一些備彈
   TL.ev('enc', { wave: A.wave, name: W.name, stage: A.stageId, type: A.enc.type, twist: A.twist || undefined });
   sfx.wave();
@@ -362,6 +376,12 @@ function aMkMon(kind, at, stage) {
     zig: rand(0, 6.28),
     air: 0,
     c: 0,
+    leg: 0, // 腳、手累積受到的傷害（慢節奏規則）
+    arm: 0,
+    crippled: false,
+    maimed: false,
+    lurker: false,
+    retreats: 0,
     ambush: Math.random() < (M.ambush || 0), // 會不會先躲到掩體後面（衝刺者）
     frozen: 0,
     leapt: !!T.enter, // 從房間中間冒出來的怪已經很近了，不再飛撲
@@ -384,6 +404,13 @@ function aMkMon(kind, at, stage) {
     m.scrT = 2.5; // 尖叫者：多久後叫第一次
   }
   if (A.twist === 'frenzy' && !M.part && !big) m.spdMul *= AR.twists.kinds.frenzy.spd;
+  const RU = A.rules;
+  if (RU && !M.part && !big) {
+    // 慢節奏規則：怪更硬更慢；部分怪種是潛伏者
+    m.hp = m.maxHp = m.hp * ((RU.hp && RU.hp[kind]) || RU.hpMul || 1);
+    m.spdMul *= (RU.spd && RU.spd[kind]) || RU.spdMul || 1;
+    if (RU.lurk && RU.lurk.indexOf(kind) >= 0) ((m.lurker = true), (m.ambush = true));
+  }
   m.spd0 = m.spdMul; // 不含黑暗加成的速度倍率
   if (kind === 'climber') {
     if (E.type === 'window') {
@@ -528,7 +555,8 @@ function aKill(m, o) {
     m.cover = null;
   }
   if (m.M.boom) m.boomT = 0.14;
-  if (m.elite || m.leader || AR.loot.dropKinds.indexOf(m.kind) >= 0) aLoot(p.x, p.y - m.M.h * p.s * 0.6);
+  const drop = A.rules && A.rules.dropChance && !m.M.part && Math.random() < A.rules.dropChance;
+  if (drop || m.elite || m.leader || AR.loot.dropKinds.indexOf(m.kind) >= 0) aLoot(p.x, p.y - m.M.h * p.s * 0.6);
   if (m.leader && A.obj && A.obj.kind === 'hunt') aGoalDone('首領倒下，其他的散了');
   if (m.kind === 'tentacle' && A.hive && A.hive.hp > 0) {
     const h = A.hive;
@@ -594,6 +622,45 @@ function aBoom(m) {
   aBoomAt(m.u, m.z, m.M.boom, m.kind, m);
 }
 /* 對怪造成傷害。o：{w 武器,crit,knock,stun,gib,slow,hx,hy,raw 無視裝甲} */
+/* 慢節奏規則下，一槍打在某個部位的效果：累積硬直值、打腳變慢、打手打斷 */
+function aLimbHit(m, dmg, o, LB, hx, hy) {
+  const W = LB.poise[o.w] || {},
+    zone = o.zone || 'torso';
+  let add = W.near != null ? lerp(W.far, W.near, o.near || 0) : W[zone] != null ? W[zone] : W.torso || 0;
+  if (zone === 'leg') {
+    m.leg += dmg;
+    m.slow = Math.min(0.8, m.slow + LB.legSlow);
+    if (!m.crippled && m.leg >= m.maxHp * LB.legBreak) {
+      m.crippled = true;
+      m.spd0 *= LB.crippleSpd;
+      m.leapt = true; // 斷腿的不會再飛撲
+      aText(hx, hy - 14, '腿斷了', '#7fe0c0', true);
+    }
+  } else if (zone === 'arm') {
+    m.arm += dmg;
+    if (!m.maimed && m.arm >= m.maxHp * LB.armBreak) {
+      m.maimed = true;
+      aText(hx, hy - 14, '手廢了', '#7fe0c0', true);
+    }
+    if (m.st === 'windup') add = 1; // 正要打下來的那隻手被打中：一定打斷
+  }
+  m.poise += add;
+  const busy =
+    m.st === 'enter' || m.st === 'charge' || m.st === 'drop' || m.st === 'cfall' || m.st === 'leap' || m.st === 'retreat';
+  if (m.poise < 1 || busy) return;
+  const was = m.st;
+  m.poise = 0;
+  m.st = 'hurt';
+  m.t = LB.staggerT;
+  m.hf = (Math.random() * 2) | 0;
+  if (was === 'lwind') m.leapt = false;
+  if (was === 'windup' || was === 'lwind' || was === 'spit' || was === 'c_wind') {
+    aText(hx, hy - 16, '打斷！', '#7fe0c0', true);
+    sfx.stagger();
+  }
+  // 潛伏者被打痛了：逃出去，等一下再回來
+  if (m.lurker && m.hp < m.maxHp * A.rules.lurkFlee && m.retreats < A.rules.lurkRetreats) m.wantFlee = true;
+}
 function aHit(m, dmg, o) {
   if (m.st === 'dead') return false;
   o = o || {};
@@ -603,9 +670,14 @@ function aHit(m, dmg, o) {
     fy = aProj(m.u, m.z).y;
   let knock = o.knock || 0,
     stun = o.stun || 0;
+  const LB = A.rules && A.rules.limbs && !o.raw && !m.M.part && m.kind !== 'boss' ? A.rules.limbs : null;
+  if (LB) {
+    knock *= LB.knock[o.w] != null ? LB.knock[o.w] : 0.3; // 慢節奏：擊退與硬直看武器和部位，不用一般的算法
+    stun = 0;
+  }
   const EL = AR.elite;
   if (m.cmd && !o.raw) dmg *= EL.commander.dmg; // 指揮官附近的怪比較硬
-  const pierces = o.w && AR.weapons[o.w] && AR.weapons[o.w].pierce;
+  const pierces = o.w && aWbase(o.w) && aWbase(o.w).pierce;
   if (m.elite === 'shield' && !o.raw && !pierces && m.st !== 'attack' && m.st !== 'hurt') {
     dmg *= EL.shield.block;
     if (Math.random() < 0.4) aText(hx, hy - 14, '盾：等牠出手，或用貫穿、火、爆炸', '#6ab0ff');
@@ -687,7 +759,8 @@ function aHit(m, dmg, o) {
       m.st = 'hide';
       m.t = rand(m.M.hide[0], m.M.hide[1]);
     }
-  } else if (m.st === 'lwind') {
+  } else if (LB) aLimbHit(m, dmg, o, LB, hx, hy);
+  else if (m.st === 'lwind') {
     if (stun > 0 || dmg >= 2) {
       m.st = 'hurt';
       m.t = 0.45;
@@ -731,7 +804,7 @@ function aHitProp(p, dmg, by) {
     A.ent[p.entId].open = 1;
     aGoalDone('出口打開了 — 走！');
   } else if (p.P.cover) {
-    aDebris(q.x, q.y - 12 * q.s, 18, q.y, ['#4a3626', '#7a5a3c', '#a8845a']);
+    aDebris(q.x, q.y - 12 * q.ps, 18, q.y, ['#4a3626', '#7a5a3c', '#a8845a']);
     sfx.crack();
     for (const m of A.mons)
       if (m.cover === p) {
@@ -746,14 +819,14 @@ function aHitProp(p, dmg, by) {
     p.boomT = p.fallT = 0.32; // 掉到地上才炸
     sfx.crack();
   } else if (p.kind === 'crate') {
-    aDebris(q.x, q.y - 8 * q.s, 12, q.y, ['#7a5a3c', '#a8845a']);
+    aDebris(q.x, q.y - 8 * q.ps, 12, q.y, ['#7a5a3c', '#a8845a']);
     A.obj.found++;
     sfx.pickup();
     const r = Math.random();
     let got;
     if (r < 0.4) {
       for (const k of A.owned) {
-        const w = AR.weapons[k];
+        const w = aWbase(k);
         if (w.reserve > 0) A.ws[k].reserve = w.reserve;
       }
       got = '彈藥回滿';
@@ -764,7 +837,7 @@ function aHitProp(p, dmg, by) {
       A.scrap += 5;
       got = '零件 +5';
     }
-    aText(q.x, q.y - 30 * q.s, '物資 ' + A.obj.found + '/' + A.obj.need + '：' + got, '#ffd24a', true);
+    aText(q.x, q.y - 30 * q.ps, '物資 ' + A.obj.found + '/' + A.obj.need + '：' + got, '#ffd24a', true);
   }
 }
 /* ---------------- 位置與判定（畫面像素） ---------------- */
@@ -845,6 +918,13 @@ function aPos(m) {
   return { x: p.x + ox, y: p.y + oy, s: p.s * (m.st === 'attack' && m.t > 0.3 && !m.M.part ? 1.1 : 1) };
 }
 /* 回傳 null 或 {crit,weak}。px,py＝準心；pad＝額外寬容；pierce＝可打到掩體後面 */
+/* 打到身體的哪裡：腳（下面三分之一）、手（身體兩側）、軀幹 */
+function aZone(m, q, px, py) {
+  if (q.flip) return 'torso';
+  const rel = (q.y - py) / (m.M.h * q.s);
+  if (rel < 0.36) return 'leg';
+  return Math.abs(px - q.x) > m.M.hw * q.s * 0.5 ? 'arm' : 'torso';
+}
 function aHitTest(m, px, py, pad, pierce) {
   if (m.st === 'enter' && m.kind !== 'boss' && !m.M.part) return null; // 還在翻進來的怪打不到，避免守在入口點名
   if (m.st === 'hide' && m.cover && !m.cover.dead && !pierce) return null; // 躲在掩體後面
@@ -868,10 +948,11 @@ function aHitTest(m, px, py, pad, pierce) {
     m.kind !== 'spike' &&
     Math.hypot(px - (q.x + f.head.x * s), py - (q.y + d * f.head.y * s)) <= f.head.r * s * 1.05 + pad
   )
-    return { crit: true };
+    return { crit: true, zone: 'head' };
   const top = d > 0 ? q.y - m.M.h * s : q.y,
     bot = d > 0 ? q.y + 2 : q.y + m.M.h * s;
-  if (Math.abs(px - q.x) <= m.M.hw * s + pad && py <= bot + pad && py >= top - pad) return { crit: false };
+  const zone = aZone(m, q, px, py);
+  if (Math.abs(px - q.x) <= m.M.hw * s + pad && py <= bot + pad && py >= top - pad) return { crit: false, zone };
   // 判定框以外：只要準心壓在造型的不透明像素上就算打中（手臂、爪子、貼臉放大的身體都算）
   const lx = (px - q.x) / s + f.ax,
     ly = q.flip ? f.ay - (py - q.y) / s : (py - q.y) / s + f.ay,
@@ -886,7 +967,7 @@ function aHitTest(m, px, py, pad, pierce) {
   ]) {
     const x = Math.round(lx + ox),
       y = Math.round(ly + oy);
-    if (x >= 0 && y >= 0 && x < f.w && y < f.h && dd[(y * f.w + x) * 4 + 3] > 127) return { crit: false };
+    if (x >= 0 && y >= 0 && x < f.w && y < f.h && dd[(y * f.w + x) * 4 + 3] > 127) return { crit: false, zone };
   }
   return null;
 }
@@ -902,7 +983,7 @@ function aPix(f) {
 /* 吊著的物件（油燈）在畫面上的位置；被打掉後往地面掉 */
 function aHangPos(p) {
   const q = aProj(p.u, p.z),
-    s = 0.5 + q.s * 0.45,
+    s = 0.5 + q.ps * 0.45,
     top = CEIL_Y + 8 + 18 * s,
     k = p.dead ? 1 - clamp(p.boomT / p.fallT, 0, 1) : 0;
   return { x: q.x, y: lerp(top, q.y - 6, k * k), s, top: 30 };
@@ -914,7 +995,7 @@ function aPropHit(p, px, py, pad) {
     return Math.abs(px - h.x) <= p.P.hw * h.s + 2 + (pad || 0) && Math.abs(py - h.y) <= p.P.h * h.s * 0.6 + 2 + (pad || 0);
   }
   const q = aProj(p.u, p.z);
-  return Math.abs(px - q.x) <= p.P.hw * q.s + (pad || 0) && py <= q.y + 2 && py >= q.y - p.P.h * q.s - (pad || 0);
+  return Math.abs(px - q.x) <= p.P.hw * q.ps + (pad || 0) && py <= q.y + 2 && py >= q.y - p.P.h * q.ps - (pad || 0);
 }
 
 /* ---------------- 玩家動作 ---------------- */
@@ -1069,6 +1150,8 @@ function aFire() {
           crit: ht.crit,
           knock: w.knock * lerp(w.nearKnock[0], w.nearKnock[1], k),
           stun: w.stun,
+          zone: ht.zone,
+          near: k,
           gib: zz > 0.5,
           hx: cx,
           hy: cy,
@@ -1078,8 +1161,8 @@ function aFire() {
     }
     for (const p of A.props) {
       if (p.dead) continue;
-      const q = p.kind === 'exit' ? { x: p.x, y: 148, s: 1 } : aProj(p.u, p.z);
-      if (Math.hypot(px - q.x, py - (q.y - p.P.h * q.s * 0.5)) <= w.radius + p.P.hw * q.s * 0.6) {
+      const q = p.kind === 'exit' ? { x: p.x, y: 148, ps: 1 } : aProj(p.u, p.z);
+      if (Math.hypot(px - q.x, py - (q.y - p.P.h * q.ps * 0.5)) <= w.radius + p.P.hw * q.ps * 0.6) {
         hits++;
         aHitProp(p, w.dmg * lerp(w.near[0], w.near[1], clamp((p.z - nz[0]) / (nz[1] - nz[0]), 0, 1)), key);
       }
@@ -1104,7 +1187,16 @@ function aFire() {
       hits++;
       crit = crit || ht.crit;
       if (
-        aHit(m, aDmgFor(m, ht, w, w.dmg), { w: key, crit: ht.crit, knock: w.knock, stun: w.stun, slow: w.slow, hx: px, hy: py })
+        aHit(m, aDmgFor(m, ht, w, w.dmg), {
+          w: key,
+          crit: ht.crit,
+          zone: ht.zone,
+          knock: w.knock,
+          stun: w.stun,
+          slow: w.slow,
+          hx: px,
+          hy: py,
+        })
       )
         kills++;
       if (!w.pierce) break;
@@ -1218,9 +1310,29 @@ function aBehave(m, dt) {
       m.t = AR.elite.grabber.hold + 0.1;
       A.hold = false;
       A.shake = Math.max(A.shake, 0.8);
-    } else aPlayerHurt(M.dmg, m.kind);
+    } else if (m.maimed && Math.random() < 0.5) aText(240, 200, '牠的手廢了 — 揮空', '#7fe0c0', true);
+    else aPlayerHurt(M.dmg, m.kind);
   };
   switch (m.st) {
+    case 'retreat': // 潛伏者逃出去：過一陣子帶著傷從別的入口回來
+      m.z -= dt * 0.6;
+      m.anim += dt * 2.4;
+      if (m.z <= 0.02) {
+        const RU = A.rules;
+        A.queue.push({
+          t: A.waveT + rand(RU.lurkBack[0], RU.lurkBack[1]),
+          at: aPick(['door', 'winL', 'vent']),
+          k: m.kind,
+          hp: m.hp,
+          retreats: m.retreats + 1,
+        });
+        A.queue.sort((x, y) => x.t - y.t);
+        aText(aProj(m.u, 0).x, 100, '逃走了…牠會回來', '#ffb0a0', true);
+        m.st = 'dead';
+        m.t = 9;
+        m.gone = true;
+      }
+      return;
     case 'flee':
       m.z -= dt * 0.55;
       m.anim += dt * 2;
@@ -1864,9 +1976,10 @@ function aUpdWaves(dt) {
       for (const e of A.stage.ents) if (ENT_TYPES[e.type].batch === B) ((A.ent[e.id].bang = 0.9), (A.ent[e.id].open = 1)); // 整列車的門一起開
   }
   if (resort) A.queue.sort((x, y) => x.t - y.t);
-  while (A.queue.length && A.queue[0].t <= A.waveT && aFoes().length < AR.maxAlive) {
-    const q = A.queue.shift();
-    aSpawn(q.k, q.at);
+  while (A.queue.length && A.queue[0].t <= A.waveT && aFoes().length < aMaxAlive()) {
+    const q = A.queue.shift(),
+      m = aSpawn(q.k, q.at);
+    if (q.hp) ((m.hp = q.hp), (m.retreats = q.retreats)); // 逃走後回來的潛伏者：帶著傷
   }
 }
 /* 地上的火：燒到怪與物件 */
@@ -1906,7 +2019,7 @@ function aUpdBarrels(dt) {
       p.boomT -= dt;
       if (p.boomT <= 0) {
         const q = aProj(p.u, p.z);
-        aDebris(q.x, q.y - 10 * q.s, 16, q.y, ['#a82a1e', '#e0503a', '#ffd23a']);
+        aDebris(q.x, q.y - 10 * q.ps, 16, q.y, ['#a82a1e', '#e0503a', '#ffd23a']);
         aBoomAt(p.u, p.z, p.P.boom, p.kind, p);
       }
     }
@@ -1928,6 +2041,14 @@ function aUpdMonsters(dt) {
   for (const m of A.mons) {
     m.cmd = cmds.some(c => c !== m && Math.abs(c.u - m.u) <= EL.commander.ru && Math.abs(c.z - m.z) <= EL.commander.rz);
     if (m.spd0 && !m.M.part && m.kind !== 'boss') m.spdMul = m.spd0 * dark * (m.cmd ? EL.commander.spd : 1);
+    if (A.rules && A.rules.limbs) {
+      m.poise = Math.max(0, m.poise - dt * A.rules.limbs.decay);
+      if (m.wantFlee && m.st === 'walk') {
+        m.wantFlee = false;
+        if (m.cover) ((m.cover.occ = null), (m.cover = null));
+        m.st = 'retreat';
+      }
+    }
     if (m.elite === 'screamer' && m.st === 'walk' && !(m.frozen > 0)) {
       m.z = Math.min(m.z, EL.screamer.holdZ); // 不靠近，只會叫
       m.scrT -= dt;
@@ -2063,8 +2184,12 @@ function aLoot(x, y) {
     A.molotov++;
     msg = '汽油彈 +1';
   } else if (k === 'ammo') {
-    for (const w of AR.weaponOrder) if (AR.weapons[w].reserve > 0) A.ws[w].reserve = AR.weapons[w].reserve;
-    msg = '備彈回滿';
+    const part = A.rules && A.rules.lootAmmo;
+    for (const w of AR.weaponOrder) {
+      const max = aWbase(w).reserve;
+      if (max > 0) A.ws[w].reserve = part ? Math.min(max, A.ws[w].reserve + Math.ceil(max * part)) : max;
+    }
+    msg = part ? '撿到彈藥' : '備彈回滿';
   } else if (k === 'heal') {
     A.hearts++;
     msg = '回 1 心';
@@ -2122,7 +2247,7 @@ function aExtrasUpdate(dt) {
       E.lull = lull;
     } else E.lull = false;
     if (!E.lull) A.endlessT -= dt;
-    if (!E.lull && A.endlessT <= 0 && aFoes().length < AR.maxAlive) {
+    if (!E.lull && A.endlessT <= 0 && aFoes().length < aMaxAlive()) {
       const k = E.pool[(Math.random() * E.pool.length) | 0],
         c = ROUTE.waveGen.cost[k] || 1;
       aSpawn(
@@ -2235,7 +2360,7 @@ function aApplyPerk(k) {
     A.weapon = P.weapon;
   } else if (k === 'heal') A.hearts = Math.min(A.maxHearts, A.hearts + 3);
   else if (k === 'ammo') {
-    for (const w of AR.weaponOrder) A.ws[w].reserve = AR.weapons[w].reserve;
+    for (const w of AR.weaponOrder) A.ws[w].reserve = aWbase(w).reserve;
   } else if (k === 'mag') A.mod.mag += 0.5;
   else if (k === 'reload') A.mod.reload *= 0.7;
   else if (k === 'dmg') A.mod.dmg += 0.2;

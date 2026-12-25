@@ -108,14 +108,14 @@ function stgDrawProp(c, p) {
   const q = aProj(p[1], p[2]),
     P = AR.props[p[0]];
   if (P.hang) {
-    const y = CEIL_Y + 8 + 18 * (0.5 + q.s * 0.45);
+    const y = CEIL_Y + 8 + 18 * (0.5 + q.ps * 0.45);
     ar(c, q.x, 30, 1, y - 30, '#8a8478');
     ar(c, q.x - 5, y - 5, 10, 9, '#ffc850');
     ar(c, q.x - 3, q.y - 1, 6, 2, 'rgba(255,200,80,0.5)'); // 正下方的地面
     return;
   }
   const f = ASPR.prop[p[0]][0];
-  c.drawImage(f.c, Math.round(q.x - f.ax * q.s), Math.round(q.y - f.ay * q.s), Math.round(f.w * q.s), Math.round(f.h * q.s));
+  c.drawImage(f.c, Math.round(q.x - f.ax * q.ps), Math.round(q.y - f.ay * q.ps), Math.round(f.w * q.ps), Math.round(f.h * q.ps));
 }
 /* 一個項目在預覽上的範圍（選取框與點擊判定共用） */
 function stgRect(sel) {
@@ -127,7 +127,7 @@ function stgRect(sel) {
   const q = aProj(it[1], it[2]),
     P = AR.props[it[0]];
   if (P.hang) return { x: q.x - 7, y: 28, w: 14, h: 40 };
-  return { x: q.x - P.hw * q.s, y: q.y - P.h * q.s, w: P.hw * 2 * q.s, h: P.h * q.s };
+  return { x: q.x - P.hw * q.ps, y: q.y - P.h * q.ps, w: P.hw * 2 * q.ps, h: P.h * q.ps };
 }
 function stgHit(x, y) {
   for (const list of ['props', 'ents', 'decor'])

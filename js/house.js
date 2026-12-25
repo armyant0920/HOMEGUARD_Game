@@ -183,8 +183,8 @@ function houseNight() {
   for (const w of A.owned) {
     const d = aWdef(w);
     A.ws[w].mag = d.mag;
-    if (AR.weapons[w].reserve > 0)
-      A.ws[w].reserve = Math.min(AR.weapons[w].reserve, A.ws[w].reserve + Math.ceil(AR.weapons[w].reserve * 0.5));
+    if (aWbase(w).reserve > 0)
+      A.ws[w].reserve = Math.min(aWbase(w).reserve, A.ws[w].reserve + Math.ceil(aWbase(w).reserve * 0.5));
   }
   hLoad(HS.cur);
   state = 'arena';
@@ -917,11 +917,11 @@ function houseDayButtons() {
     if (miss.length && (A.owned.length === 1 || Math.random() < S.weapon)) {
       const k = miss[(Math.random() * miss.length) | 0];
       aApplyPerk(k);
-      got.push('找到【' + AR.weapons[k].name + '】');
+      got.push('找到【' + aWbase(k).name + '】');
     } else {
       const r = Math.random();
       if (r < 0.35) {
-        for (const k of AR.weaponOrder) if (AR.weapons[k].reserve > 0) A.ws[k].reserve = AR.weapons[k].reserve;
+        for (const k of AR.weaponOrder) if (aWbase(k).reserve > 0) A.ws[k].reserve = aWbase(k).reserve;
         got.push('備彈回滿');
       } else if (r < 0.7) {
         A.scrap += 4;
@@ -1196,7 +1196,7 @@ function houseDrawDay() {
   }
   ctx.fillStyle = '#8fb';
   ctx.font = '12px monospace';
-  ctx.fillText('武器：' + A.owned.map(k => AR.weapons[k].name).join('、'), 470, 60);
+  ctx.fillText('武器：' + A.owned.map(k => aWbase(k).name).join('、'), 470, 60);
   // 房屋
   for (const r of HS.rooms) {
     const b = hRoomRect(r.i),

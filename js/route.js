@@ -233,7 +233,7 @@ function finishNode(nd) {
     got.push('回 1 心');
   }
   if (o && o.kind === 'guard' && !o.failed) {
-    for (const k of AR.weaponOrder) if (AR.weapons[k].reserve > 0) A.ws[k].reserve = AR.weapons[k].reserve;
+    for (const k of AR.weaponOrder) if (aWbase(k).reserve > 0) A.ws[k].reserve = aWbase(k).reserve;
     got.push('備彈回滿');
   }
   if ((META.bestRoute || 0) < A.cleared) {
@@ -294,7 +294,7 @@ function openCamp(nd) {
       on: () => true,
       act() {
         A.molotov = Math.min(AR.molotov.max, A.molotov + 2);
-        for (const k of AR.weaponOrder) if (AR.weapons[k].reserve > 0) A.ws[k].reserve = AR.weapons[k].reserve;
+        for (const k of AR.weaponOrder) if (aWbase(k).reserve > 0) A.ws[k].reserve = aWbase(k).reserve;
         done('補足了彈藥和汽油彈。');
       },
     },
@@ -312,12 +312,12 @@ function openShop(nd) {
     items = [];
   for (const k of ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0))
     items.push({
-      label: '武器：' + AR.weapons[k].name,
+      label: '武器：' + aWbase(k).name,
       cost: S.weapon,
       once: true,
       act() {
         aApplyPerk(k);
-        return '買下' + AR.weapons[k].name + '。';
+        return '買下' + aWbase(k).name + '。';
       },
     });
   const pool = ['mag', 'reload', 'dmg', 'crit', 'shove'];
@@ -346,7 +346,7 @@ function openShop(nd) {
     label: '彈藥：所有備彈回滿',
     cost: S.ammo,
     act() {
-      for (const k of AR.weaponOrder) if (AR.weapons[k].reserve > 0) A.ws[k].reserve = AR.weapons[k].reserve;
+      for (const k of AR.weaponOrder) if (aWbase(k).reserve > 0) A.ws[k].reserve = aWbase(k).reserve;
       return '補了彈藥。';
     },
   });
@@ -416,7 +416,7 @@ function drawStatusBar() {
       '　汽油彈 ' +
       A.molotov +
       '　武器：' +
-      A.owned.map(k => AR.weapons[k].name + (AR.weapons[k].reserve > 0 ? ' ' + A.ws[k].reserve : '')).join('、'),
+      A.owned.map(k => aWbase(k).name + (aWbase(k).reserve > 0 ? ' ' + A.ws[k].reserve : '')).join('、'),
     230,
     34,
   );

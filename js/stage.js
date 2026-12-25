@@ -11,8 +11,15 @@ const AR = HG_DATA.arena,
   FLOOR0 = 148, // 後牆與地板交界的 y
   FLOOR1 = 262, // 貼臉時腳的 y
   CEIL_Y = 38;
+/* 東西在遠處與貼臉時畫多大（倍率）。預設遠處很小，適合一次很多怪；慢節奏模式改成遠處接近門的大小、貼臉時擋住畫面 */
+const PROJ = { far: 0.45, near: 1.8 };
+function aSetScale(far, near) {
+  PROJ.far = far;
+  PROJ.near = near;
+}
 function aProj(u, z) {
-  return { x: 240 + u * lerp(150, 214, z), y: lerp(FLOOR0, FLOOR1, z), s: lerp(0.45, 1.8, z) };
+  // s＝怪物的大小倍率；ps＝物件（掩體、油桶…）的大小倍率，不隨規則改變
+  return { x: 240 + u * lerp(150, 214, z), y: lerp(FLOOR0, FLOOR1, z), s: lerp(PROJ.far, PROJ.near, z), ps: lerp(0.45, 1.8, z) };
 }
 function aUnproj(x, y) {
   const z = clamp((y - FLOOR0) / (FLOOR1 - FLOOR0), 0, 1);

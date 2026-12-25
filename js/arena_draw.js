@@ -260,7 +260,7 @@ function aDrawMon(m) {
     ar(ax, q.x - 1, topY - 6, 3, 5, '#ff3030');
     ar(ax, q.x - 1, topY, 3, 2, '#ff3030');
   }
-  if ((m.kind === 'brute' || m.elite || m.kind === 'tentacle') && m.hp < m.maxHp) {
+  if ((m.kind === 'brute' || m.elite || m.kind === 'tentacle' || (A.rules && !m.M.part)) && m.hp < m.maxHp) {
     ar(ax, q.x - 14, topY + (q.flip ? 4 : 4), 28, 2, '#300');
     ar(ax, q.x - 14, topY + 4, 28 * clamp(m.hp / m.maxHp, 0, 1), 2, m.kind === 'tentacle' ? '#dc8ea0' : '#e23');
   }
@@ -357,7 +357,7 @@ function aDrawProp(p) {
   const q = aProj(p.u, p.z),
     F = ASPR.prop[p.kind],
     f = F[p.dead && F.length > 1 ? 1 : 0],
-    s = q.s;
+    s = q.ps;
   if (p.dead && F.length < 2) return;
   ax.globalAlpha = 0.3;
   ax.fillStyle = '#000';
@@ -959,7 +959,7 @@ function aDrawEndScreen() {
         const w = S.weapons[k];
         if (!w || !w.shots) continue;
         ctx.fillText(
-          AR.weapons[k].name +
+          aWbase(k).name +
             '：' +
             w.shots +
             ' 發 · 命中 ' +
@@ -1002,7 +1002,7 @@ function aDrawCrosshair() {
   if (A.phase === 'wave') {
     const x = G.mouse.x,
       y = G.mouse.y,
-      w = AR.weapons[A.weapon],
+      w = aWbase(A.weapon),
       k = A.recoil * 6 + A.heat * (w.heat || 0) * 2,
       mo = aMouse();
     // 準心顏色：壓在可打的東西上＝紅，爆頭/弱點＝金，否則白。外加黑邊，在白色的怪身上也看得見

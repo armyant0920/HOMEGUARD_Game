@@ -58,8 +58,10 @@ const SUITES = {
       [0, 'house'],
       [1, 'route'],
       [2, 'arena'],
+      [3, 'dread'],
     ]) {
-      await p.mouse.click(480 - 326 + i * 220 + 100, 317);
+      const chip = await p.evaluate(i => titleChips()[i], i);
+      await p.mouse.click(chip.x + chip.w / 2, 317);
       await p.mouse.click(480, 470);
       await p.waitForTimeout(300);
       const s = await p.evaluate(() => ({ state, mode: G.mode }));
@@ -293,6 +295,7 @@ const SUITES = {
       ['arena', 'arena', 4],
       ['route', 'route', 6],
       ['house', 'house', 4],
+      ['dread', 'dread', 4],
     ]) {
       let wins = 0,
         stuck = 0;

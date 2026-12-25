@@ -164,8 +164,8 @@ function step(policy, noise, react, st) {
   }
   return true;
 }
-function run(policy, noise, react, maxT, setup) {
-  arenaStart();
+function run(policy, noise, react, maxT, setup, mode) {
+  newGame(mode || 'arena');
   if (setup) setup();
   const st = { t: 0, rt: 0 };
   let steps = 0;
@@ -381,6 +381,19 @@ window.BOT = {
       L += r.lost;
     }
     return { t: +(T / n).toFixed(1), lost: +(L / n).toFixed(1) };
+  },
+  dread() {
+    const r = run('smart', 7, 0.2, 1500, null, 'dread');
+    return {
+      win: r.phase === 'win',
+      wave: r.wave + 1,
+      hearts: A.hearts,
+      t: r.t,
+      kills: r.kills,
+      maxOn: r.S.maxOnScreen,
+      hurt: r.S.hurtBy,
+      S: r.S,
+    };
   },
   arena(policy) {
     const r = run(policy || 'smart', 7, 0.2, 900, null);

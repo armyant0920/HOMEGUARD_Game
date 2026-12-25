@@ -21,6 +21,23 @@ const HOUSE_HOOKS = {
   release: () => {
     HS.nail = false;
   },
+  // 潛伏者逃出這個方向：躲到別的方向去（優先挑沒開燈的），在那邊繼續靠近
+  onRetreat(m) {
+    const others = HS.rooms.filter(r => r.i !== HS.cur),
+      r = others.find(x => !hLit(x)) || others[(Math.random() * others.length) | 0],
+      S = AR.stages[r.stage],
+      n = aMkMon(m.kind, S.ents.find(e => e.type === 'door').id, S);
+    n.hp = m.hp;
+    n.retreats = m.retreats + 1;
+    n.st = 'walk';
+    n.z = 0.1;
+    r.store.mons.push(n);
+    A.banner = '牠逃到' + r.name.split(' · ')[1] + '去了';
+    A.bannerSub = hLit(r) ? '' : '那邊沒開燈';
+    A.bannerT = 2;
+    TL.ev('lurk', { to: r.i, dark: !hLit(r) });
+    return true;
+  },
   drawEntrances: () => houseDrawEnts(),
   drawWorld: () => houseDrawWorld(),
   drawHud: () => houseHUD(),
@@ -52,9 +69,10 @@ registerMode({
   best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
 });
 SCREENS.hday = { draw: () => houseDrawDay(), click: (x, y) => houseDayClick(x, y), music: 'day' };
-function houseStart() {
-  aNewRun('house', HOUSE_HOOKS);
-  TL.start('house', {});
+/* hooks 省略＝一般的守家；圍困模式（js/dread.js）會傳入帶有慢節奏規則的掛勾 */
+function houseStart(hooks) {
+  aNewRun(hooks ? hooks.id : 'house', hooks || HOUSE_HOOKS);
+  TL.start(G.mode, {});
   HS = {
     night: 1,
     cur: 1, // 面向哪個方向（rooms 的索引）；開局看正面
@@ -222,12 +240,12 @@ function hEnter(o) {
   TL.ev('enter', { k: o.kind, room: E.room, at: E.at });
   if (E.room === HS.cur) {
     const m = aSpawn(o.kind, E.at);
-    m.hp = Math.min(m.maxHp, o.hp);
+    m.hp = m.maxHp * clamp(o.hp / AR.monsters[o.kind].hp, 0.1, 1);
   } else {
     const m = aMkMon(o.kind, E.at, AR.stages[HS.rooms[E.room].stage]);
     m.st = 'walk';
     m.z = 0.02;
-    m.hp = Math.min(m.maxHp, o.hp);
+    m.hp = m.maxHp * clamp(o.hp / AR.monsters[o.kind].hp, 0.1, 1); // 在門外被倒刺、電網傷到的比例
     HS.rooms[E.room].store.mons.push(m);
   }
 }
@@ -255,7 +273,12 @@ function houseUpdate(dt) {
         pool = Object.keys(WG.cost).filter(k => d >= WG.from[k] && !(k === 'brute' && HS.night < 4)),
         k = Math.random() < 0.4 ? 'shambler' : pool[(Math.random() * pool.length) | 0];
       HS.out.push({ kind: k, E: hEntFor(k), t: 0, arr: 1 });
-      HS.spawnT = WG.cost[k] * N.rate * rand(0.8, 1.2) * (hDev('flood') ? AR_H.devices.flood.spawnMul : 1);
+      HS.spawnT =
+        WG.cost[k] *
+        N.rate *
+        rand(0.8, 1.2) *
+        (hDev('flood') ? AR_H.devices.flood.spawnMul : 1) *
+        ((A.rules && A.rules.houseRate) || 1);
     }
     if (N.boss && !HS.bossDone && HS.clock <= N.dur * 0.55) {
       HS.bossDone = true;

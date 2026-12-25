@@ -394,7 +394,7 @@ function aDrawProp(p) {
   }
 }
 function aDrawLights() {
-  const d = lerp(0.34, 0.9, A.darkK),
+  const d = lerp(0.34, AR.dark.black, A.darkK),
     mo = aMouse();
   alx.globalCompositeOperation = 'source-over';
   alx.clearRect(0, 0, 120, 68);
@@ -414,13 +414,17 @@ function aDrawLights() {
     alx.arc(x / 4, y / 4, r / 4, 0, 6.28);
     alx.fill();
   };
-  if (A.darkK < 0.98 && !(A.stage.dark > 0.5))
-    punch(432, 96, 150, (1 - A.darkK) * 0.9); // 檯燈
-  else punch(432, 90, 46, 0.6); // 蠟燭
+  // 場景裡的光源：檯燈（有電才亮）、蠟燭、鍋爐、冰箱與販賣機（有電才亮）
+  const lit = 1 - A.darkK;
+  for (const [kind, x] of A.stage.decor) {
+    if (kind === 'cabinet') A.stage.dark > 0.5 ? punch(x + 36, 90, 46, 0.6) : punch(x + 36, 96, 150, lit * 0.9);
+    else if (kind === 'candles' || kind === 'altar') punch(x + 13, 96, 44, 0.55);
+    else if (kind === 'boiler') punch(x + 26, 124, 50, 0.6);
+    else if (kind === 'fridge' || kind === 'vending') punch(x + 24, 100, 70, lit * 0.7);
+  }
   if (A.hive && A.hive.hp > 0) punch(A.hive.x, 100, A.hive.stun > 0 ? 110 : 70, A.hive.stun > 0 ? 0.9 : 0.5);
-  punch(123, 150, 70, 0.4);
-  punch(349, 150, 70, 0.4); // 月光
-  punch(mo.x, mo.y, lerp(46, 74, A.darkK), lerp(0.3, 0.95, A.darkK)); // 手電筒（跟著準心）
+  for (const e of A.stage.ents) if (e.type === 'window') punch(e.x, 150, 70, lerp(0.4, 0.22, A.darkK)); // 月光
+  punch(mo.x, mo.y, lerp(46, AR.dark.torch, A.darkK), lerp(0.3, 0.97, A.darkK)); // 手電筒（跟著準心）；全黑時只看得到這一圈
   for (const f of A.fires) {
     const p = aProj(f.u, f.z);
     punch(p.x, p.y - 10, 90, 0.9);

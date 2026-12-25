@@ -27,6 +27,7 @@ function aWdef(k) {
 /* 開始新的一局。hooks＝這個模式的掛勾（都可省略）：
      update(dt)            每幀，在戰鬥更新之前
      pointerDown(b, x, y)  滑鼠按下；回傳 true 表示已處理
+     onRetreat(m)          潛伏者逃出這個房間時；回傳 true 表示模式自己安排牠去哪（守家：躲到別的方向）
      keyDown(e, k) / keyUp(k) / release()   按鍵；release＝放開所有按住的東西（暫停、失焦時）
      drawEntrances() / drawWorld()   畫在低解析度場景上（入口上的木板、砲塔…）
      drawHud()             畫在原解析度的介面上
@@ -247,14 +248,14 @@ function aNextWave() {
   A.wave++;
   const W = A.enc.waves[A.wave];
   A.waveT = 0;
-  A.queue = [];
-  for (const e of W.events) for (let i = 0; i < e.n; i++) A.queue.push({ t: e.t + i * e.gap, at: e.at, k: e.k });
-  A.queue.sort((a, b) => a.t - b.t);
-  // 換場景：enc.stageSeq 有列的話，每 2 波退到下一個地點
+  // 換場景：enc.stageSeq 有列的話，每 2 波退到下一個地點（要在排出怪清單之前換，清單是跟著房間的）
   const seq = A.enc.stageSeq,
     nextId = seq ? seq[Math.min(seq.length - 1, A.wave >> 1)] : A.stageId,
     moved = nextId !== A.stageId;
   if (moved) aRoomEnter(aRoomNew(nextId));
+  A.queue = [];
+  for (const e of W.events) for (let i = 0; i < e.n; i++) A.queue.push({ t: e.t + i * e.gap, at: e.at, k: e.k });
+  A.queue.sort((a, b) => a.t - b.t);
   // 波次異變
   const TW = AR.twists,
     chance = A.enc.twists || 0;
@@ -323,6 +324,10 @@ function aCrashOpen(id) {
   for (const m of A.mons)
     if (m.st !== 'dead' && !m.M.part && m.z < 0.2 && Math.abs(m.u - u) < 0.3)
       aHit(m, 8, { w: 'barrel', knock: 0.2, stun: 0.6, raw: true });
+  // 車後面跟著一群：從破口湧進來
+  const C = AR.crashRush;
+  for (let i = 0; i < C.n; i++) A.queue.push({ t: A.waveT + 0.6 + i * C.gap, at: id, k: aPick(C.kinds) });
+  A.queue.sort((x, y) => x.t - y.t);
   TL.ev('crash', { at: id });
 }
 function aResolveEnt(at, kind) {
@@ -1319,15 +1324,18 @@ function aBehave(m, dt) {
       m.anim += dt * 2.4;
       if (m.z <= 0.02) {
         const RU = A.rules;
-        A.queue.push({
-          t: A.waveT + rand(RU.lurkBack[0], RU.lurkBack[1]),
-          at: aPick(['door', 'winL', 'vent']),
-          k: m.kind,
-          hp: m.hp,
-          retreats: m.retreats + 1,
-        });
-        A.queue.sort((x, y) => x.t - y.t);
-        aText(aProj(m.u, 0).x, 100, '逃走了…牠會回來', '#ffb0a0', true);
+        if (!aHook('onRetreat', m)) {
+          // 模式沒有別的地方讓牠躲：過一陣子從別的入口回來
+          A.queue.push({
+            t: A.waveT + rand(RU.lurkBack[0], RU.lurkBack[1]),
+            at: aPick(['door', 'winL', 'vent']),
+            k: m.kind,
+            hp: m.hp,
+            retreats: m.retreats + 1,
+          });
+          A.queue.sort((x, y) => x.t - y.t);
+          aText(aProj(m.u, 0).x, 100, '逃走了…牠會回來', '#ffb0a0', true);
+        }
         m.st = 'dead';
         m.t = 9;
         m.gone = true;

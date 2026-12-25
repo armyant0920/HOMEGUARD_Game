@@ -17,7 +17,8 @@ HG_DATA.arena={
   /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
      dark＝黑暗（場景本來就暗、停電、熄燈）時：spd 怪的速度倍率；blind＝準心不再變色提示打不打得到 */
   holster:1.8,
-  dark:{spd:1.3,blind:true},
+  dark:{spd:1.3,blind:true,black:0.97,torch:50},   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
+  crashRush:{n:5,gap:0.5,kinds:['shambler','shambler','runner','crawler']},   // 車撞破牆之後，從破口湧進來的那一群
   shove:{cd:3,minZ:0.68,knock:0.3,stun:0.75,dmg:1},
   molotov:{start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
   /* 怪物：hp｜spd 每秒前進的 z｜dmg 攻擊扣幾心｜kb 擊退抗性(1 正常)｜hw/h 判定框(造型像素，半寬/高)｜score */
@@ -121,6 +122,7 @@ HG_DATA.arena={
     limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.4,armBreak:0.25,
       poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.1,near:1.6},turret:{torso:0.3}},
       knock:{pistol:0.2,smg:0.2,magnum:1,shotgun:1}},
+    houseRate:2.4,   // 套在守家結構上時，出怪間隔的倍率（怪硬很多，所以來得少）
     lurk:['runner'],lurkFlee:0.7,lurkRetreats:2,lurkBack:[5,9],
     waves:[
       {name:'第 1 波 — 腳步聲',events:[{t:1,at:'door',k:'shambler',n:3,gap:4},{t:6,at:'winL',k:'shambler',n:1,gap:1}]},

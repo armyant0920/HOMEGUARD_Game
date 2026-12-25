@@ -227,8 +227,8 @@ function runRoute(noise, react) {
     S: TL.summary(),
   };
 }
-function runHouse(noise, react) {
-  newGame('house');
+function runHouse(noise, react, mode) {
+  newGame(mode || 'house');
   const st = { t: 0, rt: 0 };
   let steps = 0,
     nailCd = 0;
@@ -383,16 +383,18 @@ window.BOT = {
     return { t: +(T / n).toFixed(1), lost: +(L / n).toFixed(1) };
   },
   dread() {
-    const r = run('smart', 7, 0.2, 1500, null, 'dread');
+    const r = runHouse(7, 0.2, 'dread');
     return {
       win: r.phase === 'win',
-      wave: r.wave + 1,
-      hearts: A.hearts,
+      stuck: r.stuck,
+      night: r.night,
+      hearts: r.hearts,
       t: r.t,
       kills: r.kills,
       maxOn: r.S.maxOnScreen,
       hurt: r.S.hurtBy,
-      S: r.S,
+      lost: count('lost'),
+      lurk: count('lurk'),
     };
   },
   arena(policy) {

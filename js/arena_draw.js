@@ -99,6 +99,7 @@ function aDrawEntrances(){
     ar(ax,wx,58,54,56,'#05070c');ax.fillStyle='#7fa8d8';for(const[x0,y0,x1,y1,x2,y2]of[[0,0,14,0,0,16],[54,0,40,0,54,12],[0,56,0,42,10,56],[54,56,54,44,42,56],[20,0,30,0,24,9]]){ax.beginPath();ax.moveTo(wx+x0,58+y0);ax.lineTo(wx+x1,58+y1);ax.lineTo(wx+x2,58+y2);ax.fill();}}
   // 通風口
   if(A.stage.ents.indexOf('vent')>=0){const e=E.vent;if(e.open)ar(ax,285,132,24,13,'#030306');else for(let i=0;i<5;i++)ar(ax,287+i*5,133,2,11,'#14161e');}
+  if(A.mode==='house')houseDrawEnts();
 }
 function aCloakSeen(m){const q=aPos(m),mo=aMouse();return m.flash>0||Math.hypot(mo.x-q.x,mo.y-(q.y-m.M.h*q.s*0.5))<70;}
 function aDrawMon(m){
@@ -183,6 +184,7 @@ function arenaRender(){
     else if(f.kind==='boom'){ax.fillStyle='rgba(255,'+(200-k*120|0)+',80,'+(1-k)*0.8+')';ax.beginPath();ax.arc(f.x,f.y,f.r*(0.3+k*0.7),0,6.28);ax.fill();}
     else if(f.kind==='pop'){ax.strokeStyle=f.c;ax.globalAlpha=1-k;ax.lineWidth=2;ax.beginPath();ax.arc(f.x,f.y,f.r*k,0,6.28);ax.stroke();ax.globalAlpha=1;}
     else if(f.kind==='shove'){ax.strokeStyle='rgba(255,255,255,'+(1-k)*0.8+')';ax.lineWidth=5*(1-k)+1;ax.beginPath();ax.arc(240,330,lerp(90,210,k),-2.5,-0.64);ax.stroke();}}
+  if(A.mode==='house')houseDrawWorld();
   aDrawLights();
   if(A.phase==='wave'||A.phase==='perk'||A.phase==='clear')aDrawGun();
   // 飛行物畫在槍和光影之上，並有一圈收縮的警示圈，才看得清楚
@@ -206,8 +208,9 @@ function aDrawHUD(){
   for(const t of A.texts){const k=t.t/t.life;ctx.globalAlpha=1-k*k;ctx.font='bold '+(t.big?20:15)+'px monospace';ctx.textAlign='center';ctx.fillStyle='#000';ctx.fillText(t.text,t.x*2+2,t.y*2-k*30+2);ctx.fillStyle=t.c;ctx.fillText(t.text,t.x*2,t.y*2-k*30);}
   ctx.globalAlpha=1;ctx.textAlign='left';
   for(let k=0;k<A.maxHearts;k++){ctx.fillStyle=k<A.hearts?'#ff2d3d':'#3a0d12';heart(26+k*26,20,8);}
-  const W0=A.enc.waves[A.wave],left=A.queue.length+aFoes().length,o=A.obj;
-  ctx.font='16px monospace';ctx.fillStyle='#cde';ctx.textAlign='center';ctx.fillText((A.mode==='route'?A.stage.name+' · ':'')+W0.name+(A.phase==='wave'&&!A.hive&&!(o&&o.done!==undefined)?'　剩 '+left:''),480,28);
+  if(A.mode==='house')houseHUD();
+  const W0=A.enc.waves[A.wave],left=A.queue.length+aFoes().length,o=A.mode==='house'?null:A.obj;
+  ctx.font='16px monospace';ctx.fillStyle='#cde';ctx.textAlign='center';ctx.fillText((A.mode==='route'?A.stage.name+' · ':'')+W0.name+(A.phase==='wave'&&!A.hive&&!(o&&o.done!==undefined)&&A.mode!=='house'?'　剩 '+left:''),480,28);
   if(o){ctx.font='14px monospace';ctx.fillStyle=o.kind==='guard'&&o.failed?'#ff5040':'#ffd24a';ctx.fillText(o.kind==='search'?'目標：打開物資箱 '+o.found+'/'+o.need:o.kind==='survive'?(o.done?'撐過去了':'目標：撐住 '+Math.ceil(o.t)+' 秒（不用殺光）'):o.kind==='breakout'?(o.done?'出口打開了':'目標：打爛門上的木板 '+Math.ceil(o.exit.hp/o.exit.maxHp*100)+'%（不用殺光）'):o.kind==='hunt'?(o.done?'首領已死':o.leader?'目標：殺掉戴皇冠的首領（不用殺光）':'首領還沒出現…'):o.failed?'發電機已毀（沒有獎勵）':'目標：保護發電機 '+Math.max(0,Math.ceil(o.gen.hp))+'/'+o.gen.maxHp,480,48);}
   if(A.mode==='route'){ctx.textAlign='left';ctx.font='14px monospace';ctx.fillStyle='#ffd24a';ctx.fillText('零件 '+Math.floor(A.scrap),200,26);ctx.textAlign='center';}
   ctx.textAlign='right';ctx.font='bold 22px monospace';ctx.fillStyle='#fff';ctx.fillText(''+A.score,W-20,30);
@@ -222,8 +225,9 @@ function aDrawHUD(){
   A.owned.forEach((k,i)=>{const x=10+i*120,cur=k===A.weapon,w=aWdef(k),s=A.ws[k];ctx.fillStyle=cur?'rgba(28,32,48,0.92)':'rgba(10,13,20,0.8)';ctx.fillRect(x,486,116,46);ctx.strokeStyle=cur?'#ffd24a':'#556';ctx.lineWidth=2;ctx.strokeRect(x,486,116,46);
     ctx.fillStyle=cur?'#fff':'#99a';ctx.font='13px monospace';ctx.fillText((i+1)+' '+w.name,x+8,504);
     ctx.fillStyle=s.mag===0?'#ff5040':cur?'#ffd24a':'#99a';ctx.font='bold 15px monospace';ctx.fillText(s.mag+'/'+(s.reserve<0?'∞':s.reserve),x+8,524);});
-  ctx.font='13px monospace';const sk=1-A.shoveCd/A.shoveCdMax;ctx.fillStyle=sk>=1?'#cfe':'#667';ctx.fillText('F/右鍵 推擊',W-250,504);rect(W-150,497,60,6,'#1a1e2a');rect(W-150,497,60*sk,6,sk>=1?'#7fe0c0':'#4a6a80');
-  ctx.fillStyle=A.molotov>0?'#ff9040':'#566';ctx.fillText('G 汽油彈 ×'+A.molotov,W-250,524);ctx.fillStyle='#667';ctx.fillText('R 裝填　B 標記',W-130,524);
+  ctx.font='13px monospace';const sk=1-A.shoveCd/A.shoveCdMax,hx=A.mode==='house'?W-470:W-250;ctx.fillStyle=sk>=1?'#cfe':'#667';ctx.fillText('F/右鍵 推擊',hx,504);rect(hx+100,497,60,6,'#1a1e2a');rect(hx+100,497,60*sk,6,sk>=1?'#7fe0c0':'#4a6a80');
+  if(A.mode==='house'){ctx.fillStyle=A.molotov>0?'#ff9040':'#566';ctx.fillText('G 汽油彈 ×'+A.molotov,hx,524);}
+  if(A.mode!=='house'){ctx.fillStyle=A.molotov>0?'#ff9040':'#566';ctx.fillText('G 汽油彈 ×'+A.molotov,W-250,524);ctx.fillStyle='#667';ctx.fillText('R 裝填　B 標記',W-130,524);}
   if(A.bannerT>0&&A.phase==='wave'){const a=clamp(A.bannerT/0.4,0,1);ctx.globalAlpha=a;ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillRect(0,110,W,70);ctx.fillStyle='#ffd24a';ctx.font='bold 36px monospace';ctx.textAlign='center';ctx.fillText(A.banner,480,157);ctx.globalAlpha=1;}
   ctx.textAlign='left';
   if(A.phase==='perk'){ctx.fillStyle='rgba(0,0,8,0.72)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#ffd24a';ctx.font='bold 30px monospace';ctx.fillText('清場！選一樣',480,120);ctx.fillStyle='#9aa';ctx.font='14px monospace';ctx.fillText('點卡片，或按 1 / 2 / 3',480,146);

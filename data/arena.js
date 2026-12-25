@@ -62,6 +62,9 @@ HG_DATA.arena={
   elite:{chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形'}},
   /* 場景主題：各地點的配色、入口、有沒有燈、擺哪些物件。props＝[種類,u,z] */
   stages:{
+    h_living :{name:'客廳',wall:['#171b2a','#1c2134','#20263a','#252c44','#2c3550'],wains:['#2a2430','#4a4050','#241f2a'],floor:['#2a1f1c','#33261f','#3b2c23','#443227'],rug:['#3a1620','#4e1e2a'],curtain:'#4a1c26',ents:['door','winL','winR'],props:[['cover',-0.5,0.36]]},
+    h_bed    :{name:'臥室',wall:['#1c1626','#221a2e','#281f36','#30263f','#3e3050'],wains:['#2a2230','#4a3c52','#221c28'],floor:['#241c22','#2c2229','#342930','#3d3038'],rug:['#2a1a3a','#3a2650'],curtain:'#3a2a5a',ents:['door','winL','vent'],props:[]},
+    h_kitchen:{name:'廚房',wall:['#141c1a','#19231f','#1e2a25','#24322c','#2e4038'],wains:['#222a26','#3c4a42','#1c2420'],floor:['#1c2220','#232a27','#2a322e','#313a35'],rug:['#16302a','#1e4036'],curtain:'#2a4a3a',ents:['door','winR','vent'],props:[['barrel',0.55,0.5]]},
     house   :{name:'民宅',    wall:['#171b2a','#1c2134','#20263a','#252c44','#2c3550'],wains:['#2a2430','#4a4050','#241f2a'],floor:['#2a1f1c','#33261f','#3b2c23','#443227'],rug:['#3a1620','#4e1e2a'],curtain:'#4a1c26',ents:['door','winL','winR','vent'],props:[['cover',-0.5,0.36],['barrel',0.62,0.5]]},
     store   :{name:'便利商店',wall:['#1a1e1c','#20261f','#262d25','#2c352b','#38442f'],wains:['#2c2c26','#4a4a40','#24241e'],floor:['#22241f','#2a2c26','#32342c','#3a3c33'],rug:['#20303a','#2a3e4a'],curtain:'#2a4a3a',ents:['door','winL','winR'],props:[['cover',-0.45,0.34],['cover',0.5,0.4],['barrel',0.0,0.55]]},
     gas     :{name:'加油站',  wall:['#201a16','#2a2019','#33271d','#3c2e22','#4a3828'],wains:['#2a2622','#4a443c','#221e1a'],floor:['#1e1e20','#252528','#2d2d31','#35353a'],rug:['#3a2a10','#4a3616'],curtain:'#5a3a1a',ents:['door','vent','winR'],props:[['barrel',-0.55,0.4],['barrel',-0.4,0.46],['barrel',0.6,0.56],['cover',0.3,0.36]]},

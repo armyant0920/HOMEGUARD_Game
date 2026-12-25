@@ -119,8 +119,6 @@ function drawEdgeAlerts(){
 function titleChips(){
   const out=[],w=212,x0=(W-(KITS.length*w+(KITS.length-1)*8))/2;
   [['house','守家 · 七夜'],['route','撤離路線 · 節點地圖'],['arena','群戰 · 新戰鬥原型']].forEach((m,i)=>out.push({x:W/2-326+i*220,y:290,w:212,h:30,mode:m[0],label:m[1],open:true}));
-  KITS.forEach((k,i)=>out.push({x:x0+i*(w+8),y:328,w,h:50,kit:k,open:isUnlocked(k.unlock)}));
-  out.push({x:W/2-150,y:388,w:300,h:30,hard:true,open:isUnlocked(HG_DATA.hard.unlock)});
   return out;
 }
 function titleClick(mx,my){
@@ -141,9 +139,9 @@ function drawTitle(){rect(0,0,W,H,'#05060a');for(let k=0;k<60;k++){const sx=(k*1
   else if(md==='route'){ctx.fillText('沿著地圖一路撤離：每個節點是不同地點的一場群戰，終點是 BOSS。',480,202);
     ctx.fillText('左鍵射擊 · 瞄頭爆頭 · 右鍵或 F 推擊 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈',480,226);
     ctx.fillText('射飛過的烏鴉、打破畫框和掛鐘會掉補給。有些節點不用殺光怪。B 標記 · ESC 選單',480,250);}
-  else{ctx.fillText('守住這棟房子 '+NIGHTS.length+' 個夜晚。夜裡防守，白天修補、升級、搜刮。',480,202);
-  ctx.fillText('左鍵射擊 · 瞄頭爆頭 · 1/2/3 切武器 · R 裝填（亮區再按一次＝完美裝填）· F 推擊',480,226);
-  ctx.fillText('A/D 平移（←→ 跳一間）· 按住右鍵釘木板 · G 投擲 / Q 切換投擲物 · B 標記 · ESC 選單',480,250);}
+  else{ctx.fillText('守住這棟房子 7 個夜晚。三個房間同時被攻擊：怪會挑最弱的入口，進了別間會從走廊追過來。',480,202);
+  ctx.fillText('左鍵射擊 · 右鍵或 F 推擊 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈 · A/D 換房間',480,226);
+  ctx.fillText('按住 E 釘木板 · T 開關燈（亮燈砲塔才會動）· 白天修補、加固、架砲塔、買強化',480,250);}
   ctx.fillStyle='#ffd24a';ctx.fillText(META.bestNight>0||META.bestRoute>0||META.bestArena>0?'最佳：守家撐過 '+META.bestNight+' 夜 · 路線完成 '+(META.bestRoute||0)+' 個節點 · 群戰 '+(META.bestArena||0)+' 分':'開燈拖慢破門但耗電 · 槍聲會刺激門外的怪',480,276);
   const cur=(KITS.find(k=>k.id===META.kit&&isUnlocked(k.unlock))||KITS[0]).id;
   for(const c of titleChips()){const on=c.mode?(META.mode||'house')===c.mode:c.hard?(META.hard&&c.open):c.kit.id===cur;
@@ -185,7 +183,7 @@ function drawPause(){
     btn(BACKBTN,'返回',false);
   }else{
     ctx.fillStyle='#fff';ctx.font='bold 38px monospace';ctx.textAlign='center';ctx.fillText('暫停',480,150);
-    ctx.fillStyle='#9aa';ctx.font='15px monospace';ctx.fillText(G.mode==='house'?'第 '+G.night+' 夜 · 擊殺 '+G.score:(G.mode==='route'?'撤離路線 · 已完成 '+A.cleared+' 個節點':'群戰')+' · 分數 '+A.score,480,172);ctx.textAlign='left';
+    ctx.fillStyle='#9aa';ctx.font='15px monospace';ctx.fillText(G.mode==='house'?'守家 · 第 '+HS.night+' 夜 · 擊殺 '+A.kills:(G.mode==='route'?'撤離路線 · 已完成 '+A.cleared+' 個節點':'群戰')+' · 分數 '+A.score,480,172);ctx.textAlign='left';
     btn(BTN.resume,'繼續遊戲',false);btn(BTN.help,'玩法說明',false);btn(BTN.restart,'重新開始',false);
     btn(BTN.log,'下載遊玩紀錄 (L)',false);
     btn(BTN.sprite,'像素貼圖：'+(USE_SPRITE?'開':'關（舊版手繪）'),USE_SPRITE);

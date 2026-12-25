@@ -6,6 +6,7 @@ function render(){
   if(state==='title'){drawTitle();drawCross();return;}
   if(state==='victory'){drawVictory();drawCross();return;}
   const scr=state==='paused'?pausedFrom:state;
+  if(scr==='hday'){houseDrawDay();if(state==='paused')drawPause();drawCross();return;}
   if(scr==='day'||scr==='map'||scr==='menu'){(scr==='day'?drawDay:scr==='map'?drawMap:drawMenu)();if(state==='paused')drawPause();drawCross();return;}
   const playing=state==='playing';
   let sx=0,sy=0;if(playing&&G.shake>0){const s=G.shake*8;sx=rand(-s,s);sy=rand(-s,s);}
@@ -35,7 +36,7 @@ function render(){
 let last=performance.now();
 function loop(now){
   const dt=Math.min(0.05,(now-last)/1000);last=now;
-  if(state==='arena')arenaUpdate(dt);
+  if(state==='arena'){if(A&&A.mode==='house')houseUpdate(dt);arenaUpdate(dt);}
   else if(state==='playing'&&G.hitstop>0)G.hitstop-=dt;   // 擊中頓幀：短暫凍結遊戲時間
   else{update(dt);if(state==='playing')TL.tick(dt,tlSnap);}
   musicUpdate();render();requestAnimationFrame(loop);
@@ -53,9 +54,9 @@ window.addEventListener('blur',()=>{if(G){G.keys={};G.holdFire=false;G.holdBar=f
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 document.getElementById('spriteFile').addEventListener('change',e=>{if(e.target.files[0])loadSpritesFromFile(e.target.files[0]);e.target.value='';});
 function panKey(e){const k=e.key.toLowerCase();return k==='a'?'left':k==='d'?'right':null;}
-window.addEventListener('keyup',e=>{const k=panKey(e);if(k&&G)G.keys[k]=false;});
+window.addEventListener('keyup',e=>{if(HS&&e.key.toLowerCase()==='e')HS.nail=false;const k=panKey(e);if(k&&G)G.keys[k]=false;});
 window.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(state==='playing'||state==='day'||state==='map'||state==='menu'||(state==='arena'&&A.phase==='wave')){pausedFrom=state;if(A)A.hold=false;state='paused';menuView='main';G.keys={};G.holdFire=false;G.holdBar=false;}else if(state==='paused')state=pausedFrom;return;}
+  if(e.key==='Escape'){if(state==='playing'||state==='day'||state==='hday'||state==='map'||state==='menu'||(state==='arena'&&A.phase==='wave')){pausedFrom=state;if(A)A.hold=false;state='paused';menuView='main';G.keys={};G.holdFire=false;G.holdBar=false;}else if(state==='paused')state=pausedFrom;return;}
   if(e.key.toLowerCase()==='m'){AUD.mute=!AUD.mute;saveAud();return;}
   if(state==='arena'){arenaKey(e);return;}
   if(e.key.toLowerCase()==='l'&&(state==='gameover'||state==='victory'||state==='paused')){TL.download();return;}
@@ -75,4 +76,4 @@ window.addEventListener('keydown',e=>{
 /* 開機：建立像素造型，並讓守家模式預設就用貼圖（玩家自己存過貼圖的話以玩家的為準） */
 PX.buildMonsters();window.HOUSE_MODS=PX.houseModules();
 if(!SPRITES_USER)loadSpriteSet(window.HG_DEFAULT_SPRITES);
-newGame('house');state='title';requestAnimationFrame(loop);
+window.HOUSE_LEGACY=true;newGame('house');window.HOUSE_LEGACY=false;state='title';requestAnimationFrame(loop);

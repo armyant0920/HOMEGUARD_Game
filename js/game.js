@@ -51,6 +51,7 @@ function newGame(mode){
   mode=mode||META.mode||'house';
   if(mode==='arena'){arenaStart();return;}
   if(mode==='route'){routeStart();return;}
+  if(mode==='house'&&typeof houseStart==='function'&&!window.HOUSE_LEGACY){houseStart();return;}
   const weapons={};for(const k of WORDER)weapons[k]={mag:WEAPONS[k].mag,reserve:WEAPONS[k].startReserve};
   let kit=KITS.find(k=>k.id===META.kit&&isUnlocked(k.unlock))||KITS[0];
   const owned=kit.weapons.slice(),hp=kit.hearts||6,thr={};for(const k of TORDER)thr[k]=(kit.throw&&kit.throw[k])||0;
@@ -378,6 +379,7 @@ function onClick(mx,my){
   if(state==='gameover'||state==='victory'){state='title';return;}
   if(state==='paused'){pauseClick(mx,my);return;}
   if(state==='day'){dayClick(mx,my);return;}
+  if(state==='hday'){houseDayClick(mx,my);return;}
   if(state==='map'){mapClick(mx,my);return;}
   if(state==='menu'){menuClick(mx,my);return;}
   if(my>460){bottomClick(mx,my);return;}

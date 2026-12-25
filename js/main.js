@@ -38,7 +38,7 @@ function loop(now){
   if(state==='arena')arenaUpdate(dt);
   else if(state==='playing'&&G.hitstop>0)G.hitstop-=dt;   // 擊中頓幀：短暫凍結遊戲時間
   else{update(dt);if(state==='playing')TL.tick(dt,tlSnap);}
-  render();requestAnimationFrame(loop);
+  musicUpdate();render();requestAnimationFrame(loop);
 }
 
 function toCanvas(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};}
@@ -56,6 +56,7 @@ function panKey(e){const k=e.key.toLowerCase();return k==='a'?'left':k==='d'?'ri
 window.addEventListener('keyup',e=>{const k=panKey(e);if(k&&G)G.keys[k]=false;});
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if(state==='playing'||state==='day'||state==='map'||state==='menu'||(state==='arena'&&A.phase==='wave')){pausedFrom=state;if(A)A.hold=false;state='paused';menuView='main';G.keys={};G.holdFire=false;G.holdBar=false;}else if(state==='paused')state=pausedFrom;return;}
+  if(e.key.toLowerCase()==='m'){AUD.mute=!AUD.mute;saveAud();return;}
   if(state==='arena'){arenaKey(e);return;}
   if(e.key.toLowerCase()==='l'&&(state==='gameover'||state==='victory'||state==='paused')){TL.download();return;}
   if(state!=='playing')return;

@@ -118,7 +118,7 @@ function aDrawMon(m){
   ax.globalAlpha=1;if(m.st==='dead'||(m.elite==='cloaked'&&al<0.5))return;
   const topY=q.flip?q.y+m.M.h*s+6:(m.kind==='core'?q.y-84:q.y-m.M.h*s-8);
   // 蓄力警示
-  if(m.st==='windup'||m.st==='c_wind'||m.st==='leap'||m.st==='b_wind'||m.st==='drop'||(m.st==='peek'&&m.t>0.55)||(m.kind==='spike'&&m.g>0.55)){ar(ax,q.x-1,topY-6,3,5,'#ff3030');ar(ax,q.x-1,topY,3,2,'#ff3030');}
+  if(m.st==='windup'||m.st==='c_wind'||m.st==='leap'||m.st==='lwind'||m.st==='b_wind'||m.st==='drop'||(m.st==='peek'&&m.t>0.55)||(m.kind==='spike'&&m.g>0.55)){ar(ax,q.x-1,topY-6,3,5,'#ff3030');ar(ax,q.x-1,topY,3,2,'#ff3030');}
   if((m.kind==='brute'||m.elite||m.kind==='tentacle')&&m.hp<m.maxHp){ar(ax,q.x-14,topY+(q.flip?4:4),28,2,'#300');ar(ax,q.x-14,topY+4,28*clamp(m.hp/m.maxHp,0,1),2,m.kind==='tentacle'?'#dc8ea0':'#e23');}
   if(m.leader){ar(ax,q.x-5,topY-13,11,3,'#ffd23a');for(const dx of[-5,0,5])ar(ax,q.x+dx,topY-17,2,4,'#ffd23a');ar(ax,q.x-18,topY+4,36,3,'#300');ar(ax,q.x-18,topY+4,36*clamp(m.hp/m.maxHp,0,1),3,'#ffd23a');}   // 首領：皇冠與血條
   if(m.elite){const c={armored:'#9aa4b4',frenzy:'#ff5030',cloaked:'#a080ff'}[m.elite];ar(ax,q.x-3,topY-12,7,1,c);ar(ax,q.x-1,topY-14,3,5,c);ar(ax,q.x-3,topY-10,2,2,c);ar(ax,q.x+2,topY-10,2,2,c);}   // 菁英標記（小星）
@@ -150,10 +150,11 @@ function aDrawLights(){
   if(A.muzzle>0){ax.fillStyle='rgba(255,220,150,'+A.muzzle*2.2+')';ax.fillRect(0,0,LW,LH);}
 }
 function aDrawGun(){
-  const g=AGUN[A.weapon],mo=aMouse(),px=306,py=LH+62,rel=A.reloading>0,GS=1.6;
+  const g=AGUN[A.weapon],mo=aMouse(),px=372,py=LH+66,rel=A.reloading>0,GS=1.5;
   let ang=Math.atan2(mo.y-py,mo.x-px)+Math.PI/2;ang=clamp(ang,-0.9,0.9);
   const dip=rel?Math.sin(clamp(1-A.reloading/A.reloadDur,0,1)*Math.PI)*26:0;
-  ax.save();ax.translate(px+Math.sin(A.t*1.7)*1.5,py+dip+Math.cos(A.t*2.1)+A.recoil*7);ax.rotate(ang+A.recoil*0.05);ax.scale(GS,GS);
+  ax.save();ax.globalAlpha=mo.y>170&&Math.abs(mo.x-px+(LH-mo.y)*0.3)<90?0.4:1;      // 準心靠近槍的位置時讓槍變透明，不擋目標
+  ax.translate(px+Math.sin(A.t*1.7)*1.5,py+dip+Math.cos(A.t*2.1)+A.recoil*7);ax.rotate(ang+A.recoil*0.05);ax.scale(GS,GS);
   ax.drawImage(g.c,-g.w/2,-g.h-14);
   if(A.muzzle>0.02){const ty=-g.h-14+g.tipY,r=6+A.recoil*5;ax.fillStyle='#fff6c0';ax.beginPath();for(let i=0;i<8;i++){const a=i*0.785+A.t*40,rr=i%2?r*0.4:r*(1+Math.random()*0.5);ax.lineTo(Math.cos(a)*rr,ty-3+Math.sin(a)*rr);}ax.fill();ax.fillStyle='#ffb040';ax.beginPath();ax.arc(0,ty-3,r*0.42,0,6.28);ax.fill();}
   ax.restore();
@@ -172,11 +173,6 @@ function arenaRender(){
   const list=[];for(const m of A.mons)if(m.kind!=='core')list.push({k:m.st==='ceil'||m.st==='drop'||m.st==='cfall'?2+m.c:m.z,m});for(const p of A.props)list.push({k:p.z,p});
   list.sort((a,b)=>a.k-b.k);for(const e of list)if(e.p)aDrawProp(e.p);else aDrawMon(e.m);
   // 飛行物
-  for(const pr of A.projs){if(pr.t<0)continue;const pp=aProjPos(pr),r=pp.r;
-    if(pr.kind==='spike'){const a=Math.atan2(pr.y1-pr.y0,pr.x1-pr.x0);ax.save();ax.translate(pp.x,pp.y);ax.rotate(a);ax.fillStyle='#0b0a10';ax.fillRect(-r*2.4-1,-r*0.5-1,r*4.8+2,r+2);ax.fillStyle='#f6ece0';ax.fillRect(-r*2.4,-r*0.5,r*4.8,r);ax.fillStyle='#40e0ff';ax.fillRect(r*1.6,-r*0.5,r*0.8,r);ax.restore();}
-    else if(pr.kind==='acid'){ax.strokeStyle='rgba(210,255,106,'+(0.35+Math.sin(A.t*18)*0.25)+')';ax.lineWidth=2;ax.beginPath();ax.arc(pp.x,pp.y,r+4,0,6.28);ax.stroke();ar(ax,pp.x-1,pp.y+r+2,2,3,'#7ac030');   // 外圈閃爍，比較容易注意到
-      ax.fillStyle='#0c1408';ax.beginPath();ax.arc(pp.x,pp.y,r+1,0,6.28);ax.fill();ax.fillStyle='#7ac030';ax.beginPath();ax.arc(pp.x,pp.y,r,0,6.28);ax.fill();ax.fillStyle='#d2ff6a';ax.beginPath();ax.arc(pp.x-r*0.3,pp.y-r*0.3,r*0.4,0,6.28);ax.fill();}
-    else{ax.save();ax.translate(pp.x,pp.y);ax.rotate(pr.rot+pr.t*5);ax.fillStyle='#0b0a10';ax.fillRect(-r-1,-r-1,r*2+2,r*2+2);ax.fillStyle='#5a4a40';ax.fillRect(-r,-r,r*2,r*2);ax.fillStyle='#7a6a58';ax.fillRect(-r,-r,r*1.2,r*0.8);ax.restore();}}
   for(const b of A.birds){const up=Math.sin(b.t*18)>0,d=b.vx>0?1:-1,B=(x,y,w,h,c)=>ar(ax,b.x+x*1.5,b.y+y*1.5,w*1.5,h*1.5,c);      // 烏鴉：兩格拍翅，帶一圈淡淡的亮邊比較好認
     ax.globalAlpha=0.25+Math.sin(A.t*10)*0.1;ax.strokeStyle='#9cff7a';ax.lineWidth=1;ax.beginPath();ax.arc(b.x,b.y,13,0,6.28);ax.stroke();ax.globalAlpha=1;
     B(-4,-2,8,4,'#0b0a10');B(-3,-1,6,2,'#3a3a4e');B(d>0?3:-6,-2,3,2,'#0b0a10');B(d>0?6:-8,-1,2,1,'#d8a850');B(d>0?4:-5,-2,1,1,'#ff3030');
@@ -189,6 +185,13 @@ function arenaRender(){
     else if(f.kind==='shove'){ax.strokeStyle='rgba(255,255,255,'+(1-k)*0.8+')';ax.lineWidth=5*(1-k)+1;ax.beginPath();ax.arc(240,330,lerp(90,210,k),-2.5,-0.64);ax.stroke();}}
   aDrawLights();
   if(A.phase==='wave'||A.phase==='perk'||A.phase==='clear')aDrawGun();
+  // 飛行物畫在槍和光影之上，並有一圈收縮的警示圈，才看得清楚
+  for(const pr of A.projs){if(pr.t<0)continue;const pp=aProjPos(pr),r=pp.r;
+    {const k=pp.k,wr=r+lerp(26,3,k);ax.strokeStyle=k>0.7&&Math.sin(A.t*30)>0?'#fff':'#ff3030';ax.lineWidth=k>0.7?2:1;ax.beginPath();ax.arc(pp.x,pp.y,wr,0,6.28);ax.stroke();}
+    if(pr.kind==='spike'){const a=Math.atan2(pr.y1-pr.y0,pr.x1-pr.x0);ax.save();ax.translate(pp.x,pp.y);ax.rotate(a);ax.fillStyle='#0b0a10';ax.fillRect(-r*2.4-1,-r*0.5-1,r*4.8+2,r+2);ax.fillStyle='#f6ece0';ax.fillRect(-r*2.4,-r*0.5,r*4.8,r);ax.fillStyle='#40e0ff';ax.fillRect(r*1.6,-r*0.5,r*0.8,r);ax.restore();}
+    else if(pr.kind==='acid'){ax.strokeStyle='rgba(210,255,106,'+(0.35+Math.sin(A.t*18)*0.25)+')';ax.lineWidth=2;ax.beginPath();ax.arc(pp.x,pp.y,r+4,0,6.28);ax.stroke();ar(ax,pp.x-1,pp.y+r+2,2,3,'#7ac030');   // 外圈閃爍，比較容易注意到
+      ax.fillStyle='#0c1408';ax.beginPath();ax.arc(pp.x,pp.y,r+1,0,6.28);ax.fill();ax.fillStyle='#7ac030';ax.beginPath();ax.arc(pp.x,pp.y,r,0,6.28);ax.fill();ax.fillStyle='#d2ff6a';ax.beginPath();ax.arc(pp.x-r*0.3,pp.y-r*0.3,r*0.4,0,6.28);ax.fill();}
+    else{ax.save();ax.translate(pp.x,pp.y);ax.rotate(pr.rot+pr.t*5);ax.fillStyle='#0b0a10';ax.fillRect(-r-1,-r-1,r*2+2,r*2+2);ax.fillStyle='#5a4a40';ax.fillRect(-r,-r,r*2,r*2);ax.fillStyle='#7a6a58';ax.fillRect(-r,-r,r*1.2,r*0.8);ax.restore();}}
   // 全螢幕：受傷紅框、酸液
   if(A.hurtFlash>0){const a=A.hurtFlash*0.6;for(let i=0;i<10;i++){ax.fillStyle='rgba(200,0,10,'+a*(1-i/10)+')';ax.fillRect(i*3,i*2,LW-i*6,2);ax.fillRect(i*3,LH-2-i*2,LW-i*6,2);ax.fillRect(i*3,i*2,3,LH-i*4);ax.fillRect(LW-3-i*3,i*2,3,LH-i*4);}}
   if(A.acid>0){const a=clamp(A.acid/0.8,0,1)*0.7;ax.fillStyle='rgba(122,192,48,'+a+')';for(let i=0;i<22;i++){const x=(i*137)%LW,y=(i*89)%200,r=10+(i*7)%22;ax.beginPath();ax.arc(x,y+(2.6-A.acid)*14,r,0,6.28);ax.fill();ax.fillRect(x-2,y,4,r+30+(2.6-A.acid)*24);}}
@@ -233,9 +236,14 @@ function aDrawHUD(){
     const S=TL.log?TL.summary():null;if(S){ctx.font='14px monospace';ctx.fillStyle='#cde';let y=292;for(const k of AR.weaponOrder){const w=S.weapons[k];if(!w||!w.shots)continue;ctx.fillText(AR.weapons[k].name+'：'+w.shots+' 發 · 命中 '+Math.round(w.accuracy*100)+'% · 爆頭 '+Math.round(w.critRate*100)+'% · 擊殺 '+w.kills,480,y);y+=22;}}
     btn([380,400,200,36],'下載遊玩紀錄 (L)',false);ctx.textAlign='center';ctx.fillStyle=Math.sin(Date.now()/300)>0?'#ffd24a':'#996';ctx.font='18px monospace';if(A.endT>0.8)ctx.fillText('點其他地方回標題',480,470);ctx.textAlign='left';}
   // 準心
-  if(A.phase==='wave'){const x=G.mouse.x,y=G.mouse.y,w=AR.weapons[A.weapon],k=A.recoil*6+A.heat*(w.heat||0)*2;ctx.strokeStyle='#fff';ctx.lineWidth=2;
-    if(w.radius){ctx.strokeStyle='rgba(255,255,255,0.4)';ctx.beginPath();ctx.arc(x,y,w.radius*2,0,6.28);ctx.stroke();ctx.strokeStyle='#fff';}
-    ctx.beginPath();ctx.moveTo(x-16-k,y);ctx.lineTo(x-6-k,y);ctx.moveTo(x+6+k,y);ctx.lineTo(x+16+k,y);ctx.moveTo(x,y-16-k);ctx.lineTo(x,y-6-k);ctx.moveTo(x,y+6+k);ctx.lineTo(x,y+16+k);ctx.stroke();ctx.fillStyle='#ff2020';ctx.fillRect(x-1,y-1,3,3);
+  if(A.phase==='wave'){const x=G.mouse.x,y=G.mouse.y,w=AR.weapons[A.weapon],k=A.recoil*6+A.heat*(w.heat||0)*2,mo=aMouse();
+    // 準心顏色：壓在可打的東西上＝紅，爆頭/弱點＝金，否則白。外加黑邊，在白色的怪身上也看得見
+    let col='#fff';for(const pr of A.projs)if(!pr.dead&&pr.t>=0){const pp=aProjPos(pr);if(Math.hypot(mo.x-pp.x,mo.y-pp.y)<=pp.r+8)col='#7fe0c0';}
+    if(col==='#fff'){const L=aAlive().sort((a,b)=>b.z-a.z);for(const m of L){const ht=aHitTest(m,mo.x,mo.y,0,w.pierce);if(ht){col=ht.crit?'#ffd24a':'#ff4040';break;}}}
+    const lines=()=>{ctx.beginPath();ctx.moveTo(x-18-k,y);ctx.lineTo(x-6-k,y);ctx.moveTo(x+6+k,y);ctx.lineTo(x+18+k,y);ctx.moveTo(x,y-18-k);ctx.lineTo(x,y-6-k);ctx.moveTo(x,y+6+k);ctx.lineTo(x,y+18+k);ctx.stroke();};
+    if(w.radius){ctx.strokeStyle='rgba(0,0,0,0.5)';ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y,w.radius*2,0,6.28);ctx.stroke();ctx.strokeStyle='rgba(255,255,255,0.55)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,w.radius*2,0,6.28);ctx.stroke();}
+    ctx.lineCap='butt';ctx.strokeStyle='#000';ctx.lineWidth=6;lines();ctx.strokeStyle=col;ctx.lineWidth=3;lines();
+    ctx.fillStyle='#000';ctx.fillRect(x-3,y-3,6,6);ctx.fillStyle=col;ctx.fillRect(x-2,y-2,4,4);
     if(A.reloading>0){const kk=1-A.reloading/A.reloadDur;rect(x-30,y+26,60,6,'#11141c');rect(x-30,y+26,60*kk,6,'#7fe0c0');}}
   else drawCross();
 }

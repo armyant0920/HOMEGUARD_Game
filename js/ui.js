@@ -132,7 +132,7 @@ function titleClick(mx,my){
 }
 function drawTitle(){rect(0,0,W,H,'#05060a');for(let k=0;k<60;k++){const sx=(k*137)%W,sy=(k*89)%240;rect(sx,sy,2,2,'#234');}rect(0,300,W,240,'#1a1450');rect(0,440,W,100,'#000');
   ctx.fillStyle='#cc1818';ctx.font='bold 86px monospace';ctx.textAlign='center';ctx.fillText('HOMEGUARD',480,128);
-  ctx.fillStyle='#8aa';ctx.font='17px monospace';ctx.fillText('TRIGGORE 風格防守射擊 · 原型 v13',480,164);
+  ctx.fillStyle='#8aa';ctx.font='17px monospace';ctx.fillText('TRIGGORE 風格防守射擊 · 原型 v14',480,164);
   ctx.fillStyle='#fff';ctx.font='15px monospace';
   const md=META.mode||'house';
   if(md==='arena'){ctx.fillText('單一房間的街機式群戰：6 波加 BOSS。怪物成群湧入，會被擊退、撞成一團、轟碎。',480,202);

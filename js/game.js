@@ -109,7 +109,7 @@ const mouseW=()=>({x:G.mouse.x+G.camX,y:G.mouse.y});
 function setBanner(text,t){G.banner=text;G.bannerT=t;}
 function isLitRoom(i){return ROOMS[i].lightOn||G.lightning>0||ROOMS[i].flareT>0||!!G.lights[i];}   // 看得見＝開燈/閃電/信號彈/探照燈
 function saveRecord(n){if(n>META.bestNight){META.bestNight=n;saveMeta();}if(n>(BEST.night||0)||(n===(BEST.night||0)&&G.score>BEST.score))BEST={score:G.score,night:n};saveBest();}
-function die(){state='gameover';TL.ev('end',{result:'dead',night:G.night,cleared:G.cleared});if(G.mode==='route'){if(G.cleared>(META.bestRoute||0)){META.bestRoute=G.cleared;saveMeta();}}else saveRecord(G.night-1);}   // 紀錄＝撐過幾夜／幾個節點
+function die(){state='gameover';sfx.lose();TL.ev('end',{result:'dead',night:G.night,cleared:G.cleared});if(G.mode==='route'){if(G.cleared>(META.bestRoute||0)){META.bestRoute=G.cleared;saveMeta();}}else saveRecord(G.night-1);}   // 紀錄＝撐過幾夜／幾個節點
 function selectWeapon(w){if(G.weapon===w||G.loadout.indexOf(w)<0)return;G.weapon=w;G.reloading=0;G.reloadFor=null;sfx.swap();}
 
 /* ---------------- 生成 ---------------- */
@@ -369,7 +369,7 @@ function doScream(t){const S=MONSTERS[t.kind].scream,c=mCenter(t);
   for(const id in G.threats){const o=G.threats[id];if(o.st==='breaking'){damagePortal(o.p,S.dmg);o.noiseFlash=0.35;}}}
 function saveRecordAtDawn(){
   saveRecord(G.night);
-  if(G.night>=NIGHTS.length){TL.ev('end',{result:'win'});state='victory';META.wins++;saveMeta();}else startDay();
+  if(G.night>=NIGHTS.length){TL.ev('end',{result:'win'});sfx.win();state='victory';META.wins++;saveMeta();}else startDay();
 }
 
 /* ---------------- 互動 / 射擊（mx,my 為螢幕座標） ---------------- */

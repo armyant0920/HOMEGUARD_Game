@@ -8,7 +8,7 @@
             pick、board、throw、melee、reload(perfect)、day(行動)、node、perk、mark。 */
 const TL={
   log:null,t:0,snapT:0,
-  start(mode,meta){this.log={format:'homeguard-playlog',version:1,build:'v13',mode,meta:meta||{},started:new Date().toISOString(),events:[],snaps:[]};this.t=0;this.snapT=0;this.ev('start',{mode});},
+  start(mode,meta){this.log={format:'homeguard-playlog',version:1,build:'v14',mode,meta:meta||{},started:new Date().toISOString(),events:[],snaps:[]};this.t=0;this.snapT=0;this.ev('start',{mode});},
   tick(dt,snapFn){if(!this.log)return;this.t+=dt;this.snapT-=dt;if(this.snapT<=0&&snapFn){this.snapT=0.5;const s=snapFn();if(s){s.t=+this.t.toFixed(2);if(this.log.snaps.length<6000)this.log.snaps.push(s);}}},
   ev(type,d){if(!this.log||this.log.events.length>60000)return;const e=d?Object.assign({t:+this.t.toFixed(2),e:type},d):{t:+this.t.toFixed(2),e:type};this.log.events.push(e);},
   mark(note){this.ev('mark',{note:note||''});},

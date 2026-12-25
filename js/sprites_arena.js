@@ -170,7 +170,17 @@ const ASPR={};
       one(44,48,(b,ox,gy)=>{rectf(b,ox-16,gy-18,32,18,1);rectf(b,ox-15,gy-17,30,16,12);rectf(b,ox-10,gy-22,12,6,13);for(let k=0;k<5;k++)rectf(b,ox-12+k*6,gy-6-(k%2)*4,4,3,8);})];
     ASPR.prop=P;}
   /* ---------- 組裝 ---------- */
-  PX.buildMonsters=function(){
+  /* 造型覆寫：玩家在 editor.html「造型」分頁改過的調色盤與身體比例，存在 localStorage('homeguard:look')＝{pal:{怪:[16 個色碼]}, spec:{怪:{欄位:值}}} */
+  PX.SPEC=SP;PX.KIT=KIT;PX.SPEC0=JSON.parse(JSON.stringify(SP,(k,v)=>typeof v==='function'?undefined:v));PX.PAL0=JSON.parse(JSON.stringify(PAL));
+  PX.applyLook=function(look){
+    for(const k in PX.PAL0)PAL[k]=JSON.parse(JSON.stringify(PX.PAL0[k]));
+    for(const k in PX.SPEC0)Object.assign(SP[k],PX.SPEC0[k]);
+    if(!look)return;
+    for(const k in look.pal||{})if(PAL[k])PAL[k]=PX.hexs(look.pal[k]);
+    for(const k in look.spec||{})if(SP[k])for(const f in look.spec[k])if(typeof SP[k][f]==='number')SP[k][f]=look.spec[k][f];};
+  PX.loadLook=function(){try{return JSON.parse(localStorage.getItem('homeguard:look')||'null');}catch(e){return null;}};
+  PX.buildMonsters=function(look){
+    PX.applyLook(look===undefined?PX.loadLook():look);
     ASPR.shambler=buildHumanoid('shambler',76,84);ASPR.runner=buildHumanoid('runner',76,84);ASPR.spitter=buildHumanoid('spitter',76,84);
     ASPR.bloater=buildHumanoid('bloater',84,84);ASPR.brute=buildHumanoid('brute',132,112);ASPR.crawler=buildCrawler();ASPR.boss=buildBoss();
     ASPR.climber=buildCrawler(PAL.climber);ASPR.sniper=buildHumanoid('sniper',76,84);buildHive();buildProps();

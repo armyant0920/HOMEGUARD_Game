@@ -82,7 +82,7 @@ function aBlood(x,y,n,floorY,spread){for(let i=0;i<n;i++)A.parts.push({x,y,vx:ra
 function aDebris(x,y,n,floorY,cols){for(let i=0;i<n;i++)A.parts.push({x:x+rand(-12,12),y:y+rand(-8,4),vx:rand(-120,120),vy:rand(-170,-30),g:420,floorY:floorY+rand(-3,6),life:rand(0.6,1.2),t:0,c:cols[(Math.random()*cols.length)|0],s:Math.random()<0.5?3:2,bounce:1});}
 function aPlayerHurt(n,by){
   if(A.phase!=='wave')return;A.hearts-=n;A.hurtFlash=1;A.shake=Math.max(A.shake,1);A.combo=0;sfx.hurt();TL.ev('hurt',{n,by});
-  if(A.hearts<=0){A.hearts=0;A.phase='dead';A.endT=0;TL.ev('end',{result:'dead',wave:A.wave,score:A.score,cleared:A.cleared});
+  if(A.hearts<=0){A.hearts=0;A.phase='dead';A.endT=0;TL.ev('end',{result:'dead',wave:A.wave,score:A.score,cleared:A.cleared});sfx.lose();
     if(A.mode==='route'){if(A.cleared>(META.bestRoute||0))META.bestRoute=A.cleared;}else if(A.score>(META.bestArena||0))META.bestArena=A.score;saveMeta();}
 }
 function aKill(m,o){
@@ -111,7 +111,7 @@ function aHit(m,dmg,o){
   if(m.st==='dead')return false;o=o||{};
   const q=aPos(m),hx=o.hx!=null?o.hx:q.x,hy=o.hy!=null?o.hy:q.y-m.M.h*q.s*(q.flip?-0.5:0.55),fy=aProj(m.u,m.z).y;let knock=o.knock||0,stun=o.stun||0;
   if(m.elite==='armored'&&!o.crit&&!o.raw){dmg*=0.25;if(Math.random()<0.4)aText(hx,hy-14,'裝甲：打頭','#9aa4b4');sfx.clang();}
-  if(m.st==='leap'){dmg*=2;knock+=0.2;stun=Math.max(stun,0.6);aText(hx,hy-14,'迎擊！','#7fe0c0',true);A.score+=20;}
+  if(m.st==='leap'){dmg*=3;knock+=0.2;stun=Math.max(stun,0.6);aText(hx,hy-14,'迎擊！','#7fe0c0',true);A.score+=20;}
   if(m.M.part&&A.hive){const h=A.hive;if(m.kind==='core')dmg*=h.stun>0?AR.hive.openMul:AR.hive.closedMul;h.hp-=dmg;if(m.kind==='core'&&h.stun<=0&&Math.random()<0.3)aText(hx,hy-18,'眼睛閉著 — 先打觸手','#dc8ea0');}
   m.hp-=dmg;m.flash=0.09;if(o.slow)m.slow=Math.min(0.72,m.slow+o.slow);
   aBlood(hx,hy,o.crit?7:3,fy);aText(hx+rand(-4,4),hy-6,''+Math.round(dmg*10)/10,o.crit?'#ffd24a':'#fff',o.crit);
@@ -125,6 +125,7 @@ function aHit(m,dmg,o){
   else if(m.st==='c_wind'){m.poise+=knock+dmg*0.006;if(m.poise>=0.2){m.st='hurt';m.t=1.1;m.hf=(Math.random()*2)|0;m.charged=true;aText(hx,hy-16,'打斷！','#7fe0c0',true);sfx.stagger();}}
   else if(m.st==='ceil'||m.st==='wallup'){m.st='cfall';m.air=0;m.z=clamp(m.c*0.9,0.05,0.85);m.c0=m.c;aText(hx,hy+10,'摔下來了','#7fe0c0');}       // 在牆上/天花板被打中：摔到地上
   else if(m.st==='hide'||m.st==='peek'){if(m.st==='peek'&&stun>0){m.st='hide';m.t=rand(m.M.hide[0],m.M.hide[1]);}}
+  else if(m.st==='lwind'){if(stun>0||dmg>=2){m.st='hurt';m.t=0.45;m.hf=0;m.leapt=false;}}       // 蓄力時被打中：跳不起來
   else if(stun*m.M.kb>=0.04&&m.st!=='enter'&&m.st!=='charge'&&m.st!=='drop'&&m.st!=='cfall'){m.st='hurt';m.t=Math.max(stun*m.M.kb,0.08);m.hf=hx<q.x?0:1;m.air=0;}
   // 骨牌：被轟退的怪會撞到身後的怪
   if(kz>0.08)for(const r of A.mons)if(r!==m&&r.st!=='dead'&&r.z<m.z&&m.z-r.z<kz+0.06&&Math.abs(r.u-m.u)<0.17&&r.M.kb>0){r.vz=Math.min(r.vz,-kz*3.2*r.M.kb);if(r.st==='walk'||r.st==='cool'){r.st='hurt';r.t=0.28;r.hf=(Math.random()*2)|0;}}
@@ -147,6 +148,7 @@ function aFrame(m){const S=ASPR[m.kind],t=m.t;
   if(m.kind==='core'){if(m.st==='dead')return S.death[Math.min(4,Math.floor(m.t/0.25))];if(m.flash>0&&A.hive&&A.hive.stun>0)return S.hurt[0];return A.hive&&A.hive.stun>0?S.roar[Math.floor(A.t*4)%4]:S.walk[Math.floor(A.t*1.5)%4];}
   if(m.kind==='tentacle'&&m.st==='enter')return S.rise[Math.min(2,Math.floor((1-m.t/m.t0)*3))];
   switch(m.st){
+    case'lwind':return S.attack[0];
     case'windup':case'c_wind':return S.attack[t>0.3?0:1];
     case'attack':return S.attack[t>0.3?2:3];
     case'hurt':case'cfall':return S.hurt[m.hf];
@@ -183,7 +185,11 @@ function aHitTest(m,px,py,pad,pierce){
   else if(f.head&&m.kind!=='boss'&&m.kind!=='spike'&&Math.hypot(px-(q.x+f.head.x*s),py-(q.y+d*f.head.y*s))<=f.head.r*s*1.05+pad)return{crit:true};
   const top=d>0?q.y-m.M.h*s:q.y,bot=d>0?q.y+2:q.y+m.M.h*s;
   if(Math.abs(px-q.x)<=m.M.hw*s+pad&&py<=bot+pad&&py>=top-pad)return{crit:false};
+  // 判定框以外：只要準心壓在造型的不透明像素上就算打中（手臂、爪子、貼臉放大的身體都算）
+  const lx=(px-q.x)/s+f.ax,ly=q.flip?f.ay-(py-q.y)/s:(py-q.y)/s+f.ay,dd=aPix(f),r=Math.max(1,(pad+2)/s);
+  for(const[ox,oy]of[[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const x=Math.round(lx+ox),y=Math.round(ly+oy);if(x>=0&&y>=0&&x<f.w&&y<f.h&&dd[(y*f.w+x)*4+3]>127)return{crit:false};}
   return null;}
+const aPixMap=new Map();function aPix(f){let d=aPixMap.get(f);if(!d){d=f.c.getContext('2d').getImageData(0,0,f.w,f.h).data;aPixMap.set(f,d);}return d;}
 function aPropHit(p,px,py,pad){if(p.kind==='exit')return px>=205&&px<=259&&py>=58&&py<=148;const q=aProj(p.u,p.z);return Math.abs(px-q.x)<=p.P.hw*q.s+(pad||0)&&py<=q.y+2&&py>=q.y-p.P.h*q.s-(pad||0);}
 
 /* ---------------- 玩家動作 ---------------- */
@@ -205,7 +211,7 @@ function aFire(){
       for(let i=0;i<12;i++)A.parts.push({x:bd.x,y:bd.y,vx:rand(-80,80),vy:rand(-90,30),g:160,floorY:999,life:rand(0.5,1),t:0,c:Math.random()<0.7?'#1a1a24':'#3a3a4a',s:Math.random()<0.4?2:1});aLoot(bd.x,bd.y);if(!w.radius&&!w.pierce){hits=-1;break;}}}
   if(hits<0){hits=1;TL.ev('shot',{w:A.weapon,hit:1,crit:0,kill:0,n:1,bird:1});if(s.mag<=0)aStartReload();return;}
   // 先打飛行物
-  for(const pr of A.projs){if(pr.dead||pr.t<0)continue;const pp=aProjPos(pr);if(Math.hypot(px-pp.x,py-pp.y)<=pp.r+(w.radius?w.radius*0.6:3)){pr.hp-=w.dmg*(w.radius?3:1);hits++;if(pr.hp<=0){pr.dead=true;aText(pp.x,pp.y-8,'擊落','#7fe0c0');A.score+=15;A.fx.push({kind:'pop',x:pp.x,y:pp.y,r:pp.r*1.8,t:0,life:0.2,c:pr.kind==='acid'?'#9cff7a':'#c8ccd8'});}if(!w.radius&&!w.pierce){hits=-1;break;}}}
+  for(const pr of A.projs){if(pr.dead||pr.t<0)continue;const pp=aProjPos(pr);if(Math.hypot(px-pp.x,py-pp.y)<=pp.r+(w.radius?w.radius*0.6:8)){pr.hp-=w.dmg*(w.radius?3:1);hits++;if(pr.hp<=0){pr.dead=true;aText(pp.x,pp.y-8,'擊落','#7fe0c0');A.score+=15;A.fx.push({kind:'pop',x:pp.x,y:pp.y,r:pp.r*1.8,t:0,life:0.2,c:pr.kind==='acid'?'#9cff7a':'#c8ccd8'});}if(!w.radius&&!w.pierce){hits=-1;break;}}}
   if(hits<0)hits=1;
   else if(w.radius){                                                       // 散彈：圈內全中，越近越痛
     A.fx.push({kind:'ring',x:px,y:py,r:w.radius,t:0,life:0.16});const nz=w.nearZ;
@@ -241,7 +247,7 @@ function aThrow(){
 }
 function aProjPos(pr){const k=clamp(pr.t/pr.dur,0,1),x=lerp(pr.x0,pr.x1,k),y=lerp(pr.y0,pr.y1,k)-Math.sin(k*Math.PI)*pr.arc,sc=lerp(pr.s0,pr.s1,k*k);return{x,y,r:pr.r*sc,sc,k};}
 function aLaunch(m,kind){const q=aPos(m),f=aFrame(m),big=kind==='rock',sp=kind==='spike';
-  A.projs.push({kind,x0:q.x+(f.head?f.head.x*q.s:0),y0:q.y+(f.head?f.head.y*q.s:-60*q.s),x1:240+rand(-70,70),y1:236,arc:big?50:sp?6:34,t:0,dur:big?1.25:sp?0.62:1.45,s0:q.s*0.5,s1:big?3.4:sp?2.2:3,r:big?7:sp?2.6:5.5,hp:big?5:1,dmg:1,by:m.kind,rot:rand(0,6)});
+  A.projs.push({kind,x0:q.x+(f.head?f.head.x*q.s:0),y0:q.y+(f.head?f.head.y*q.s:-60*q.s),x1:240+rand(-70,70),y1:236,arc:big?50:sp?6:34,t:0,dur:big?1.25:sp?0.7:1.6,s0:q.s*0.8,s1:big?3.4:sp?2.4:3.2,r:big?7:sp?3.2:7.5,hp:big?5:1,dmg:1,by:m.kind,rot:rand(0,6)});
   sfxAtA(m,big?'breach':'spit');}
 
 /* ---------------- 怪物行為 ---------------- */
@@ -259,7 +265,8 @@ function aBehave(m,dt){
     case'windup':m.t-=dt;if(m.t<=0){m.st='attack';m.t=0.5;if(M.boom){aKill(m,{w:'self',gib:true});return;}strike();}return;
     case'attack':m.t-=dt;if(m.t<=0){m.st='cool';m.t=0.8;}return;
     case'cool':m.t-=dt;if(m.z<atkZ-0.02){m.st='walk';return;}if(m.t<=0){m.st='windup';m.t=0.55;}return;
-    case'leap':m.air+=dt/0.42;m.z=lerp(m.z0,AR.atkZ,clamp(m.air,0,1));if(m.air>=1){m.air=0;m.st='attack';m.t=0.5;sfxAtA(m,'melee');aPlayerHurt(M.dmg,m.kind);}return;
+    case'lwind':m.t-=dt;if(m.t<=0){m.st='leap';m.air=0;m.z0=m.z;}return;      // 蹲下蓄力（看得到「！」）才起跳
+    case'leap':m.air+=dt/M.leapTime;m.z=lerp(m.z0,AR.atkZ,clamp(m.air,0,1));if(m.air>=1){m.air=0;m.st='attack';m.t=0.5;sfxAtA(m,'melee');aPlayerHurt(M.dmg,m.kind);}return;
     case'spit':m.t-=dt;if(!m.spat&&m.t<=0.2){m.spat=true;aLaunch(m,'acid');}if(m.t<=0){m.st='walk';m.spitT=M.spitEvery*rand(0.8,1.2);m.tu=rand(-0.75,0.75);}return;
     case'c_wind':m.t-=dt;if(m.t<=0){m.st='charge';sfxAtA(m,'boss');}return;
     case'charge':m.z+=M.chargeSpd*dt;m.anim+=dt*2;if(m.z>=AR.atkZ){m.z=AR.atkZ;m.charged=true;m.st='attack';m.t=0.5;A.shake=1.2;aPlayerHurt(M.dmg,m.kind);}return;
@@ -274,7 +281,7 @@ function aBehave(m,dt){
   }
   // walk
   if(m.kind==='runner'){m.zig+=dt*4.4;m.u=clamp(m.u+Math.cos(m.zig)*M.zig*dt,-0.9,0.9);m.z+=spd*dt;
-    if(!m.leapt&&!gen&&m.z>=M.leapZ){m.leapt=true;m.st='leap';m.air=0;m.z0=m.z;sfxAtA(m,'alert');return;}}
+    if(!m.leapt&&!gen&&m.z>=M.leapZ){m.leapt=true;m.st='lwind';m.t=M.leapWind;sfxAtA(m,'alert');return;}}
   else if(m.kind==='spitter'){steer(0.7);if(m.z<M.holdZ)m.z+=spd*dt;m.spitT-=dt;if(m.spitT<=0&&m.z>0.15){m.st='spit';m.t=0.62;m.spat=false;return;}}
   else if(m.kind==='brute'){steer(0.3);m.z+=spd*dt;if(!m.charged&&m.z>=M.chargeZ){m.st='c_wind';m.t=1.2;m.poise=0;sfxAtA(m,'alert');return;}}
   else if(m.kind==='climber'){steer(0.5);m.z+=spd*dt;}
@@ -409,7 +416,7 @@ function aExtrasUpdate(dt){
 function aAfterClear(){
   A.cleared++;
   if(A.enc.final){A.phase='win';A.endT=0;A.score+=A.hearts*200;TL.ev('end',{result:'win',score:A.score,mode:A.mode});
-    if(A.mode==='route'){META.routeWins=(META.routeWins||0)+1;META.wins++;if(A.cleared>(META.bestRoute||0))META.bestRoute=A.cleared;}else{if(A.score>(META.bestArena||0))META.bestArena=A.score;META.arenaWins=(META.arenaWins||0)+1;}saveMeta();sfx.wave();return;}
+    if(A.mode==='route'){META.routeWins=(META.routeWins||0)+1;META.wins++;if(A.cleared>(META.bestRoute||0))META.bestRoute=A.cleared;}else{if(A.score>(META.bestArena||0))META.bestArena=A.score;META.arenaWins=(META.arenaWins||0)+1;}saveMeta();sfx.win();return;}
   if(A.enc.onClear)A.enc.onClear();
 }
 /* ---------------- 三選一 ---------------- */

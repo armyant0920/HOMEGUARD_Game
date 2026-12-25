@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOMEGUARD — 編輯器（音效 / 音樂 / 數值 / 造型）</title>
+<style>
+  body{margin:0;background:#0b0e16;color:#cde;font:13px/1.5 'Courier New',monospace;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  #tabs{display:flex;gap:4px;padding:8px 10px 0;border-bottom:1px solid #2a3348;align-items:flex-end}
+  #tabs button{border-bottom:none;border-radius:4px 4px 0 0;padding:6px 16px}#tabs button.on{background:#1c2840;border-color:#ffd24a;color:#ffd24a}
+  #tabs span{flex:1}#tabs a{color:#8ab;margin:0 8px 6px}
+  .page{flex:1;display:none;min-height:0}.page.on{display:flex}
+  .col{padding:10px;overflow:auto;box-sizing:border-box}.left{width:270px;flex:none;border-right:1px solid #2a3348}.mid{flex:1;min-width:0}.right{width:330px;flex:none;border-left:1px solid #2a3348}
+  h3{margin:10px 0 4px;color:#ffd24a;font-size:13px}h3:first-child{margin-top:0}
+  button,select,input,textarea{background:#161a26;color:#fff;border:1px solid #556;font:inherit;padding:3px 7px;border-radius:2px}
+  button{cursor:pointer}button:hover{border-color:#ffd24a}button.go{background:#5a1826;border-color:#ffd24a}
+  textarea{width:100%;box-sizing:border-box;font-size:12px}input[type=number]{width:84px}input[type=range]{width:160px;padding:0}
+  .item{padding:2px 6px;cursor:pointer;border:1px solid transparent;display:flex;gap:6px}.item:hover{background:#141a28}.item.on{border-color:#ffd24a;background:#1c2840}
+  .item small{color:#778;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.dot{color:#ffd24a}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0}.msg{color:#8fb;min-height:18px;margin:6px 0}.err{color:#ff7a6a;white-space:pre-wrap}
+  small,.dim{color:#889}.changed input,.changed select{border-color:#ffd24a;background:#2a2410}.def{color:#a98;font-size:11px;cursor:pointer}
+  .f{display:flex;gap:8px;align-items:center;margin:2px 0}.f label{width:190px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.f .d{color:#778;font-size:11px;flex:1}
+  canvas{image-rendering:pixelated;background:#1a1c26;border:1px solid #2a3348}
+  .voice{border:1px solid #2a3348;padding:6px;margin:6px 0}.voice.off{opacity:.45}
+</style>
+</head>
+<body>
+<div id="tabs">
+  <button data-tab="sound" class="on">音效</button><button data-tab="music">音樂</button><button data-tab="content">數值</button><button data-tab="look">造型</button>
+  <span></span><a href="level_editor.html">關卡編輯器</a><a href="sprite_editor.html">舊版貼圖編輯器</a><a href="triggore_prototype.html" target="_blank">▶ 開遊戲</a>
+</div>
+
+<div class="page on" id="p-sound">
+  <div class="col left" id="sndList"></div>
+  <div class="col mid">
+    <h3 id="sndTitle"></h3><div class="dim" id="sndWhen"></div>
+    <canvas id="sndWave" width="560" height="90" style="margin:8px 0"></canvas><div class="dim" id="sndInfo"></div>
+    <div class="row"><button id="sndPlay" class="go">▶ 播放</button><button id="sndSave">存下來</button><button id="sndReset">恢復預設</button></div>
+    <div class="row">音量 <input type="range" id="sVol" min="0.3" max="2" step="0.05" value="1">音高 <input type="range" id="sPitch" min="0.4" max="2.4" step="0.05" value="1">長度 <input type="range" id="sTime" min="0.4" max="2.5" step="0.05" value="1"><button id="sApply">套用滑桿</button></div>
+    <div class="msg" id="sndMsg"></div>
+    <h3>完整資料 <small>（可以直接改，或貼上其他 AI 給的配方；格式與 proxy-war 的音效相同）</small></h3>
+    <textarea id="sndJson" rows="14" spellcheck="false"></textarea>
+    <div class="row"><button id="sndCopy">複製給其他 AI</button><button id="sndExport">匯出全部改過的音效</button><button id="sndImport">匯入</button></div>
+  </div>
+</div>
+
+<div class="page" id="p-music">
+  <div class="col left" id="musList"></div>
+  <div class="col mid">
+    <h3 id="musTitle"></h3><div class="dim" id="musWhen"></div>
+    <div class="row"><button id="musPlay" class="go">▶ 播放</button><button id="musStop">■ 停止</button><button id="musSave">存下來</button><button id="musReset">恢復預設</button>
+      速度 <input type="number" id="musBpm" min="30" max="240"> 緊張度 <input type="range" id="musInt" min="0" max="1" step="0.05" value="1"><span id="musIntV" class="dim">1</span></div>
+    <div class="msg" id="musMsg"></div>
+    <div id="musVoices"></div>
+    <h3>完整資料 <small>（可以直接改，或貼上其他 AI 寫的曲子）</small></h3>
+    <textarea id="musJson" rows="10" spellcheck="false"></textarea>
+    <div class="row"><button id="musCopy">複製給其他 AI</button><button id="musExport">匯出全部改過的曲子</button><button id="musImport">匯入</button></div>
+  </div>
+</div>
+
+<div class="page" id="p-content">
+  <div class="col left" id="cntList"></div>
+  <div class="col mid"><h3 id="cntTitle"></h3><div id="cntForm"></div></div>
+  <div class="col right"><h3>和預設不同的地方</h3><div id="cntDiff" class="dim"></div>
+    <div class="row"><button id="cntReset">全部恢復預設</button><button id="cntExport">匯出改動</button><button id="cntImport">匯入改動</button><button id="cntCopy">複製給其他 AI</button></div>
+    <div class="msg" id="cntMsg"></div>
+    <p class="dim">改動存在這個瀏覽器，下次開遊戲就會套用。要永久生效，把匯出的改動交給協作 AI 寫回 <code>data/*.js</code>。</p></div>
+</div>
+
+<div class="page" id="p-look">
+  <div class="col left" id="lookList"></div>
+  <div class="col mid"><h3 id="lookTitle"></h3>
+    <canvas id="lookCv" width="560" height="300"></canvas>
+    <div class="row">動作 <select id="lookAnim"></select> 放大 <input type="range" id="lookZoom" min="1" max="5" step="1" value="3"> <button id="lookSave" class="go">存下來</button><button id="lookReset">這隻恢復預設</button></div>
+    <div class="msg" id="lookMsg"></div>
+    <h3>調色盤 <small>（1 描邊｜2–4 身體暗/中/亮｜5–7 特色部位｜8 口腔｜9 牙｜10–11 眼｜12 血｜13–15 背光側肢體）</small></h3><div id="lookPal" class="row"></div>
+    <h3>身體比例</h3><div id="lookSpec"></div>
+  </div>
+  <div class="col right"><h3>說明</h3><p class="dim">怪物造型是程式依「身體比例」和「調色盤」逐像素畫出來的。改數值會立刻重畫所有動作。存下來後，群戰、撤離路線、守家模式都會用新的造型。</p>
+    <div class="row"><button id="lookExport">匯出造型改動</button><button id="lookImport">匯入</button><button id="lookCopy">複製給其他 AI</button></div></div>
+</div>
+<canvas id="cv" width="8" height="8" hidden></canvas>
+<input id="file" type="file" accept=".json,application/json,.txt" hidden>
+
+<script src="data/weapons.js"></script><script src="data/monsters.js"></script><script src="data/nights.js"></script><script src="data/route.js"></script>
+<script src="data/arena.js"></script><script src="data/sounds.js"></script><script src="data/music.js"></script>
+<script>window.HG_DEFAULTS=JSON.parse(JSON.stringify(HG_DATA,(k,v)=>typeof v==='function'?undefined:v));</script>
+<script src="js/content.js"></script><script src="js/core.js"></script><script src="js/audio.js"></script><script src="js/music.js"></script>
+<script src="js/pixel.js"></script><script src="js/sprites_arena.js"></script>
+<script>
+"use strict";
+/* 統合編輯器。四個分頁都遵守同一套做法（與 proxy-war 的編輯器一致）：
+   內建資料是預設；玩家的改動存在瀏覽器、蓋在預設上；改過的項目有 ● 標記並可恢復預設；
+   每樣東西都有「完整資料」可直接改，以及「複製給其他 AI」（附格式說明與目前資料）。 */
+const $=id=>document.getElementById(id);
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click();}
+function copy(text,msgEl){const done=()=>{msgEl.textContent='已複製。貼給 AI，請它照格式回傳 JSON，再貼回「完整資料」或用「匯入」。';};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,()=>{download('for_ai.txt',text);msgEl.textContent='無法使用剪貼簿，已改成下載 for_ai.txt。';});else{download('for_ai.txt',text);msgEl.textContent='已下載 for_ai.txt。';}}
+let importCb=null;function importFile(cb){importCb=cb;$('file').click();}
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{let t=fr.result;const i=t.indexOf('```');if(i>=0){const j=t.indexOf('\n',i),k=t.indexOf('```',j);t=t.slice(j,k);}try{importCb(JSON.parse(t));}catch(err){alert('匯入失敗：'+err.message);}};fr.readAsText(f);e.target.value='';};
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.tab));MUSIC.stop();if(b.dataset.tab==='look')lookDraw();});
+function listOf(el,groups,cur,isChanged,onPick){el.innerHTML='';for(const g in groups){const h=document.createElement('h3');h.textContent=g;el.appendChild(h);
+    for(const it of groups[g]){const d=document.createElement('div');d.className='item'+(it.id===cur?' on':'');d.innerHTML='<span>'+it.name+'</span><small>'+(it.sub||'')+'</small>'+(isChanged(it.id)?'<span class="dot">●</span>':'');d.onclick=()=>onPick(it.id);el.appendChild(d);}}}
+
+/* ================= 音效 ================= */
+let sndId=HG_DATA.sounds.slots[0].id,sndDraft=null;
+function sndSlot(){return HG_DATA.sounds.slots.find(s=>s.id===sndId);}
+function sndRefresh(keep){
+  const g={};for(const s of HG_DATA.sounds.slots)(g[s.group]=g[s.group]||[]).push({id:s.id,name:s.name,sub:s.id});
+  listOf($('sndList'),g,sndId,id=>!!customSounds()[id],id=>{sndId=id;sndDraft=null;sndRefresh();playRecipe(soundFor(id));});
+  const s=sndSlot();if(!keep||!sndDraft)sndDraft=JSON.parse(JSON.stringify(soundFor(sndId)));
+  $('sndTitle').textContent=s.name+'（'+s.id+'）'+(customSounds()[sndId]?' ● 已修改':'');$('sndWhen').textContent='什麼時候播：'+s.when;
+  $('sndJson').value=JSON.stringify(sndDraft,null,1);sndShow();}
+function sndShow(){const r=sndDraft,c=$('sndWave'),x=c.getContext('2d'),len=Math.max(0.05,recipeLength(r));x.clearRect(0,0,c.width,c.height);
+  r.layers.forEach((l,i)=>{const reps=l.repeat?l.repeat.times:1,ev=l.repeat?l.repeat.every:0,y=6+i*(78/r.layers.length),h=Math.max(4,70/r.layers.length-3);
+    for(let k=0;k<reps;k++){const x0=((l.start||0)+k*ev)/len*c.width,w=l.duration/len*c.width,gr=x.createLinearGradient(x0,0,x0+w,0),col={sine:'#7ad0ff',square:'#ffd24a',sawtooth:'#ff8a3a',triangle:'#9cff7a',noise:'#c8ccd8'}[l.wave]||'#fff';
+      gr.addColorStop(0,col);gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.globalAlpha=0.35+0.65*(l.gain===undefined?0.5:l.gain);x.fillRect(x0,y,Math.max(2,w),h);x.globalAlpha=1;}});
+  $('sndInfo').textContent='長度 '+len.toFixed(2)+' 秒 · '+r.layers.length+' 層（藍 sine｜黃 square｜橘 sawtooth｜綠 triangle｜灰 noise）';}
+function sndRead(){try{const r=JSON.parse($('sndJson').value),bad=checkRecipe(r);if(bad.length){$('sndMsg').innerHTML='<span class="err">'+bad.join('\n')+'</span>';return null;}sndDraft=r;sndShow();$('sndMsg').textContent='';return r;}catch(e){$('sndMsg').innerHTML='<span class="err">JSON 格式有問題：'+e.message+'</span>';return null;}}
+$('sndJson').oninput=()=>sndRead();
+$('sndPlay').onclick=()=>{const r=sndRead();if(r)playRecipe(r);};
+$('sndSave').onclick=()=>{const r=sndRead();if(!r)return;saveSound(sndId,r);sndRefresh(true);$('sndMsg').textContent='已存下來，遊戲會用這個版本。';};
+$('sndReset').onclick=()=>{saveSound(sndId,null);sndDraft=null;sndRefresh();$('sndMsg').textContent='已恢復預設。';playRecipe(soundFor(sndId));};
+$('sApply').onclick=()=>{const r=sndRead();if(!r)return;sndDraft=scaledRecipe(r,{volume:+$('sVol').value,pitch:+$('sPitch').value,time:+$('sTime').value});const bad=checkRecipe(sndDraft);if(bad.length){$('sndMsg').innerHTML='<span class="err">'+bad.join('\n')+'</span>';sndDraft=r;return;}
+  $('sVol').value=$('sPitch').value=$('sTime').value=1;$('sndJson').value=JSON.stringify(sndDraft,null,1);sndShow();playRecipe(sndDraft);$('sndMsg').textContent='已套用（還沒存）。喜歡再按「存下來」。';};
+$('sndCopy').onclick=()=>{const s=sndSlot();copy(SOUND_FORMAT+'\n\n請幫我做這個音效：「'+s.name+'」。什麼時候播：'+s.when+'\n我想要的感覺：（請在這裡描述）\n\n目前的配方：\n'+JSON.stringify(sndDraft,null,1)+'\n\n請只回傳一個 JSON 配方。',$('sndMsg'));};
+$('sndExport').onclick=()=>{download('homeguard_sounds.json',JSON.stringify(customSounds(),null,1));$('sndMsg').textContent='已下載改過的音效（id → 配方）。';};
+$('sndImport').onclick=()=>importFile(j=>{let n=0;const one=j&&j.layers;if(one){const bad=checkRecipe(j);if(bad.length)return alert(bad.join('\n'));saveSound(sndId,j);n=1;}else for(const id in j){if(!HG_DATA.sounds.recipes[id]||checkRecipe(j[id]).length)continue;saveSound(id,j[id]);n++;}sndDraft=null;sndRefresh();$('sndMsg').textContent='已匯入 '+n+' 個音效。';});
+
+/* ================= 音樂 ================= */
+let musId=Object.keys(HG_DATA.music.tracks)[0],musDraft=null,musMuted={};
+function musRefresh(keep){
+  const g={'曲子':Object.keys(HG_DATA.music.tracks).map(id=>({id,name:trackFor(id).name,sub:id}))};
+  listOf($('musList'),g,musId,id=>!!customMusic()[id],id=>{musId=id;musDraft=null;musMuted={};musRefresh();musPlay();});
+  if(!keep||!musDraft)musDraft=JSON.parse(JSON.stringify(trackFor(musId)));
+  const uses=Object.keys(HG_DATA.music.use).filter(u=>HG_DATA.music.use[u]===musId);
+  $('musTitle').textContent=musDraft.name+'（'+musId+'）'+(customMusic()[musId]?' ● 已修改':'');$('musWhen').textContent='什麼時候播：'+(musDraft.when||'')+(uses.length?'（場合：'+uses.join('、')+'）':'');
+  $('musBpm').value=musDraft.bpm;$('musJson').value=JSON.stringify(musDraft,null,1);musVoices();}
+function musVoices(){const el=$('musVoices');el.innerHTML='';musDraft.voices.forEach((v,i)=>{const d=document.createElement('div');d.className='voice'+(musMuted[i]?' off':'');
+    d.innerHTML='<div class="row"><b>'+(v.name||'聲部 '+(i+1))+'</b><small>'+v.wave+(v.from?' · 緊張度 ≥ '+v.from+' 才出現':'')+'</small><span style="flex:1"></span><button data-m="'+i+'">'+(musMuted[i]?'取消靜音':'靜音')+'</button> 音量 <input type="range" data-g="'+i+'" min="0" max="1" step="0.01" value="'+(v.gain===undefined?0.2:v.gain)+'"></div><textarea rows="2" data-p="'+i+'" spellcheck="false">'+v.pattern+'</textarea>';el.appendChild(d);});
+  el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{musMuted[b.dataset.m]=!musMuted[b.dataset.m];musVoices();musPlay();});
+  el.querySelectorAll('[data-g]').forEach(r=>r.onchange=()=>{musDraft.voices[r.dataset.g].gain=+r.value;$('musJson').value=JSON.stringify(musDraft,null,1);musPlay();});
+  el.querySelectorAll('[data-p]').forEach(t=>t.onchange=()=>{musDraft.voices[t.dataset.p].pattern=t.value.trim();$('musJson').value=JSON.stringify(musDraft,null,1);musPlay();});}
+function musCheck(t){const bad=checkTrack(t);$('musMsg').innerHTML=bad.length?'<span class="err">'+bad.join('\n')+'</span>':'';return!bad.length;}
+function musPlay(){if(!musCheck(musDraft))return;const t=JSON.parse(JSON.stringify(musDraft));t.voices=t.voices.filter((v,i)=>!musMuted[i]);if(!t.voices.length)return MUSIC.stop();MUSIC.intensity=+$('musInt').value;MUSIC.setIntensity(+$('musInt').value);MUSIC.preview(t);}
+$('musPlay').onclick=()=>{audio();musPlay();};$('musStop').onclick=()=>MUSIC.stop();
+$('musBpm').onchange=e=>{musDraft.bpm=+e.target.value;$('musJson').value=JSON.stringify(musDraft,null,1);musPlay();};
+$('musInt').oninput=e=>{$('musIntV').textContent=e.target.value;MUSIC.setIntensity(+e.target.value);};
+$('musJson').onchange=()=>{try{const t=JSON.parse($('musJson').value);if(!musCheck(t))return;musDraft=t;musMuted={};$('musBpm').value=t.bpm;musVoices();musPlay();}catch(e){$('musMsg').innerHTML='<span class="err">JSON 格式有問題：'+e.message+'</span>';}};
+$('musSave').onclick=()=>{if(!musCheck(musDraft))return;saveTrack(musId,musDraft);musRefresh(true);$('musMsg').textContent='已存下來，遊戲會用這個版本。';};
+$('musReset').onclick=()=>{saveTrack(musId,null);musDraft=null;musMuted={};musRefresh();$('musMsg').textContent='已恢復預設。';};
+$('musCopy').onclick=()=>copy(MUSIC_FORMAT+'\n\n請幫我改這首曲子：「'+musDraft.name+'」。什麼時候播：'+(musDraft.when||'')+'\n我想要的感覺：（請在這裡描述，例如更壓迫、更慢、加入不協和的高音）\n\n目前的曲子：\n'+JSON.stringify(musDraft,null,1)+'\n\n請只回傳一份 JSON。',$('musMsg'));
+$('musExport').onclick=()=>{download('homeguard_music.json',JSON.stringify(customMusic(),null,1));$('musMsg').textContent='已下載改過的曲子（id → 曲子）。';};
+$('musImport').onclick=()=>importFile(j=>{let n=0;if(j&&j.voices){if(!musCheck(j))return;saveTrack(musId,j);n=1;}else for(const id in j){if(!HG_DATA.music.tracks[id]||checkTrack(j[id]).length)continue;saveTrack(id,j[id]);n++;}musDraft=null;musRefresh();$('musMsg').textContent='已匯入 '+n+' 首。';});
+
+/* ================= 數值 ================= */
+const DESC={hp:'血量',spd:'前進速度（每秒走多少遠近）',dmg:'傷害（怪：扣幾心）',kb:'擊退抗性（1 正常，越小越不會被推）',hw:'判定框半寬（造型像素）',h:'判定框高',score:'分數',scrap:'掉落零件',rate:'射擊間隔（秒）',mag:'彈匣',reload:'裝填秒數',reserve:'備彈（-1 無限）',knock:'擊退',stun:'硬直秒數',crit:'爆頭倍率',radius:'範圍（畫面像素）',slow:'每發緩速',heat:'連射擴散上限',kick:'後座力',name:'名稱',desc:'說明',
+  start:'開局數量',max:'上限',dur:'持續秒數',dps:'每秒傷害',cd:'冷卻秒數',chance:'機率',weight:'權重',cost:'成本',from:'從第幾排開始',hearts:'開局幾心',atkZ:'怪走到多近開始攻擊',maxAlive:'同時最多幾隻',waveHeal:'清完一波回幾心',leapZ:'多近開始撲',leapWind:'起跳前蓄力秒數',leapTime:'滯空秒數',holdZ:'停在多遠',spitEvery:'幾秒吐一次',chargeZ:'多近開始衝撞',chargeSpd:'衝撞速度',ceilSpd:'天花板上的速度',dropAt:'爬到多近才落下',stunEvery:'每幾根觸手逼牠睜眼',closedMul:'閉眼時傷害倍率',openMul:'睜眼時傷害倍率',bodyMul:'身體傷害倍率',weakMul:'弱點傷害倍率'};
+const SECTIONS=[['群戰 · 武器','arena.weapons',true],['群戰 · 怪物','arena.monsters',true],['群戰 · 基本規則','arena',false,['hearts','atkZ','maxAlive','waveHeal']],['群戰 · 推擊','arena.shove'],['群戰 · 汽油彈','arena.molotov'],['群戰 · 巢母','arena.hive'],['群戰 · 場景物件','arena.props',true],['群戰 · 補給','arena.loot'],['群戰 · 烏鴉','arena.bird'],['群戰 · 菁英','arena.elite'],['路線 · 波次產生','route.waveGen',true],['路線 · 獎勵','route.rewards'],['路線 · 商人價格','route.shop'],['路線 · 營地','route.camp']];
+let cntCur=null;
+function cntOv(){return contentOverrides();}
+function cntSet(path,v){const ov=cntOv(),d=getPath(HG_DEFAULTS,path);if(v===d||(Array.isArray(d)&&JSON.stringify(v)===JSON.stringify(d)))delete ov[path];else ov[path]=v;localStorage.setItem(CONTENT_KEY,JSON.stringify(ov));setPath(HG_DATA,path,v);}
+function cntItems(){const g={};for(const[title,path,sub,only]of SECTIONS){const top=title.split(' · ')[0];g[top]=g[top]||[];const o=getPath(HG_DEFAULTS,path);
+    if(sub)for(const k in o){if(o[k]&&typeof o[k]==='object'&&!Array.isArray(o[k]))g[top].push({id:path+'.'+k,name:title.split(' · ')[1]+'：'+(o[k].name||k),sub:k});}
+    else g[top].push({id:path+(only?'|'+only.join(','):''),name:title.split(' · ')[1],sub:''});}return g;}
+function cntLeaves(id){const[path,only]=id.split('|'),o=getPath(HG_DEFAULTS,path),out=[];const walk=(obj,p)=>{for(const k in obj){const v=obj[k],pp=p+'.'+k;if(only&&p===path&&only.split(',').indexOf(k)<0)continue;
+      if(typeof v==='number'||typeof v==='string'||typeof v==='boolean')out.push(pp);else if(Array.isArray(v)&&v.every(x=>typeof x==='number'))out.push(pp);else if(v&&typeof v==='object'&&!Array.isArray(v)&&!only)walk(v,pp);}};walk(o,path);return out;}
+function cntRefresh(){
+  const ov=cntOv(),g=cntItems();if(!cntCur)cntCur=g['群戰'][0].id;
+  listOf($('cntList'),g,cntCur,id=>cntLeaves(id).some(p=>p in ov),id=>{cntCur=id;cntRefresh();});
+  const flat=[].concat(...Object.values(g)),it=flat.find(x=>x.id===cntCur);$('cntTitle').textContent=it.name;
+  const form=$('cntForm');form.innerHTML='';
+  for(const p of cntLeaves(cntCur)){const d=getPath(HG_DEFAULTS,p),v=p in ov?ov[p]:d,key=p.split('.').pop(),row=document.createElement('div');row.className='f'+(p in ov?' changed':'');
+    const rel=p.slice(cntCur.split('|')[0].length+1);let inp;
+    if(typeof d==='boolean')inp='<input type="checkbox" '+(v?'checked':'')+'>';else if(typeof d==='number')inp='<input type="number" step="any" value="'+v+'">';else if(Array.isArray(d))inp='<input type="text" value="'+v.join(', ')+'" style="width:140px">';else inp='<input type="text" value="'+String(v).replace(/"/g,'&quot;')+'" style="width:260px">';
+    row.innerHTML='<label title="'+p+'">'+rel+'</label>'+inp+'<span class="d">'+(DESC[key]||'')+'</span>'+(p in ov?'<span class="def">預設 '+(Array.isArray(d)?d.join(', '):d)+' ↺</span>':'');
+    const el=row.querySelector('input');el.onchange=()=>{let nv;if(typeof d==='boolean')nv=el.checked;else if(typeof d==='number'){nv=+el.value;if(!isFinite(nv)){el.value=v;return;}}else if(Array.isArray(d)){nv=el.value.split(',').map(x=>+x.trim());if(nv.length!==d.length||nv.some(x=>!isFinite(x))){$('cntMsg').innerHTML='<span class="err">'+p+' 要是 '+d.length+' 個數字</span>';el.value=v.join(', ');return;}}else nv=el.value;cntSet(p,nv);cntRefresh();};
+    const df=row.querySelector('.def');if(df)df.onclick=()=>{cntSet(p,d);cntRefresh();};form.appendChild(row);}
+  const keys=Object.keys(ov);$('cntDiff').innerHTML=keys.length?keys.map(p=>'<div>'+p+'　'+JSON.stringify(getPath(HG_DEFAULTS,p))+' → <b style="color:#ffd24a">'+JSON.stringify(ov[p])+'</b></div>').join(''):'（沒有改動）';}
+$('cntReset').onclick=()=>{if(!confirm('把所有數值恢復成預設？'))return;localStorage.removeItem(CONTENT_KEY);location.reload();};
+$('cntExport').onclick=()=>{download('homeguard_content_changes.json',JSON.stringify(cntOv(),null,1));$('cntMsg').textContent='已下載改動（路徑 → 值）。';};
+$('cntImport').onclick=()=>importFile(j=>{let n=0,bad=[];for(const p in j){const d=getPath(HG_DEFAULTS,p);if(d===undefined||typeof d!==typeof j[p]){bad.push(p);continue;}cntSet(p,j[p]);n++;}cntRefresh();$('cntMsg').innerHTML='已匯入 '+n+' 項。'+(bad.length?'<span class="err">\n看不懂的路徑：'+bad.join('、')+'</span>':'');});
+$('cntCopy').onclick=()=>{const id=cntCur,cur={};for(const p of cntLeaves(id))cur[p]=p in cntOv()?cntOv()[p]:getPath(HG_DEFAULTS,p);
+  copy('這是一款 2D 射擊遊戲的數值。請依我的要求調整，並**只回傳一個 JSON**：內容是「路徑 → 新的值」，只列出你要改的欄位（路徑必須和下面的一模一樣，型別不能變）。\n\n我的要求：（請在這裡描述，例如讓這把槍更像狙擊槍、讓這隻怪更快但更脆）\n\n欄位說明：'+Object.keys(cur).map(p=>p.split('.').pop()).filter((k,i,a)=>a.indexOf(k)===i&&DESC[k]).map(k=>k+'＝'+DESC[k]).join('；')+'\n\n目前的值：\n'+JSON.stringify(cur,null,1),$('cntMsg'));};
+
+/* ================= 造型 ================= */
+const LOOK_KINDS=[['shambler','遊蕩者'],['runner','衝刺者'],['spitter','吐酸者'],['bloater','膨脹者'],['brute','巨怪'],['sniper','掩體射手'],['crawler','爬行者'],['climber','爬牆者'],['boss','巨口'],['hive','巢母（觸手/尖刺/眼睛）']];
+const SPEC_DESC={leg:'腿長',torso:'軀幹高',hipW:'髖寬',stance:'站距',shW:'肩寬',chest:'胸寬',belly:'腹寬',legR:'腿粗',armR:'手臂粗',hand:'手掌大小',claws:'爪長',head:'頭的大小',headW:'頭的寬度比例',neck:'脖子長',neckR:'脖子粗',hunch:'駝背程度',headX:'頭往前伸',jaw:'嘴張開的幅度'};
+let lookKind='shambler',look=PX.loadLook()||{pal:{},spec:{}},lookT=0;look.pal=look.pal||{};look.spec=look.spec||{};
+const hexOf=c=>c?'#'+c.map(v=>('0'+v.toString(16)).slice(-2)).join(''):null;
+function lookRebuild(){PX.buildMonsters(look);}
+function lookFrames(){const k=lookKind==='hive'?'tentacle':lookKind,S=ASPR[k],an=$('lookAnim').value;return S[an]||S.walk;}
+function lookRefresh(){
+  listOf($('lookList'),{'怪物':LOOK_KINDS.map(k=>({id:k[0],name:k[1],sub:k[0]}))},lookKind,id=>!!(look.pal[id]||look.spec[id]),id=>{lookKind=id;lookRefresh();});
+  $('lookTitle').textContent=LOOK_KINDS.find(k=>k[0]===lookKind)[1]+(look.pal[lookKind]||look.spec[lookKind]?' ● 已修改':'');
+  const S=ASPR[lookKind==='hive'?'tentacle':lookKind],sel=$('lookAnim'),was=sel.value;sel.innerHTML=Object.keys(S).map(a=>'<option>'+a+'</option>').join('');if(S[was])sel.value=was;
+  const pal=PX.PAL[lookKind],pe=$('lookPal');pe.innerHTML='';
+  for(let i=1;i<16;i++){const w=document.createElement('label');w.innerHTML=i+' <input type="color" value="'+hexOf(pal[i])+'" style="padding:0;width:34px;height:24px">';w.querySelector('input').oninput=e=>{const cur=PX.PAL[lookKind].map(hexOf);cur[i]=e.target.value;cur[0]=null;look.pal[lookKind]=cur;lookRebuild();};pe.appendChild(w);}
+  const se=$('lookSpec');se.innerHTML='';const sp=PX.SPEC[lookKind];
+  if(!sp)se.innerHTML='<small>這個造型不是人形骨架，只能改調色盤。</small>';
+  else for(const f in PX.SPEC0[lookKind]){if(typeof PX.SPEC0[lookKind][f]!=='number')continue;const d=PX.SPEC0[lookKind][f],row=document.createElement('div'),ch=look.spec[lookKind]&&f in look.spec[lookKind];row.className='f'+(ch?' changed':'');
+      row.innerHTML='<label>'+f+'</label><input type="number" step="0.2" value="'+sp[f]+'"><span class="d">'+(SPEC_DESC[f]||'')+'</span>'+(ch?'<span class="def">預設 '+d+' ↺</span>':'');
+      row.querySelector('input').onchange=e=>{const v=+e.target.value;if(!isFinite(v))return;look.spec[lookKind]=look.spec[lookKind]||{};if(v===d)delete look.spec[lookKind][f];else look.spec[lookKind][f]=v;if(!Object.keys(look.spec[lookKind]).length)delete look.spec[lookKind];lookRebuild();lookRefresh();};
+      const df=row.querySelector('.def');if(df)df.onclick=()=>{delete look.spec[lookKind][f];if(!Object.keys(look.spec[lookKind]).length)delete look.spec[lookKind];lookRebuild();lookRefresh();};se.appendChild(row);}}
+function lookDraw(){const c=$('lookCv'),x=c.getContext('2d'),F=lookFrames(),z=+$('lookZoom').value;x.imageSmoothingEnabled=false;x.clearRect(0,0,c.width,c.height);
+  const f=F[Math.floor(lookT*6)%F.length];x.drawImage(f.c,20,c.height-10-f.h*z,f.w*z,f.h*z);
+  let xx=30+f.w*z;for(const g of F){const s=Math.min(2,(c.height-20)/g.h);if(xx+g.w*s>c.width)break;x.drawImage(g.c,xx,c.height-10-g.h*s,g.w*s,g.h*s);xx+=g.w*s+4;}}
+setInterval(()=>{lookT+=0.05;if($('p-look').classList.contains('on'))lookDraw();},50);
+$('lookAnim').onchange=lookDraw;
+$('lookSave').onclick=()=>{localStorage.setItem('homeguard:look',JSON.stringify(look));$('lookMsg').textContent='已存下來，遊戲會用新的造型。';lookRefresh();};
+$('lookReset').onclick=()=>{delete look.pal[lookKind];delete look.spec[lookKind];lookRebuild();lookRefresh();$('lookMsg').textContent='這隻已恢復預設（還沒存）。';};
+$('lookExport').onclick=()=>download('homeguard_look.json',JSON.stringify(look,null,1));
+$('lookImport').onclick=()=>importFile(j=>{look={pal:j.pal||{},spec:j.spec||{}};lookRebuild();lookRefresh();$('lookMsg').textContent='已匯入（還沒存）。';});
+$('lookCopy').onclick=()=>{const k=lookKind,sp=PX.SPEC[k];copy('這是一隻 2D 像素怪物的造型資料：身體比例（單位是像素）與 16 色調色盤。請依我的要求調整，並**只回傳一個 JSON**：{"pal":{"'+k+'":[16 個色碼，第 0 個填 null]},"spec":{"'+k+'":{要改的欄位:值}}}。\n調色盤索引：1 描邊｜2–4 身體暗/中/亮｜5–7 特色部位｜8 口腔｜9 牙｜10–11 眼｜12 血｜13–15 背光側肢體。\n\n我的要求：（請在這裡描述，例如更瘦長、頭更大、改成偏綠的腐爛色）\n\n欄位說明：'+Object.keys(SPEC_DESC).map(f=>f+'＝'+SPEC_DESC[f]).join('；')+'\n\n目前：\n'+JSON.stringify({pal:{[k]:PX.PAL[k].map(hexOf)},spec:sp?{[k]:JSON.parse(JSON.stringify(sp,(kk,v)=>typeof v==='function'?undefined:v))}:{}},null,1),$('lookMsg'));};
+
+PX.buildMonsters(look);sndRefresh();musRefresh();cntRefresh();lookRefresh();
+</script>
+</body>
+</html>

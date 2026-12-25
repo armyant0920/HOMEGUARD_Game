@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HOMEGUARD — TRIGGORE 風格原型 v14</title>
+<title>HOMEGUARD — 像素防守射擊</title>
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Courier New',monospace;}
   #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000;}
@@ -11,37 +11,23 @@
 </head>
 <body>
 <div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
-<input id="spriteFile" type="file" accept=".json,application/json" hidden>
-<!-- 一般 <script src>（非 ES module / 非 fetch），所以直接雙擊 file:// 也能執行 -->
-<script src="data/sprites_default.js"></script>
-<script src="data/weapons.js"></script>
-<script src="data/monsters.js"></script>
-<script src="data/locations.js"></script>
-<script src="data/route.js"></script>
+<!-- 一般 <script src>（非 ES module / 非 fetch），所以直接雙擊 file:// 也能執行。順序：資料 → 工具 → 戰鬥核心 → 各模式 → 外殼 -->
 <script src="data/arena.js"></script>
 <script src="data/house.js"></script>
+<script src="data/route.js"></script>
 <script src="data/sounds.js"></script>
 <script src="data/music.js"></script>
-<script src="data/nights.js"></script>
-<script src="data/kits.js"></script>
-<script src="data/balance.js"></script>
 <script src="js/content.js"></script>
 <script src="js/core.js"></script>
-<script src="js/sprites.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/music.js"></script>
 <script src="js/telemetry.js"></script>
 <script src="js/pixel.js"></script>
 <script src="js/sprites_arena.js"></script>
-<script src="js/game.js"></script>
-<script src="js/draw_world.js"></script>
-<script src="js/draw_monsters.js"></script>
-<script src="js/day.js"></script>
-<script src="js/route.js"></script>
 <script src="js/arena.js"></script>
 <script src="js/arena_draw.js"></script>
-<script src="js/house2.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/main.js"></script>
+<script src="js/house.js"></script>
+<script src="js/route.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

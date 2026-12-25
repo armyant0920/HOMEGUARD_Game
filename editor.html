@@ -26,7 +26,7 @@
 <body>
 <div id="tabs">
   <button data-tab="sound" class="on">音效</button><button data-tab="music">音樂</button><button data-tab="content">數值</button><button data-tab="look">造型</button>
-  <span></span><a href="level_editor.html">關卡編輯器</a><a href="sprite_editor.html">舊版貼圖編輯器</a><a href="triggore_prototype.html" target="_blank">▶ 開遊戲</a>
+  <span></span><a href="triggore_prototype.html" target="_blank">▶ 開遊戲</a>
 </div>
 
 <div class="page on" id="p-sound">
@@ -81,7 +81,7 @@
 <canvas id="cv" width="8" height="8" hidden></canvas>
 <input id="file" type="file" accept=".json,application/json,.txt" hidden>
 
-<script src="data/weapons.js"></script><script src="data/monsters.js"></script><script src="data/nights.js"></script><script src="data/route.js"></script>
+<script src="data/route.js"></script>
 <script src="data/arena.js"></script><script src="data/house.js"></script><script src="data/sounds.js"></script><script src="data/music.js"></script>
 <script>window.HG_DEFAULTS=JSON.parse(JSON.stringify(HG_DATA,(k,v)=>typeof v==='function'?undefined:v));</script>
 <script src="js/content.js"></script><script src="js/core.js"></script><script src="js/audio.js"></script><script src="js/music.js"></script>

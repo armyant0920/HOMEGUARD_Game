@@ -9,10 +9,10 @@ TRIGGORE 風格的 HTML5 Canvas 防守射擊原型：在家中各房間巡邏，
 |---|---|
 | `triggore_prototype.html` | 遊戲入口頁。雙擊即可在瀏覽器執行（會載入 `js/` 與 `data/`）。 |
 | `editor.html` | **統合編輯器**：音效、音樂、數值、造型四個分頁。改動存在瀏覽器並套用到遊戲，每樣都能「複製給其他 AI」。做法與 proxy-war 專案的編輯器一致，音效配方格式完全相同。 |
-| `js/` | `arena` / `arena_draw` 戰鬥核心與繪製、`house2` 守家模式、`route` 撤離路線、`pixel` / `sprites_arena` 像素繪圖引擎與造型、`audio` 音效合成、`music` 背景音樂、`content` 數值覆寫、`telemetry` 遊玩紀錄、`ui` / `main` 標題與主迴圈。 |
+| `js/` | `app` 外殼（標題、暫停選單、輸入、主迴圈）、`arena` / `arena_draw` 戰鬥核心與繪製、`house` 守家模式、`route` 撤離路線、`pixel` / `sprites_arena` 像素繪圖引擎與造型、`audio` 音效合成、`music` 背景音樂、`content` 數值覆寫、`telemetry` 遊玩紀錄、`core` 畫布與小工具。 |
 | `data/` | `arena.js`（武器、怪物、場景、補給）、`house.js`（守家）、`route.js`（路線）、`sounds.js`（音效配方）、`music.js`（曲子）。 |
+| `tests/` | 自我檢查：`node tests/run.js`。說明見 `tests/README.md`。 |
 | `HOMEGUARD_專案進度.md`、`HOMEGUARD_修改計畫.md` | 系統說明與改版紀錄。 |
-| 舊檔 | `js/game.js`、`day.js`、`draw_world.js`、`draw_monsters.js`、`sprites.js`、`data/weapons.js`、`monsters.js`、`nights.js`、`locations.js`、`kits.js`、`balance.js`，以及 `sprite_editor.html`、`level_editor.html`、`monsters.json`：舊版守家模式用的，現在的三個模式都不再經過它們，尚未清除。 |
 
 ## 三個模式（標題畫面選）
 
@@ -29,7 +29,7 @@ TRIGGORE 風格的 HTML5 Canvas 防守射擊原型：在家中各房間巡邏，
 
 ## 操作
 
-左鍵射擊（按住連發）、右鍵或 `F` 推擊、`1–4` 或 `Q` 換槍、`R` 裝填、`G` 汽油彈、`B` 標記這一刻、`M` 靜音、`ESC` 選單。射飛過的烏鴉、打破牆上的畫框與掛鐘會掉補給。
+左鍵射擊（按住連發）、右鍵或 `F` 推擊、`1–4` 或 `Q` 換槍、`R` 裝填、`G` 汽油彈、`B` 標記這一刻、`M` 靜音、`ESC` 選單（可回主畫面）。射飛過的烏鴉、打破牆上的畫框與掛鐘會掉補給。
 
 ## 編輯器（`editor.html`）
 
@@ -45,24 +45,6 @@ TRIGGORE 風格的 HTML5 Canvas 防守射擊原型：在家中各房間巡邏，
 ## 遊玩紀錄
 
 暫停選單或結束畫面按「下載遊玩紀錄」或 `L`，得到一個 JSON：每一槍、擊殺、受傷來源、入口被打穿、換房間、白天的選擇，以及每 0.5 秒的狀態快照。
-
-## 舊版貼圖系統（外型模組，只有舊檔使用）
-
-- 怪物外型是**資料驅動的「外型模組」**：模組(key) → 多個動作(action) → 多張影格(frame)。
-- 怪物用模組 key 綁定（`MONSTERS[kind].sprite` / `BOSS_SPRITE`）。
-- 動作以 `trigger`（`idle/windup/attack/dead`）對應遊戲狀態；缺動作自動退回 `idle`，再退回程序化手繪。
-- 遊戲暫停選單可「使用貼圖」（載入內建範例）或「匯入貼圖檔」。
-
-### 用編輯器修改外型
-
-1. 開 `sprite_editor.html`（會自動載入 `monsters.json` 或本機存檔）。
-2. 編輯模組/動作/影格 → 💾 存本機 或 ⬇ 匯出 `monsters.json`。
-3. 回遊戲：暫停 → 匯入貼圖檔（或把 `monsters.json` 放同資料夾、以伺服器開啟）。
-
-### 用 AI 協作（不需 API）
-
-編輯器 → **🤖 AI 協作包** 會匯出一份 `.md`（含格式說明 + 目前設定檔 JSON + 回傳要求）。
-把它貼給 AI、寫清楚要改什麼，AI 回傳合格 JSON 後，再用編輯器「⬆ 匯入 JSON」即可。
 
 ## 本機以伺服器開啟（可選）
 

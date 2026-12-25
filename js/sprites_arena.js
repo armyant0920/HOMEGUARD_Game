@@ -1,203 +1,1077 @@
-"use strict";
+'use strict';
 /* 群戰模式的怪物像素造型與動畫。全部由 js/pixel.js 的骨架即時畫出並快取：
    ASPR[kind][anim] = [ {c:canvas, w,h, ax,ay(腳底錨點), head:{x,y,r}(相對錨點，供爆頭判定)} … ]
    動畫：walk 行走循環｜attack 蓄力→揮擊→收招｜hurt 受擊｜death 倒下｜另有各怪專屬動作。 */
-const ASPR={};
-(function(){
-  const{buf,set,ell,caps,rectf,tri,line,sEll,sCaps,teeth,toCanvas,PAL,humanoid}=PX,TAU=Math.PI*2;
-  const mix=(a,b,t)=>a+(b-a)*t;
+const ASPR = {};
+(function () {
+  const { buf, set, ell, caps, rectf, tri, line, sEll, sCaps, teeth, toCanvas, PAL, humanoid } = PX,
+    TAU = Math.PI * 2;
+  const mix = (a, b, t) => a + (b - a) * t;
   /* ---------- 臉 ---------- */
-  function mouth(b,x,y,w,open,S){const h=1.5+open*S.jaw;ell(b,x,y+h/2,w+1,h/2+1.2,1);ell(b,x,y+h/2,w,h/2+0.4,8);
-    if(open>0.25){teeth(b,x-w+0.5,x+w,y-0.2,1.8,1,9,2.4);teeth(b,x-w+1.4,x+w-0.6,y+h+0.3,1.6,-1,9,2.4);}else line(b,x-w+1,y+h/2,x+w-1,y+h/2,9);}
-  function eye(b,x,y,r,glow){ell(b,x,y+0.3,r+1.9,r+1.7,13);ell(b,x,y,r+0.9,r+0.9,1);ell(b,x,y,r,r,10);if(glow!==false)set(b,x-0.6,y-0.6,11);}
-  const FACE={
-    shambler(b,x,y,S,P){const j=P.jaw||0;eye(b,x-3.2,y-1.4,1.3);eye(b,x+2.6,y-1.8,1.5);eye(b,x-0.4,y-5,1);
-      mouth(b,x-0.3,y+2.2,4.2,j,S);line(b,x+1,y+4+j*S.jaw,x+1,y+7+j*S.jaw,12);line(b,x-2,y+4+j*S.jaw,x-2,y+5.5+j*S.jaw,12);},
-    runner(b,x,y,S,P){const j=P.jaw||0;for(let k=0;k<4;k++)eye(b,x-4.2+k*2.8,y-1.2+(k%2?-0.6:0.4),0.8,false);
-      ell(b,x,y+2.6,1.2+j,1.2+j*3.2,1);ell(b,x,y+2.6,0.7+j,0.8+j*2.8,8);if(j>0.4){set(b,x-1,y+1.2,9);set(b,x+1,y+1.2,9);set(b,x,y+4.6+j,9);}},
-    spitter(b,x,y,S,P){const j=P.jaw||0;eye(b,x-2.6,y-1.5,1.2);eye(b,x+2.6,y-1.5,1.2);
-      tri(b,x-4,y+2,x-1,y+2.5,x-3,y+5.5+j*3,9);tri(b,x+4,y+2,x+1,y+2.5,x+3,y+5.5+j*3,9);ell(b,x,y+3+j,1.6,1+j*1.8,8);
-      if(j>0.5){line(b,x,y+4,x,y+7+j*2,6);set(b,x,y+8+j*2,7);}},
-    bloater(b,x,y,S,P){eye(b,x-2,y-0.8,1);eye(b,x+2,y-0.8,1);rectf(b,x-2,y+2,4,1,8);},
-    brute(b,x,y,S,P){eye(b,x-2.2,y,1.1);eye(b,x+2.2,y,1.1);},
+  function mouth(b, x, y, w, open, S) {
+    const h = 1.5 + open * S.jaw;
+    ell(b, x, y + h / 2, w + 1, h / 2 + 1.2, 1);
+    ell(b, x, y + h / 2, w, h / 2 + 0.4, 8);
+    if (open > 0.25) {
+      teeth(b, x - w + 0.5, x + w, y - 0.2, 1.8, 1, 9, 2.4);
+      teeth(b, x - w + 1.4, x + w - 0.6, y + h + 0.3, 1.6, -1, 9, 2.4);
+    } else line(b, x - w + 1, y + h / 2, x + w - 1, y + h / 2, 9);
+  }
+  function eye(b, x, y, r, glow) {
+    ell(b, x, y + 0.3, r + 1.9, r + 1.7, 13);
+    ell(b, x, y, r + 0.9, r + 0.9, 1);
+    ell(b, x, y, r, r, 10);
+    if (glow !== false) set(b, x - 0.6, y - 0.6, 11);
+  }
+  const FACE = {
+    shambler(b, x, y, S, P) {
+      const j = P.jaw || 0;
+      eye(b, x - 3.2, y - 1.4, 1.3);
+      eye(b, x + 2.6, y - 1.8, 1.5);
+      eye(b, x - 0.4, y - 5, 1);
+      mouth(b, x - 0.3, y + 2.2, 4.2, j, S);
+      line(b, x + 1, y + 4 + j * S.jaw, x + 1, y + 7 + j * S.jaw, 12);
+      line(b, x - 2, y + 4 + j * S.jaw, x - 2, y + 5.5 + j * S.jaw, 12);
+    },
+    runner(b, x, y, S, P) {
+      const j = P.jaw || 0;
+      for (let k = 0; k < 4; k++) eye(b, x - 4.2 + k * 2.8, y - 1.2 + (k % 2 ? -0.6 : 0.4), 0.8, false);
+      ell(b, x, y + 2.6, 1.2 + j, 1.2 + j * 3.2, 1);
+      ell(b, x, y + 2.6, 0.7 + j, 0.8 + j * 2.8, 8);
+      if (j > 0.4) {
+        set(b, x - 1, y + 1.2, 9);
+        set(b, x + 1, y + 1.2, 9);
+        set(b, x, y + 4.6 + j, 9);
+      }
+    },
+    spitter(b, x, y, S, P) {
+      const j = P.jaw || 0;
+      eye(b, x - 2.6, y - 1.5, 1.2);
+      eye(b, x + 2.6, y - 1.5, 1.2);
+      tri(b, x - 4, y + 2, x - 1, y + 2.5, x - 3, y + 5.5 + j * 3, 9);
+      tri(b, x + 4, y + 2, x + 1, y + 2.5, x + 3, y + 5.5 + j * 3, 9);
+      ell(b, x, y + 3 + j, 1.6, 1 + j * 1.8, 8);
+      if (j > 0.5) {
+        line(b, x, y + 4, x, y + 7 + j * 2, 6);
+        set(b, x, y + 8 + j * 2, 7);
+      }
+    },
+    bloater(b, x, y, S, P) {
+      eye(b, x - 2, y - 0.8, 1);
+      eye(b, x + 2, y - 0.8, 1);
+      rectf(b, x - 2, y + 2, 4, 1, 8);
+    },
+    brute(b, x, y, S, P) {
+      eye(b, x - 2.2, y, 1.1);
+      eye(b, x + 2.2, y, 1.1);
+    },
   };
   /* ---------- 造型規格 ---------- */
-  const SP={
-    shambler:{leg:20,torso:17,hipW:4,stance:5.5,shW:8.5,chest:7.4,belly:5.6,legR:2.7,armR:2.2,hand:2.5,claws:3.6,head:8.8,headW:0.9,neck:1.5,hunch:2.5,headX:2,jaw:6,
-      torsoFx(b,cx,cy,hx,hy,P){ell(b,cx-2.6,cy+9.5,3.6,4.6,1);ell(b,cx-2.6,cy+9.5,2.8,3.8,8);for(let k=0;k<3;k++)line(b,cx-5,cy+7+k*2.4,cx-0.4,cy+7.6+k*2.4,9);   // 裂開的胸口露出肋骨
-        line(b,cx-3,cy+14,cx-3,cy+18,12);line(b,cx-1,cy+14,cx-1,cy+16,12);for(let k=0;k<3;k++)line(b,cx+1.5,cy+6+k*2.6,cx+5,cy+6.8+k*2.6,13);}},
-    runner  :{leg:24,torso:14,hipW:3.2,stance:5,shW:6.5,chest:5.6,belly:4.4,legR:2.1,armR:1.7,hand:1.9,claws:3,head:5.8,headW:1,neck:3,neckR:1.6,hunch:2.5,jaw:3,
-      torsoFx(b,cx,cy,hx,hy,P){const s=P.arm2||0;                                   // 第二對細手臂
-        for(const d of[-1,1]){const sx=cx+d*5,sy=cy+7,ex=sx+d*(7+s*d),ey=sy+3-s*2,fx=ex+d*4,fy=ey+7+s*3;sCaps(b,sx,sy,ex,ey,1.4,1.2,5);sCaps(b,ex,ey,fx,fy,1.2,1,5);for(let f=-1;f<=1;f++)line(b,fx,fy,fx+f*1.4+d,fy+3,9);}}},
-    spitter :{leg:17,torso:16,hipW:4.2,stance:6,shW:7,chest:7.4,belly:8.4,legR:2.7,armR:2,hand:2.2,claws:2,head:5.6,headW:1.12,neck:7,neckR:2.1,hunch:1,jaw:3,
-      torsoFx(b,cx,cy,hx,hy,P){const p=P.pulse||0,r=5+p*2.2;sEll(b,cx+0.5,cy-1.5-p,r,r*0.92,5);set(b,cx-1.5,cy-3.5-p,7);}},   // 發亮的酸囊
-    bloater :{leg:9,torso:28,hipW:6,stance:8,shW:11,chest:13,belly:17,legR:3.4,armR:2.4,hand:2.4,head:5,headW:1,neck:0,jaw:2,
-      torsoFx(b,cx,cy,hx,hy,P){const p=P.pulse||0;for(const[px,py,pr]of[[-9,10,3.2],[6,6,2.4],[-3,19,3.6],[10,18,2.8],[-12,20,2.2],[2,12,1.8]])sEll(b,cx+px*(1+p*0.06),cy+py,pr+p*0.9,pr+p*0.9,5);}},
-    brute   :{leg:21,torso:31,hipW:9,stance:13,shW:23,chest:23,belly:20,legR:5.6,armR:5.2,hand:7,claws:0,head:6.2,headW:1.1,neck:-3,jaw:9,
-      torsoFx(b,cx,cy,hx,hy,P){const j=P.jaw||0,my=cy+17,w=14,h=3+j*9;ell(b,cx,my+h/2,w+1.5,h/2+2,1);ell(b,cx,my+h/2,w,h/2+1,8);      // 腹部巨口
-        teeth(b,cx-w+1,cx+w,my-0.5,3.2,1,9,3.4);teeth(b,cx-w+2.6,cx+w-1,my+h+1,2.8,-1,9,3.4);if(j>0.5)ell(b,cx,my+h*0.62,4,2.2,12);
-        for(const[ex,ey]of[[-13,6],[12,7],[-5,3],[5,10],[-16,14],[16,15]]){ell(b,cx+ex,cy+ey,1.9,1.9,1);ell(b,cx+ex,cy+ey,1.1,1.1,10);}
-        for(const dx of[-7,3,9])line(b,cx+dx,my+h+2,cx+dx,my+h+5+((dx*7)&3),12);}},
+  const SP = {
+    shambler: {
+      leg: 20,
+      torso: 17,
+      hipW: 4,
+      stance: 5.5,
+      shW: 8.5,
+      chest: 7.4,
+      belly: 5.6,
+      legR: 2.7,
+      armR: 2.2,
+      hand: 2.5,
+      claws: 3.6,
+      head: 8.8,
+      headW: 0.9,
+      neck: 1.5,
+      hunch: 2.5,
+      headX: 2,
+      jaw: 6,
+      torsoFx(b, cx, cy, hx, hy, P) {
+        ell(b, cx - 2.6, cy + 9.5, 3.6, 4.6, 1);
+        ell(b, cx - 2.6, cy + 9.5, 2.8, 3.8, 8);
+        for (let k = 0; k < 3; k++) line(b, cx - 5, cy + 7 + k * 2.4, cx - 0.4, cy + 7.6 + k * 2.4, 9); // 裂開的胸口露出肋骨
+        line(b, cx - 3, cy + 14, cx - 3, cy + 18, 12);
+        line(b, cx - 1, cy + 14, cx - 1, cy + 16, 12);
+        for (let k = 0; k < 3; k++) line(b, cx + 1.5, cy + 6 + k * 2.6, cx + 5, cy + 6.8 + k * 2.6, 13);
+      },
+    },
+    runner: {
+      leg: 24,
+      torso: 14,
+      hipW: 3.2,
+      stance: 5,
+      shW: 6.5,
+      chest: 5.6,
+      belly: 4.4,
+      legR: 2.1,
+      armR: 1.7,
+      hand: 1.9,
+      claws: 3,
+      head: 5.8,
+      headW: 1,
+      neck: 3,
+      neckR: 1.6,
+      hunch: 2.5,
+      jaw: 3,
+      torsoFx(b, cx, cy, hx, hy, P) {
+        const s = P.arm2 || 0; // 第二對細手臂
+        for (const d of [-1, 1]) {
+          const sx = cx + d * 5,
+            sy = cy + 7,
+            ex = sx + d * (7 + s * d),
+            ey = sy + 3 - s * 2,
+            fx = ex + d * 4,
+            fy = ey + 7 + s * 3;
+          sCaps(b, sx, sy, ex, ey, 1.4, 1.2, 5);
+          sCaps(b, ex, ey, fx, fy, 1.2, 1, 5);
+          for (let f = -1; f <= 1; f++) line(b, fx, fy, fx + f * 1.4 + d, fy + 3, 9);
+        }
+      },
+    },
+    spitter: {
+      leg: 17,
+      torso: 16,
+      hipW: 4.2,
+      stance: 6,
+      shW: 7,
+      chest: 7.4,
+      belly: 8.4,
+      legR: 2.7,
+      armR: 2,
+      hand: 2.2,
+      claws: 2,
+      head: 5.6,
+      headW: 1.12,
+      neck: 7,
+      neckR: 2.1,
+      hunch: 1,
+      jaw: 3,
+      torsoFx(b, cx, cy, hx, hy, P) {
+        const p = P.pulse || 0,
+          r = 5 + p * 2.2;
+        sEll(b, cx + 0.5, cy - 1.5 - p, r, r * 0.92, 5);
+        set(b, cx - 1.5, cy - 3.5 - p, 7);
+      },
+    }, // 發亮的酸囊
+    bloater: {
+      leg: 9,
+      torso: 28,
+      hipW: 6,
+      stance: 8,
+      shW: 11,
+      chest: 13,
+      belly: 17,
+      legR: 3.4,
+      armR: 2.4,
+      hand: 2.4,
+      head: 5,
+      headW: 1,
+      neck: 0,
+      jaw: 2,
+      torsoFx(b, cx, cy, hx, hy, P) {
+        const p = P.pulse || 0;
+        for (const [px, py, pr] of [
+          [-9, 10, 3.2],
+          [6, 6, 2.4],
+          [-3, 19, 3.6],
+          [10, 18, 2.8],
+          [-12, 20, 2.2],
+          [2, 12, 1.8],
+        ])
+          sEll(b, cx + px * (1 + p * 0.06), cy + py, pr + p * 0.9, pr + p * 0.9, 5);
+      },
+    },
+    brute: {
+      leg: 21,
+      torso: 31,
+      hipW: 9,
+      stance: 13,
+      shW: 23,
+      chest: 23,
+      belly: 20,
+      legR: 5.6,
+      armR: 5.2,
+      hand: 7,
+      claws: 0,
+      head: 6.2,
+      headW: 1.1,
+      neck: -3,
+      jaw: 9,
+      torsoFx(b, cx, cy, hx, hy, P) {
+        const j = P.jaw || 0,
+          my = cy + 17,
+          w = 14,
+          h = 3 + j * 9;
+        ell(b, cx, my + h / 2, w + 1.5, h / 2 + 2, 1);
+        ell(b, cx, my + h / 2, w, h / 2 + 1, 8); // 腹部巨口
+        teeth(b, cx - w + 1, cx + w, my - 0.5, 3.2, 1, 9, 3.4);
+        teeth(b, cx - w + 2.6, cx + w - 1, my + h + 1, 2.8, -1, 9, 3.4);
+        if (j > 0.5) ell(b, cx, my + h * 0.62, 4, 2.2, 12);
+        for (const [ex, ey] of [
+          [-13, 6],
+          [12, 7],
+          [-5, 3],
+          [5, 10],
+          [-16, 14],
+          [16, 15],
+        ]) {
+          ell(b, cx + ex, cy + ey, 1.9, 1.9, 1);
+          ell(b, cx + ex, cy + ey, 1.1, 1.1, 10);
+        }
+        for (const dx of [-7, 3, 9]) line(b, cx + dx, my + h + 2, cx + dx, my + h + 5 + ((dx * 7) & 3), 12);
+      },
+    },
   };
   /* ---------- 姿勢 ---------- */
-  const POSE={
-    walk(t,k){const s=Math.sin(t*TAU),c=Math.cos(t*TAU),L=k.lift||3;
-      return{fl:{x:0,y:Math.max(0,s)*L},fr:{x:0,y:Math.max(0,-s)*L},crouch:(1-Math.abs(s))*1.3+(k.crouch||0),sway:s*(k.sway||1.5),tilt:s*1.1,lean:c*0.6,hx:s*1.2,hy:Math.abs(c)*0.8,jaw:0.15+Math.max(0,c)*0.2,pulse:(s+1)/2,arm2:s,
-        al:Object.assign({x:-1+s*1.2,y:k.armY-s*2.4},k.al),ar:Object.assign({x:1+s*1.2,y:k.armY+s*2.4},k.ar)};},
-    attack(i,k){const A=k.armY;return[
-      {crouch:1.5,lean:-1,hy:-1.5,jaw:0.6,al:{x:-7,y:-6,bend:4},ar:{x:7,y:-6,bend:4},pulse:0.6},
-      {crouch:2.5,lean:-2,hy:-3,jaw:1,tilt:1,al:{x:-9,y:-13,bend:3,big:1.2},ar:{x:9,y:-13,bend:3,big:1.2},pulse:1},
-      {crouch:4,lean:1.5,hy:3,jaw:1,al:{x:5,y:A*0.6,bend:6,big:1.7},ar:{x:-5,y:A*0.6,bend:6,big:1.7},pulse:0.3},
-      {crouch:2,lean:0.5,hy:1,jaw:0.4,al:{x:1,y:A*0.8,big:1.3},ar:{x:-1,y:A*0.8,big:1.3},pulse:0.2}][i];},
-    hurt(i,k){const d=i?1:-1;return{crouch:2,lean:-3*d,tilt:3*d,hx:4*d,hy:-2.5,jaw:0.9,sway:-2*d,fl:{x:-1,y:i?0:2},fr:{x:1,y:i?2:0},al:{x:-8,y:d>0?-3:5,bend:3},ar:{x:8,y:d>0?5:-3,bend:3},pulse:1};},
-    fall(i,k,S){const u=(i+1)/3;return{crouch:u*S.leg*0.62,lean:-u*5,tilt:u*4,hx:-u*3,hy:u*5,jaw:0.9,squash:u*2.5,fl:{x:-u*3,y:0},fr:{x:u*3,y:0},al:{x:-6-u*3,y:k.armY*0.7+u*3,bend:4},ar:{x:6+u*3,y:k.armY*0.5+u*6,bend:4},pulse:1-u};},
+  const POSE = {
+    walk(t, k) {
+      const s = Math.sin(t * TAU),
+        c = Math.cos(t * TAU),
+        L = k.lift || 3;
+      return {
+        fl: { x: 0, y: Math.max(0, s) * L },
+        fr: { x: 0, y: Math.max(0, -s) * L },
+        crouch: (1 - Math.abs(s)) * 1.3 + (k.crouch || 0),
+        sway: s * (k.sway || 1.5),
+        tilt: s * 1.1,
+        lean: c * 0.6,
+        hx: s * 1.2,
+        hy: Math.abs(c) * 0.8,
+        jaw: 0.15 + Math.max(0, c) * 0.2,
+        pulse: (s + 1) / 2,
+        arm2: s,
+        al: Object.assign({ x: -1 + s * 1.2, y: k.armY - s * 2.4 }, k.al),
+        ar: Object.assign({ x: 1 + s * 1.2, y: k.armY + s * 2.4 }, k.ar),
+      };
+    },
+    attack(i, k) {
+      const A = k.armY;
+      return [
+        { crouch: 1.5, lean: -1, hy: -1.5, jaw: 0.6, al: { x: -7, y: -6, bend: 4 }, ar: { x: 7, y: -6, bend: 4 }, pulse: 0.6 },
+        {
+          crouch: 2.5,
+          lean: -2,
+          hy: -3,
+          jaw: 1,
+          tilt: 1,
+          al: { x: -9, y: -13, bend: 3, big: 1.2 },
+          ar: { x: 9, y: -13, bend: 3, big: 1.2 },
+          pulse: 1,
+        },
+        {
+          crouch: 4,
+          lean: 1.5,
+          hy: 3,
+          jaw: 1,
+          al: { x: 5, y: A * 0.6, bend: 6, big: 1.7 },
+          ar: { x: -5, y: A * 0.6, bend: 6, big: 1.7 },
+          pulse: 0.3,
+        },
+        {
+          crouch: 2,
+          lean: 0.5,
+          hy: 1,
+          jaw: 0.4,
+          al: { x: 1, y: A * 0.8, big: 1.3 },
+          ar: { x: -1, y: A * 0.8, big: 1.3 },
+          pulse: 0.2,
+        },
+      ][i];
+    },
+    hurt(i, k) {
+      const d = i ? 1 : -1;
+      return {
+        crouch: 2,
+        lean: -3 * d,
+        tilt: 3 * d,
+        hx: 4 * d,
+        hy: -2.5,
+        jaw: 0.9,
+        sway: -2 * d,
+        fl: { x: -1, y: i ? 0 : 2 },
+        fr: { x: 1, y: i ? 2 : 0 },
+        al: { x: -8, y: d > 0 ? -3 : 5, bend: 3 },
+        ar: { x: 8, y: d > 0 ? 5 : -3, bend: 3 },
+        pulse: 1,
+      };
+    },
+    fall(i, k, S) {
+      const u = (i + 1) / 3;
+      return {
+        crouch: u * S.leg * 0.62,
+        lean: -u * 5,
+        tilt: u * 4,
+        hx: -u * 3,
+        hy: u * 5,
+        jaw: 0.9,
+        squash: u * 2.5,
+        fl: { x: -u * 3, y: 0 },
+        fr: { x: u * 3, y: 0 },
+        al: { x: -6 - u * 3, y: k.armY * 0.7 + u * 3, bend: 4 },
+        ar: { x: 6 + u * 3, y: k.armY * 0.5 + u * 6, bend: 4 },
+        pulse: 1 - u,
+      };
+    },
   };
-  const KIT={shambler:{armY:16,lift:3,al:{x:3,y:8,big:1.5,bend:3},sway:2},runner:{armY:12,lift:5,crouch:2,sway:2.4},spitter:{armY:13,lift:2.6},bloater:{armY:16,lift:2,sway:2.4},brute:{armY:34,lift:3,sway:2.2}};
+  const KIT = {
+    shambler: { armY: 16, lift: 3, al: { x: 3, y: 8, big: 1.5, bend: 3 }, sway: 2 },
+    runner: { armY: 12, lift: 5, crouch: 2, sway: 2.4 },
+    spitter: { armY: 13, lift: 2.6 },
+    bloater: { armY: 16, lift: 2, sway: 2.4 },
+    brute: { armY: 34, lift: 3, sway: 2.2 },
+  };
   /* 倒地的一團（death 最後兩格） */
-  function heap(b,S,pal,u){const ox=b.w/2,gy=b.h-3,w=S.chest*1.25+S.leg*0.35;
-    ell(b,ox,gy-0.5,w+5+u*4,2.2+u,12);                                          // 血泊
-    sCaps(b,ox-w*0.9,gy-2,ox-w*1.45,gy-1.5,S.legR*0.8,S.legR*0.6,5);sCaps(b,ox+w*0.5,gy-2.5,ox+w*1.3,gy-1,S.armR,S.armR*0.7,5);
-    sEll(b,ox,gy-S.chest*0.42,w,S.chest*0.46,2);sEll(b,ox+w*0.78,gy-S.head*0.62,S.head*0.92,S.head*0.72,2);
-    ell(b,ox+w*0.78-1.5,gy-S.head*0.7,1,1,1);ell(b,ox+w*0.78+2,gy-S.head*0.5,1.6,1.1,8);}
-  function frameOf(b,pal,meta){const c=toCanvas(b,pal),ax=b.w/2,ay=b.h-3,h=meta&&meta.head;
-    return{c,w:b.w,h:b.h,ax,ay,head:h?{x:h.x-ax,y:h.y-ay,r:h.r}:null,weak:meta&&meta.weak?{x:meta.weak.x-ax,y:meta.weak.y-ay,r:meta.weak.r}:null};}
-  function buildHumanoid(kind,w,h){const S=SP[kind],k=KIT[kind],pal=PAL[kind],face=FACE[kind],out={};
-    const mk=P=>{const b=buf(w,h);return frameOf(b,pal,humanoid(b,S,P,face));};
-    out.walk=[];for(let i=0;i<8;i++)out.walk.push(mk(POSE.walk(i/8,k)));
-    out.attack=[0,1,2,3].map(i=>mk(POSE.attack(i,k)));
-    out.hurt=[0,1].map(i=>mk(POSE.hurt(i,k)));
-    out.death=[0,1,2].map(i=>mk(POSE.fall(i,k,S)));
-    for(const u of[0,1]){const b=buf(w,h);heap(b,S,pal,u);out.death.push(frameOf(b,pal,null));}
-    return out;}
+  function heap(b, S, pal, u) {
+    const ox = b.w / 2,
+      gy = b.h - 3,
+      w = S.chest * 1.25 + S.leg * 0.35;
+    ell(b, ox, gy - 0.5, w + 5 + u * 4, 2.2 + u, 12); // 血泊
+    sCaps(b, ox - w * 0.9, gy - 2, ox - w * 1.45, gy - 1.5, S.legR * 0.8, S.legR * 0.6, 5);
+    sCaps(b, ox + w * 0.5, gy - 2.5, ox + w * 1.3, gy - 1, S.armR, S.armR * 0.7, 5);
+    sEll(b, ox, gy - S.chest * 0.42, w, S.chest * 0.46, 2);
+    sEll(b, ox + w * 0.78, gy - S.head * 0.62, S.head * 0.92, S.head * 0.72, 2);
+    ell(b, ox + w * 0.78 - 1.5, gy - S.head * 0.7, 1, 1, 1);
+    ell(b, ox + w * 0.78 + 2, gy - S.head * 0.5, 1.6, 1.1, 8);
+  }
+  function frameOf(b, pal, meta) {
+    const c = toCanvas(b, pal),
+      ax = b.w / 2,
+      ay = b.h - 3,
+      h = meta && meta.head;
+    return {
+      c,
+      w: b.w,
+      h: b.h,
+      ax,
+      ay,
+      head: h ? { x: h.x - ax, y: h.y - ay, r: h.r } : null,
+      weak: meta && meta.weak ? { x: meta.weak.x - ax, y: meta.weak.y - ay, r: meta.weak.r } : null,
+    };
+  }
+  function buildHumanoid(kind, w, h) {
+    const S = SP[kind],
+      k = KIT[kind],
+      pal = PAL[kind],
+      face = FACE[kind],
+      out = {};
+    const mk = P => {
+      const b = buf(w, h);
+      return frameOf(b, pal, humanoid(b, S, P, face));
+    };
+    out.walk = [];
+    for (let i = 0; i < 8; i++) out.walk.push(mk(POSE.walk(i / 8, k)));
+    out.attack = [0, 1, 2, 3].map(i => mk(POSE.attack(i, k)));
+    out.hurt = [0, 1].map(i => mk(POSE.hurt(i, k)));
+    out.death = [0, 1, 2].map(i => mk(POSE.fall(i, k, S)));
+    for (const u of [0, 1]) {
+      const b = buf(w, h);
+      heap(b, S, pal, u);
+      out.death.push(frameOf(b, pal, null));
+    }
+    return out;
+  }
   /* ---------- 爬行者：貼地多足，正面朝玩家 ---------- */
-  function crawler(b,P){const ox=b.w/2+(P.sway||0),gy=b.h-3,up=P.rear||0,by=gy-8-up*9;
-    for(let i=2;i>=0;i--)for(const d of[-1,1]){const ph=P.legs?P.legs[(i+(d>0?1:0))%2]:0,flip=P.flip||0;
-      const LR=d<0?13:5,sx=ox+d*(8+i*2),sy=by+1,kx=ox+d*(15+i*5),ky=flip?by+6:by-9-i*1.5-ph*2,fx=ox+d*(20+i*6+ph*1.5),fy=flip?by-10-i*2+ph*3:gy-(i===0?up*14:0)-ph*3;
-      PX.limb(b,sx,sy,kx,ky,fx,fy,1.7,1.4,0.9,LR);}
-    sEll(b,ox,by-1,15,6.5,2);for(let k=-2;k<=2;k++)line(b,ox+k*5,by-6,ox+k*5.4,by-1,13);                   // 背甲節
-    const hx=ox,hy=by+2-up*4;sEll(b,hx,hy,7.5,6,2);
-    for(const[ex,ey,r]of[[-3.6,-1.6,1.3],[3.6,-1.6,1.3],[-1.2,-3.6,0.8],[1.4,-3.6,0.8]]){ell(b,hx+ex,hy+ey,r+0.8,r+0.8,1);ell(b,hx+ex,hy+ey,r,r,10);}
-    const j=P.jaw||0;ell(b,hx,hy+3,4.4,1.2+j*2.6,8);teeth(b,hx-4,hx+4.4,hy+1.8-j,2,1,9,2.2);
-    tri(b,hx-6,hy+2,hx-3.5,hy+3,hx-6.5,hy+7+j*2,9);tri(b,hx+6,hy+2,hx+3.5,hy+3,hx+6.5,hy+7+j*2,9);
-    return{head:{x:hx,y:hy,r:7}};}
-  function buildCrawler(pal){pal=pal||PAL.crawler;const w=84,h=46,out={},mk=P=>{const b=buf(w,h);return frameOf(b,pal,crawler(b,P));};
-    out.walk=[];for(let i=0;i<6;i++){const s=Math.sin(i/6*TAU);out.walk.push(mk({legs:[Math.max(0,s),Math.max(0,-s)],sway:s*1.2,jaw:0.2}));}
-    out.attack=[mk({rear:0.5,jaw:0.6}),mk({rear:1,jaw:1}),mk({rear:0.2,jaw:1,legs:[1,1]}),mk({rear:0,jaw:0.4})];
-    out.hurt=[mk({rear:0.4,sway:-3,jaw:0.9}),mk({rear:0.4,sway:3,jaw:0.9})];
-    out.death=[mk({rear:0.7,jaw:1}),mk({rear:0.3,flip:1,jaw:1,legs:[1,0]}),mk({flip:1,jaw:0.8,legs:[0,1]})];
-    for(const u of[0,1]){const b=buf(w,h),ox=w/2,gy=h-3;ell(b,ox,gy-0.5,20+u*5,2.2+u,12);sEll(b,ox,gy-5,15,5,2);for(const d of[-1,1])for(let i=0;i<3;i++)sCaps(b,ox+d*(6+i*4),gy-8,ox+d*(8+i*5),gy-14+u*4+i,1.3,0.9,5);out.death.push(frameOf(b,pal,null));}
-    return out;}
+  function crawler(b, P) {
+    const ox = b.w / 2 + (P.sway || 0),
+      gy = b.h - 3,
+      up = P.rear || 0,
+      by = gy - 8 - up * 9;
+    for (let i = 2; i >= 0; i--)
+      for (const d of [-1, 1]) {
+        const ph = P.legs ? P.legs[(i + (d > 0 ? 1 : 0)) % 2] : 0,
+          flip = P.flip || 0;
+        const LR = d < 0 ? 13 : 5,
+          sx = ox + d * (8 + i * 2),
+          sy = by + 1,
+          kx = ox + d * (15 + i * 5),
+          ky = flip ? by + 6 : by - 9 - i * 1.5 - ph * 2,
+          fx = ox + d * (20 + i * 6 + ph * 1.5),
+          fy = flip ? by - 10 - i * 2 + ph * 3 : gy - (i === 0 ? up * 14 : 0) - ph * 3;
+        PX.limb(b, sx, sy, kx, ky, fx, fy, 1.7, 1.4, 0.9, LR);
+      }
+    sEll(b, ox, by - 1, 15, 6.5, 2);
+    for (let k = -2; k <= 2; k++) line(b, ox + k * 5, by - 6, ox + k * 5.4, by - 1, 13); // 背甲節
+    const hx = ox,
+      hy = by + 2 - up * 4;
+    sEll(b, hx, hy, 7.5, 6, 2);
+    for (const [ex, ey, r] of [
+      [-3.6, -1.6, 1.3],
+      [3.6, -1.6, 1.3],
+      [-1.2, -3.6, 0.8],
+      [1.4, -3.6, 0.8],
+    ]) {
+      ell(b, hx + ex, hy + ey, r + 0.8, r + 0.8, 1);
+      ell(b, hx + ex, hy + ey, r, r, 10);
+    }
+    const j = P.jaw || 0;
+    ell(b, hx, hy + 3, 4.4, 1.2 + j * 2.6, 8);
+    teeth(b, hx - 4, hx + 4.4, hy + 1.8 - j, 2, 1, 9, 2.2);
+    tri(b, hx - 6, hy + 2, hx - 3.5, hy + 3, hx - 6.5, hy + 7 + j * 2, 9);
+    tri(b, hx + 6, hy + 2, hx + 3.5, hy + 3, hx + 6.5, hy + 7 + j * 2, 9);
+    return { head: { x: hx, y: hy, r: 7 } };
+  }
+  function buildCrawler(pal) {
+    pal = pal || PAL.crawler;
+    const w = 84,
+      h = 46,
+      out = {},
+      mk = P => {
+        const b = buf(w, h);
+        return frameOf(b, pal, crawler(b, P));
+      };
+    out.walk = [];
+    for (let i = 0; i < 6; i++) {
+      const s = Math.sin((i / 6) * TAU);
+      out.walk.push(mk({ legs: [Math.max(0, s), Math.max(0, -s)], sway: s * 1.2, jaw: 0.2 }));
+    }
+    out.attack = [
+      mk({ rear: 0.5, jaw: 0.6 }),
+      mk({ rear: 1, jaw: 1 }),
+      mk({ rear: 0.2, jaw: 1, legs: [1, 1] }),
+      mk({ rear: 0, jaw: 0.4 }),
+    ];
+    out.hurt = [mk({ rear: 0.4, sway: -3, jaw: 0.9 }), mk({ rear: 0.4, sway: 3, jaw: 0.9 })];
+    out.death = [
+      mk({ rear: 0.7, jaw: 1 }),
+      mk({ rear: 0.3, flip: 1, jaw: 1, legs: [1, 0] }),
+      mk({ flip: 1, jaw: 0.8, legs: [0, 1] }),
+    ];
+    for (const u of [0, 1]) {
+      const b = buf(w, h),
+        ox = w / 2,
+        gy = h - 3;
+      ell(b, ox, gy - 0.5, 20 + u * 5, 2.2 + u, 12);
+      sEll(b, ox, gy - 5, 15, 5, 2);
+      for (const d of [-1, 1])
+        for (let i = 0; i < 3; i++)
+          sCaps(b, ox + d * (6 + i * 4), gy - 8, ox + d * (8 + i * 5), gy - 14 + u * 4 + i, 1.3, 0.9, 5);
+      out.death.push(frameOf(b, pal, null));
+    }
+    return out;
+  }
   /* ---------- BOSS「巨口」：軀幹是一張直向裂開的嘴，舌根的發光核心是弱點 ---------- */
-  const BS={leg:36,torso:60,hipW:15,stance:24,shW:41,chest:37,belly:31,legR:8.5,armR:7.5,hand:9.5,claws:9,head:11,headW:1.1,neck:-5,jaw:1};
-  function bossTorso(b,cx,cy,hx,hy,P){const o=P.maw||0,my=cy+31,hw=5+o*15,hh=25;
-    ell(b,cx,my,hw+2.5,hh+2.5,1);ell(b,cx,my,hw,hh,8);
-    for(let k=-3;k<=3;k++){for(const d of[-1,1]){const x0=cx+d*(hw+2),y0=my+k*7;line(b,x0,y0,x0+d*(6+Math.abs(k)),y0+k*2,12);line(b,x0+d*(6+Math.abs(k)),y0+k*2,x0+d*(10+Math.abs(k)),y0+k*2+2,12);}}   // 從裂口放射出去的血管
-    for(let k=0;k<7;k++){const ty=my-hh+5+k*7,tw=Math.sqrt(Math.max(0,1-Math.pow((ty-my)/hh,2)))*hw,L=6+o*4+(k%2)*2;tri(b,cx-tw-0.5,ty-3,cx-tw-0.5,ty+3,cx-tw+L,ty,9);tri(b,cx+tw+0.5,ty-3,cx+tw+0.5,ty+3,cx+tw-L,ty,9);}
-    let weak=null;
-    if(o>0.45){const r=4+o*3.5;caps(b,cx,my+16,cx+Math.sin(P.t||0)*2,my+4,3.5,2.6,5);ell(b,cx,my-2,r+1.5,r+1.5,1);ell(b,cx,my-2,r,r,10);ell(b,cx-1,my-3,r*0.55,r*0.55,11);weak={x:cx,y:my-2,r:r+3};}
-    for(const[ex,ey,r]of[[-24,12,3],[23,10,2.2],[-15,3,1.6],[27,26,2.8],[-29,30,1.8],[-21,44,2.4],[20,42,1.5]]){ell(b,cx+ex,cy+ey+0.5,r+2.4,r+2,13);ell(b,cx+ex,cy+ey,r+1.1,r+0.9,1);ell(b,cx+ex,cy+ey,r,r*0.8,6);rectf(b,cx+ex-0.5,cy+ey-r*0.8,1,r*1.6+1,1);set(b,cx+ex-1.4,cy+ey-0.8,7);}   // 大小不一的紅色豎瞳
-    for(const d of[-1,1])for(let k=0;k<3;k++){const sx=cx+d*(28+k*5),sy=cy+1+k*2;tri(b,sx-3,sy+3,sx+3,sy+3,sx+d*3,sy-8-k*2,14);tri(b,sx-1.6,sy+2,sx+2,sy+2,sx+d*2.4,sy-6-k*2,15);}   // 肩上的骨刺
-    for(const dx of[-12,-4,6,13])line(b,cx+dx*(0.4+o),my+hh+1,cx+dx*(0.4+o),my+hh+6+((dx*5)&3),12);
-    b._weak=weak;}
-  function bossFace(b,x,y,S,P){for(const d of[-1,1]){tri(b,x+d*6,y-6,x+d*11,y-4,x+d*17,y-22,13);tri(b,x+d*7,y-6,x+d*10,y-5,x+d*15.5,y-19,14);}   // 角
-    for(const d of[-1,1]){ell(b,x+d*4.2,y-0.5,3.4,2.8,13);ell(b,x+d*4.2,y-1,2.4,1.6,1);ell(b,x+d*4.2,y-1,1.6,1,6);set(b,x+d*4.2,y-1,7);}
-    ell(b,x,y+6,4,1.8,1);teeth(b,x-3.6,x+3.6,y+5,2.4,1,9,1.8);}
-  function buildBoss(){const pal=PAL.boss,w=196,h=168,out={},S=Object.assign({torsoFx:bossTorso},BS);
-    const mk=P=>{const b=buf(w,h);b._weak=null;const m=humanoid(b,S,P,bossFace);m.weak=b._weak;return frameOf(b,pal,m);};
-    const A=62;out.walk=[];for(let i=0;i<6;i++){const s=Math.sin(i/6*TAU);out.walk.push(mk({fl:{x:0,y:Math.max(0,s)*4},fr:{x:0,y:Math.max(0,-s)*4},crouch:(1-Math.abs(s))*2,sway:s*3,tilt:s*1.5,hx:s*1.5,maw:0.12+Math.abs(s)*0.08,al:{x:-4+s*2,y:A-s*3,bend:6},ar:{x:4+s*2,y:A+s*3,bend:6}}));}
-    out.windup=[mk({crouch:3,lean:-1,hy:-2,maw:0.3,al:{x:-16,y:-10,bend:8,big:1.1},ar:{x:16,y:-10,bend:8,big:1.1}}),mk({crouch:5,lean:-2,hy:-4,maw:0.4,tilt:1,al:{x:-14,y:-34,bend:6,big:1.25},ar:{x:14,y:-34,bend:6,big:1.25}})];
-    out.attack=[out.windup[0],out.windup[1],mk({crouch:9,lean:3,hy:6,maw:0.5,al:{x:16,y:A*0.72,bend:14,big:1.4},ar:{x:-16,y:A*0.72,bend:14,big:1.4}}),mk({crouch:5,hy:2,maw:0.25,al:{x:2,y:A*0.9,bend:8,big:1.2},ar:{x:-2,y:A*0.9,bend:8,big:1.2}})];
-    out.roar=[0,1,2,3].map(i=>mk({t:i*1.6,crouch:4+(i%2),lean:-1,hy:-3,maw:1,sway:(i%2?1.5:-1.5),al:{x:-20,y:A*0.45,bend:12,big:1.2},ar:{x:20,y:A*0.45,bend:12,big:1.2}}));
-    out.throw=[mk({crouch:4,lean:-2,tilt:-3,maw:0.3,al:{x:-10,y:-30,bend:6,big:1.4},ar:{x:4,y:A,bend:6}}),mk({crouch:6,lean:3,tilt:3,maw:0.45,al:{x:22,y:20,bend:12,big:1.7},ar:{x:4,y:A,bend:6}})];
-    out.hurt=[mk({crouch:5,lean:-5,tilt:4,hx:5,hy:-3,maw:0.8,al:{x:-22,y:10,bend:6},ar:{x:22,y:30,bend:6}}),mk({crouch:5,lean:5,tilt:-4,hx:-5,hy:-3,maw:0.8,al:{x:-22,y:30,bend:6},ar:{x:22,y:10,bend:6}})];
-    out.death=[0,1,2].map(i=>{const u=(i+1)/3;return mk({crouch:u*BS.leg*0.6,lean:-u*8,tilt:u*5,hx:-u*5,hy:u*9,maw:1-u*0.5,squash:u*5,fl:{x:-u*6,y:0},fr:{x:u*6,y:0},al:{x:-14-u*6,y:A*0.7+u*6,bend:8},ar:{x:14+u*6,y:A*0.5+u*12,bend:8}});});
-    for(const u of[0,1]){const b=buf(w,h);heap(b,{chest:40,leg:30,legR:9,armR:8,head:12},pal,u);out.death.push(frameOf(b,pal,null));}
-    return out;}
+  const BS = {
+    leg: 36,
+    torso: 60,
+    hipW: 15,
+    stance: 24,
+    shW: 41,
+    chest: 37,
+    belly: 31,
+    legR: 8.5,
+    armR: 7.5,
+    hand: 9.5,
+    claws: 9,
+    head: 11,
+    headW: 1.1,
+    neck: -5,
+    jaw: 1,
+  };
+  function bossTorso(b, cx, cy, hx, hy, P) {
+    const o = P.maw || 0,
+      my = cy + 31,
+      hw = 5 + o * 15,
+      hh = 25;
+    ell(b, cx, my, hw + 2.5, hh + 2.5, 1);
+    ell(b, cx, my, hw, hh, 8);
+    for (let k = -3; k <= 3; k++) {
+      for (const d of [-1, 1]) {
+        const x0 = cx + d * (hw + 2),
+          y0 = my + k * 7;
+        line(b, x0, y0, x0 + d * (6 + Math.abs(k)), y0 + k * 2, 12);
+        line(b, x0 + d * (6 + Math.abs(k)), y0 + k * 2, x0 + d * (10 + Math.abs(k)), y0 + k * 2 + 2, 12);
+      }
+    } // 從裂口放射出去的血管
+    for (let k = 0; k < 7; k++) {
+      const ty = my - hh + 5 + k * 7,
+        tw = Math.sqrt(Math.max(0, 1 - Math.pow((ty - my) / hh, 2))) * hw,
+        L = 6 + o * 4 + (k % 2) * 2;
+      tri(b, cx - tw - 0.5, ty - 3, cx - tw - 0.5, ty + 3, cx - tw + L, ty, 9);
+      tri(b, cx + tw + 0.5, ty - 3, cx + tw + 0.5, ty + 3, cx + tw - L, ty, 9);
+    }
+    let weak = null;
+    if (o > 0.45) {
+      const r = 4 + o * 3.5;
+      caps(b, cx, my + 16, cx + Math.sin(P.t || 0) * 2, my + 4, 3.5, 2.6, 5);
+      ell(b, cx, my - 2, r + 1.5, r + 1.5, 1);
+      ell(b, cx, my - 2, r, r, 10);
+      ell(b, cx - 1, my - 3, r * 0.55, r * 0.55, 11);
+      weak = { x: cx, y: my - 2, r: r + 3 };
+    }
+    for (const [ex, ey, r] of [
+      [-24, 12, 3],
+      [23, 10, 2.2],
+      [-15, 3, 1.6],
+      [27, 26, 2.8],
+      [-29, 30, 1.8],
+      [-21, 44, 2.4],
+      [20, 42, 1.5],
+    ]) {
+      ell(b, cx + ex, cy + ey + 0.5, r + 2.4, r + 2, 13);
+      ell(b, cx + ex, cy + ey, r + 1.1, r + 0.9, 1);
+      ell(b, cx + ex, cy + ey, r, r * 0.8, 6);
+      rectf(b, cx + ex - 0.5, cy + ey - r * 0.8, 1, r * 1.6 + 1, 1);
+      set(b, cx + ex - 1.4, cy + ey - 0.8, 7);
+    } // 大小不一的紅色豎瞳
+    for (const d of [-1, 1])
+      for (let k = 0; k < 3; k++) {
+        const sx = cx + d * (28 + k * 5),
+          sy = cy + 1 + k * 2;
+        tri(b, sx - 3, sy + 3, sx + 3, sy + 3, sx + d * 3, sy - 8 - k * 2, 14);
+        tri(b, sx - 1.6, sy + 2, sx + 2, sy + 2, sx + d * 2.4, sy - 6 - k * 2, 15);
+      } // 肩上的骨刺
+    for (const dx of [-12, -4, 6, 13])
+      line(b, cx + dx * (0.4 + o), my + hh + 1, cx + dx * (0.4 + o), my + hh + 6 + ((dx * 5) & 3), 12);
+    b._weak = weak;
+  }
+  function bossFace(b, x, y, S, P) {
+    for (const d of [-1, 1]) {
+      tri(b, x + d * 6, y - 6, x + d * 11, y - 4, x + d * 17, y - 22, 13);
+      tri(b, x + d * 7, y - 6, x + d * 10, y - 5, x + d * 15.5, y - 19, 14);
+    } // 角
+    for (const d of [-1, 1]) {
+      ell(b, x + d * 4.2, y - 0.5, 3.4, 2.8, 13);
+      ell(b, x + d * 4.2, y - 1, 2.4, 1.6, 1);
+      ell(b, x + d * 4.2, y - 1, 1.6, 1, 6);
+      set(b, x + d * 4.2, y - 1, 7);
+    }
+    ell(b, x, y + 6, 4, 1.8, 1);
+    teeth(b, x - 3.6, x + 3.6, y + 5, 2.4, 1, 9, 1.8);
+  }
+  function buildBoss() {
+    const pal = PAL.boss,
+      w = 196,
+      h = 168,
+      out = {},
+      S = Object.assign({ torsoFx: bossTorso }, BS);
+    const mk = P => {
+      const b = buf(w, h);
+      b._weak = null;
+      const m = humanoid(b, S, P, bossFace);
+      m.weak = b._weak;
+      return frameOf(b, pal, m);
+    };
+    const A = 62;
+    out.walk = [];
+    for (let i = 0; i < 6; i++) {
+      const s = Math.sin((i / 6) * TAU);
+      out.walk.push(
+        mk({
+          fl: { x: 0, y: Math.max(0, s) * 4 },
+          fr: { x: 0, y: Math.max(0, -s) * 4 },
+          crouch: (1 - Math.abs(s)) * 2,
+          sway: s * 3,
+          tilt: s * 1.5,
+          hx: s * 1.5,
+          maw: 0.12 + Math.abs(s) * 0.08,
+          al: { x: -4 + s * 2, y: A - s * 3, bend: 6 },
+          ar: { x: 4 + s * 2, y: A + s * 3, bend: 6 },
+        }),
+      );
+    }
+    out.windup = [
+      mk({
+        crouch: 3,
+        lean: -1,
+        hy: -2,
+        maw: 0.3,
+        al: { x: -16, y: -10, bend: 8, big: 1.1 },
+        ar: { x: 16, y: -10, bend: 8, big: 1.1 },
+      }),
+      mk({
+        crouch: 5,
+        lean: -2,
+        hy: -4,
+        maw: 0.4,
+        tilt: 1,
+        al: { x: -14, y: -34, bend: 6, big: 1.25 },
+        ar: { x: 14, y: -34, bend: 6, big: 1.25 },
+      }),
+    ];
+    out.attack = [
+      out.windup[0],
+      out.windup[1],
+      mk({
+        crouch: 9,
+        lean: 3,
+        hy: 6,
+        maw: 0.5,
+        al: { x: 16, y: A * 0.72, bend: 14, big: 1.4 },
+        ar: { x: -16, y: A * 0.72, bend: 14, big: 1.4 },
+      }),
+      mk({
+        crouch: 5,
+        hy: 2,
+        maw: 0.25,
+        al: { x: 2, y: A * 0.9, bend: 8, big: 1.2 },
+        ar: { x: -2, y: A * 0.9, bend: 8, big: 1.2 },
+      }),
+    ];
+    out.roar = [0, 1, 2, 3].map(i =>
+      mk({
+        t: i * 1.6,
+        crouch: 4 + (i % 2),
+        lean: -1,
+        hy: -3,
+        maw: 1,
+        sway: i % 2 ? 1.5 : -1.5,
+        al: { x: -20, y: A * 0.45, bend: 12, big: 1.2 },
+        ar: { x: 20, y: A * 0.45, bend: 12, big: 1.2 },
+      }),
+    );
+    out.throw = [
+      mk({ crouch: 4, lean: -2, tilt: -3, maw: 0.3, al: { x: -10, y: -30, bend: 6, big: 1.4 }, ar: { x: 4, y: A, bend: 6 } }),
+      mk({ crouch: 6, lean: 3, tilt: 3, maw: 0.45, al: { x: 22, y: 20, bend: 12, big: 1.7 }, ar: { x: 4, y: A, bend: 6 } }),
+    ];
+    out.hurt = [
+      mk({
+        crouch: 5,
+        lean: -5,
+        tilt: 4,
+        hx: 5,
+        hy: -3,
+        maw: 0.8,
+        al: { x: -22, y: 10, bend: 6 },
+        ar: { x: 22, y: 30, bend: 6 },
+      }),
+      mk({
+        crouch: 5,
+        lean: 5,
+        tilt: -4,
+        hx: -5,
+        hy: -3,
+        maw: 0.8,
+        al: { x: -22, y: 30, bend: 6 },
+        ar: { x: 22, y: 10, bend: 6 },
+      }),
+    ];
+    out.death = [0, 1, 2].map(i => {
+      const u = (i + 1) / 3;
+      return mk({
+        crouch: u * BS.leg * 0.6,
+        lean: -u * 8,
+        tilt: u * 5,
+        hx: -u * 5,
+        hy: u * 9,
+        maw: 1 - u * 0.5,
+        squash: u * 5,
+        fl: { x: -u * 6, y: 0 },
+        fr: { x: u * 6, y: 0 },
+        al: { x: -14 - u * 6, y: A * 0.7 + u * 6, bend: 8 },
+        ar: { x: 14 + u * 6, y: A * 0.5 + u * 12, bend: 8 },
+      });
+    });
+    for (const u of [0, 1]) {
+      const b = buf(w, h);
+      heap(b, { chest: 40, leg: 30, legR: 9, armR: 8, head: 12 }, pal, u);
+      out.death.push(frameOf(b, pal, null));
+    }
+    return out;
+  }
   /* ---------- 新增的調色盤 ---------- */
-  PAL.climber=PX.hexs([null,'#0a1014','#3e5a66','#6e96a2','#b4d6dc','#2a4450','#4a7482','#7aa4b0','#30060c','#e8f6f8','#ffd23a','#fff2a0','#8e1018','#1c2e36','#30505c','#527a88']);
-  PAL.sniper =PX.hexs([null,'#120c1a','#6a5a86','#a494c0','#dcd2ee','#4a3a66','#7a6a9a','#b0a2cc','#2a0620','#f6f0ff','#40e0ff','#c8f8ff','#8e1038','#3a2e52','#54466e','#8272a0']);
-  PAL.hive   =PX.hexs([null,'#0e0810','#6a2c44','#a4506a','#dc8ea0','#3a1830','#5a2848','#8a4468','#1c0210','#f6ece0','#ffd23a','#fff6b0','#b01030','#2a1020','#46203a','#723456']);
-  PAL.prop   =PX.hexs([null,'#0b0a10','#4a3626','#7a5a3c','#a8845a','#6a1a14','#a82a1e','#e0503a','#16161c','#e8e8f0','#ffd23a','#fff2a0','#2a2e38','#3a404e','#5c6474','#8a94a6']);
-  SP.sniper={leg:21,torso:15,hipW:3.6,stance:5,shW:7.2,chest:6.2,belly:4.6,legR:2.3,armR:1.9,hand:2.1,claws:2.6,head:6.6,headW:0.86,neck:5,neckR:1.7,hunch:1,jaw:2,
-    torsoFx(b,cx,cy,hx,hy,P){for(let k=0;k<4;k++)tri(b,cx-5+k*3.2,cy+1,cx-3+k*3.2,cy+1,cx-4+k*3.2,cy-5-(k%2)*2,9);}};       // 背上一排骨刺（牠射的就是這個）
-  FACE.sniper=function(b,x,y,S,P){const j=P.jaw||0;ell(b,x,y-0.5,4.2,3.6,13);ell(b,x,y-0.5,3.2,2.8,1);ell(b,x,y-0.5,2.4,2.1,10);ell(b,x-0.6,y-1.1,1,1,11);rectf(b,x-0.5,y-2.4,1,4,1);   // 獨眼
-    ell(b,x,y+4,1.4,0.8+j*1.6,8);};
-  KIT.sniper={armY:13,lift:2.6,sway:1.4};
+  PAL.climber = PX.hexs([
+    null,
+    '#0a1014',
+    '#3e5a66',
+    '#6e96a2',
+    '#b4d6dc',
+    '#2a4450',
+    '#4a7482',
+    '#7aa4b0',
+    '#30060c',
+    '#e8f6f8',
+    '#ffd23a',
+    '#fff2a0',
+    '#8e1018',
+    '#1c2e36',
+    '#30505c',
+    '#527a88',
+  ]);
+  PAL.sniper = PX.hexs([
+    null,
+    '#120c1a',
+    '#6a5a86',
+    '#a494c0',
+    '#dcd2ee',
+    '#4a3a66',
+    '#7a6a9a',
+    '#b0a2cc',
+    '#2a0620',
+    '#f6f0ff',
+    '#40e0ff',
+    '#c8f8ff',
+    '#8e1038',
+    '#3a2e52',
+    '#54466e',
+    '#8272a0',
+  ]);
+  PAL.hive = PX.hexs([
+    null,
+    '#0e0810',
+    '#6a2c44',
+    '#a4506a',
+    '#dc8ea0',
+    '#3a1830',
+    '#5a2848',
+    '#8a4468',
+    '#1c0210',
+    '#f6ece0',
+    '#ffd23a',
+    '#fff6b0',
+    '#b01030',
+    '#2a1020',
+    '#46203a',
+    '#723456',
+  ]);
+  PAL.prop = PX.hexs([
+    null,
+    '#0b0a10',
+    '#4a3626',
+    '#7a5a3c',
+    '#a8845a',
+    '#6a1a14',
+    '#a82a1e',
+    '#e0503a',
+    '#16161c',
+    '#e8e8f0',
+    '#ffd23a',
+    '#fff2a0',
+    '#2a2e38',
+    '#3a404e',
+    '#5c6474',
+    '#8a94a6',
+  ]);
+  SP.sniper = {
+    leg: 21,
+    torso: 15,
+    hipW: 3.6,
+    stance: 5,
+    shW: 7.2,
+    chest: 6.2,
+    belly: 4.6,
+    legR: 2.3,
+    armR: 1.9,
+    hand: 2.1,
+    claws: 2.6,
+    head: 6.6,
+    headW: 0.86,
+    neck: 5,
+    neckR: 1.7,
+    hunch: 1,
+    jaw: 2,
+    torsoFx(b, cx, cy, hx, hy, P) {
+      for (let k = 0; k < 4; k++)
+        tri(b, cx - 5 + k * 3.2, cy + 1, cx - 3 + k * 3.2, cy + 1, cx - 4 + k * 3.2, cy - 5 - (k % 2) * 2, 9);
+    },
+  }; // 背上一排骨刺（牠射的就是這個）
+  FACE.sniper = function (b, x, y, S, P) {
+    const j = P.jaw || 0;
+    ell(b, x, y - 0.5, 4.2, 3.6, 13);
+    ell(b, x, y - 0.5, 3.2, 2.8, 1);
+    ell(b, x, y - 0.5, 2.4, 2.1, 10);
+    ell(b, x - 0.6, y - 1.1, 1, 1, 11);
+    rectf(b, x - 0.5, y - 2.4, 1, 4, 1); // 獨眼
+    ell(b, x, y + 4, 1.4, 0.8 + j * 1.6, 8);
+  };
+  KIT.sniper = { armY: 13, lift: 2.6, sway: 1.4 };
   /* 巢母的部位 */
-  function tentacle(b,sway,len,bend,tipOpen){const ox=b.w/2,gy=b.h-3,n=16,pts=[];
-    for(let i=0;i<=n;i++){const k=i/n,y=gy-k*len,x=ox+Math.sin(k*3.2+sway)*7*k+bend*k*k*18;pts.push([x,y,7.2-k*5]);}
-    for(let i=0;i<n;i++)caps(b,pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1],pts[i][2]+1,pts[i+1][2]+1,1);
-    for(let i=0;i<n;i++)caps(b,pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1],pts[i][2],pts[i+1][2],2);
-    for(let i=0;i<n;i++)caps(b,pts[i][0]-1.2,pts[i][1],pts[i+1][0]-1.2,pts[i+1][1],pts[i][2]*0.55,pts[i+1][2]*0.55,3);
-    for(let i=1;i<n;i+=2){const p=pts[i];ell(b,p[0]+p[2]*0.5,p[1],1.5,1.5,1);ell(b,p[0]+p[2]*0.5,p[1],0.9,0.9,4);}                    // 吸盤
-    const t=pts[n],o=tipOpen?3.4:1.2;tri(b,t[0]-o,t[1],t[0]-0.4,t[1]-1,t[0]-o-1,t[1]-8,9);tri(b,t[0]+o,t[1],t[0]+0.4,t[1]-1,t[0]+o+1,t[1]-8,9);if(tipOpen)ell(b,t[0],t[1]-2,1.6,2,12);
-    ell(b,ox,gy,10,2.4,1);ell(b,ox,gy,8.5,1.6,13);return{head:{x:t[0],y:t[1]-3,r:5}};}
-  function buildHive(){const pal=PAL.hive,W2=64,H2=112,mk=(fn)=>{const b=buf(W2,H2);return frameOf(b,pal,fn(b));},T={};
-    T.rise=[0.2,0.5,0.8].map(k=>mk(b=>tentacle(b,0,78*k,0,false)));
-    T.walk=[];for(let i=0;i<8;i++)T.walk.push(mk(b=>tentacle(b,i/8*TAU,78,Math.sin(i/8*TAU)*0.12,false)));
-    T.attack=[mk(b=>tentacle(b,0.5,90,-0.5,true)),mk(b=>tentacle(b,1.2,98,-0.8,true)),mk(b=>tentacle(b,0,70,1.1,true)),mk(b=>tentacle(b,0.4,74,0.5,false))];
-    T.hurt=[mk(b=>tentacle(b,2,70,-0.7,true)),mk(b=>tentacle(b,4,70,0.7,true))];
-    T.death=[0.8,0.55,0.3,0.12,0.05].map((k,i)=>mk(b=>tentacle(b,i,78*k,0.6,i<2)));
-    ASPR.tentacle=T;
+  function tentacle(b, sway, len, bend, tipOpen) {
+    const ox = b.w / 2,
+      gy = b.h - 3,
+      n = 16,
+      pts = [];
+    for (let i = 0; i <= n; i++) {
+      const k = i / n,
+        y = gy - k * len,
+        x = ox + Math.sin(k * 3.2 + sway) * 7 * k + bend * k * k * 18;
+      pts.push([x, y, 7.2 - k * 5]);
+    }
+    for (let i = 0; i < n; i++) caps(b, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], pts[i][2] + 1, pts[i + 1][2] + 1, 1);
+    for (let i = 0; i < n; i++) caps(b, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], pts[i][2], pts[i + 1][2], 2);
+    for (let i = 0; i < n; i++)
+      caps(b, pts[i][0] - 1.2, pts[i][1], pts[i + 1][0] - 1.2, pts[i + 1][1], pts[i][2] * 0.55, pts[i + 1][2] * 0.55, 3);
+    for (let i = 1; i < n; i += 2) {
+      const p = pts[i];
+      ell(b, p[0] + p[2] * 0.5, p[1], 1.5, 1.5, 1);
+      ell(b, p[0] + p[2] * 0.5, p[1], 0.9, 0.9, 4);
+    } // 吸盤
+    const t = pts[n],
+      o = tipOpen ? 3.4 : 1.2;
+    tri(b, t[0] - o, t[1], t[0] - 0.4, t[1] - 1, t[0] - o - 1, t[1] - 8, 9);
+    tri(b, t[0] + o, t[1], t[0] + 0.4, t[1] - 1, t[0] + o + 1, t[1] - 8, 9);
+    if (tipOpen) ell(b, t[0], t[1] - 2, 1.6, 2, 12);
+    ell(b, ox, gy, 10, 2.4, 1);
+    ell(b, ox, gy, 8.5, 1.6, 13);
+    return { head: { x: t[0], y: t[1] - 3, r: 5 } };
+  }
+  function buildHive() {
+    const pal = PAL.hive,
+      W2 = 64,
+      H2 = 112,
+      mk = fn => {
+        const b = buf(W2, H2);
+        return frameOf(b, pal, fn(b));
+      },
+      T = {};
+    T.rise = [0.2, 0.5, 0.8].map(k => mk(b => tentacle(b, 0, 78 * k, 0, false)));
+    T.walk = [];
+    for (let i = 0; i < 8; i++) T.walk.push(mk(b => tentacle(b, (i / 8) * TAU, 78, Math.sin((i / 8) * TAU) * 0.12, false)));
+    T.attack = [
+      mk(b => tentacle(b, 0.5, 90, -0.5, true)),
+      mk(b => tentacle(b, 1.2, 98, -0.8, true)),
+      mk(b => tentacle(b, 0, 70, 1.1, true)),
+      mk(b => tentacle(b, 0.4, 74, 0.5, false)),
+    ];
+    T.hurt = [mk(b => tentacle(b, 2, 70, -0.7, true)), mk(b => tentacle(b, 4, 70, 0.7, true))];
+    T.death = [0.8, 0.55, 0.3, 0.12, 0.05].map((k, i) => mk(b => tentacle(b, i, 78 * k, 0.6, i < 2)));
+    ASPR.tentacle = T;
     // 尖刺：從地板竄出的骨刺叢，分四個生長階段
-    const S={},sp=(g,stab)=>{const b=buf(56,60),ox=28,gy=57;ell(b,ox,gy,22,2.6,1);ell(b,ox,gy,20,1.8,13);
-      for(const[dx,hh,w]of[[-13,0.6,4],[-5,0.9,5],[4,1,5.5],[12,0.7,4.5],[-18,0.35,3],[18,0.4,3]]){const h=hh*g*(stab?50:40);if(h<2)continue;
-        tri(b,ox+dx-w-1,gy,ox+dx+w+1,gy,ox+dx+dx*0.12,gy-h-2,1);tri(b,ox+dx-w,gy,ox+dx+w,gy,ox+dx+dx*0.12,gy-h,9);tri(b,ox+dx,gy,ox+dx+w,gy,ox+dx+dx*0.12,gy-h,15);if(stab)line(b,ox+dx+dx*0.12,gy-h,ox+dx+dx*0.12,gy-h+5,12);}
-      return frameOf(b,pal,{head:{x:ox,y:gy-18*g,r:9}});};
-    S.walk=[sp(0.25),sp(0.45),sp(0.7),sp(0.9)];S.attack=[sp(0.9),sp(1),sp(1.25,true),sp(0.8)];S.hurt=[sp(0.5),sp(0.5)];S.death=[sp(0.6),sp(0.4),sp(0.25),sp(0.12),sp(0.05)];
-    ASPR.spike=S;
+    const S = {},
+      sp = (g, stab) => {
+        const b = buf(56, 60),
+          ox = 28,
+          gy = 57;
+        ell(b, ox, gy, 22, 2.6, 1);
+        ell(b, ox, gy, 20, 1.8, 13);
+        for (const [dx, hh, w] of [
+          [-13, 0.6, 4],
+          [-5, 0.9, 5],
+          [4, 1, 5.5],
+          [12, 0.7, 4.5],
+          [-18, 0.35, 3],
+          [18, 0.4, 3],
+        ]) {
+          const h = hh * g * (stab ? 50 : 40);
+          if (h < 2) continue;
+          tri(b, ox + dx - w - 1, gy, ox + dx + w + 1, gy, ox + dx + dx * 0.12, gy - h - 2, 1);
+          tri(b, ox + dx - w, gy, ox + dx + w, gy, ox + dx + dx * 0.12, gy - h, 9);
+          tri(b, ox + dx, gy, ox + dx + w, gy, ox + dx + dx * 0.12, gy - h, 15);
+          if (stab) line(b, ox + dx + dx * 0.12, gy - h, ox + dx + dx * 0.12, gy - h + 5, 12);
+        }
+        return frameOf(b, pal, { head: { x: ox, y: gy - 18 * g, r: 9 } });
+      };
+    S.walk = [sp(0.25), sp(0.45), sp(0.7), sp(0.9)];
+    S.attack = [sp(0.9), sp(1), sp(1.25, true), sp(0.8)];
+    S.hurt = [sp(0.5), sp(0.5)];
+    S.death = [sp(0.6), sp(0.4), sp(0.25), sp(0.12), sp(0.05)];
+    ASPR.spike = S;
     // 巢母之眼：長在後牆上的一大團肉，中央一隻巨眼
-    const C={},core=(open,look,hurt)=>{const b=buf(150,118),cx=75,cy=60;
-      for(const[a,l]of[[-2.6,50],[-2.0,58],[-1.2,60],[-0.5,52],[0.3,44],[2.9,46],[3.5,40]]){const ex=cx+Math.cos(a)*l,ey=cy+Math.sin(a)*l*0.8;caps(b,cx,cy,ex,ey,8,3,1);caps(b,cx,cy,ex,ey,6.5,2,13);caps(b,cx-1,cy-1,ex-1,ey-1,3.6,1,14);}
-      sEll(b,cx,cy,42,36,2);for(const[px,py,pr]of[[-28,-16,6],[26,-20,5],[-30,14,5],[30,16,6.5],[0,-30,4]])sEll(b,cx+px,cy+py,pr,pr,5);
-      ell(b,cx,cy,27,23,1);ell(b,cx,cy,25,21,8);
-      if(open>0.1){const ry=19*open;ell(b,cx,cy,23,ry,9);for(let k=0;k<6;k++)line(b,cx+Math.cos(k)*22,cy+Math.sin(k*1.7)*ry*0.8,cx+Math.cos(k)*11,cy+Math.sin(k*1.7)*ry*0.4,12);
-        const ix=cx+look*6;ell(b,ix,cy,11,Math.min(11,ry*0.9),hurt?12:10);ell(b,ix,cy,4.6,Math.min(8,ry*0.7),1);ell(b,ix-3,cy-3,2,2,11);}
-      else{for(let k=-4;k<=4;k++)line(b,cx+k*5,cy-2,cx+k*5,cy+3,13);line(b,cx-23,cy,cx+23,cy,1);}
-      return frameOf(b,pal,{head:{x:cx,y:cy,r:22},weak:open>0.6?{x:cx,y:cy,r:24}:null});};
-    C.walk=[core(0,0),core(0,0),core(0.12,0),core(0,0)];C.roar=[core(1,-1),core(1,0),core(1,1),core(1,0)];C.attack=[core(0.4,0),core(0.7,0),core(1,0),core(0.4,0)];C.hurt=[core(1,0,true),core(0.8,0,true)];
-    C.death=[core(1,0,true),core(0.6,0,true),core(0.3,0,true),core(0,0),core(0,0)];
-    for(const f of C.walk.concat(C.roar,C.attack,C.hurt,C.death)){f.ay=f.h/2+36;}   // 錨點放在眼睛下方，讓它貼在牆上而不是站在地上
-    ASPR.core=C;}
+    const C = {},
+      core = (open, look, hurt) => {
+        const b = buf(150, 118),
+          cx = 75,
+          cy = 60;
+        for (const [a, l] of [
+          [-2.6, 50],
+          [-2.0, 58],
+          [-1.2, 60],
+          [-0.5, 52],
+          [0.3, 44],
+          [2.9, 46],
+          [3.5, 40],
+        ]) {
+          const ex = cx + Math.cos(a) * l,
+            ey = cy + Math.sin(a) * l * 0.8;
+          caps(b, cx, cy, ex, ey, 8, 3, 1);
+          caps(b, cx, cy, ex, ey, 6.5, 2, 13);
+          caps(b, cx - 1, cy - 1, ex - 1, ey - 1, 3.6, 1, 14);
+        }
+        sEll(b, cx, cy, 42, 36, 2);
+        for (const [px, py, pr] of [
+          [-28, -16, 6],
+          [26, -20, 5],
+          [-30, 14, 5],
+          [30, 16, 6.5],
+          [0, -30, 4],
+        ])
+          sEll(b, cx + px, cy + py, pr, pr, 5);
+        ell(b, cx, cy, 27, 23, 1);
+        ell(b, cx, cy, 25, 21, 8);
+        if (open > 0.1) {
+          const ry = 19 * open;
+          ell(b, cx, cy, 23, ry, 9);
+          for (let k = 0; k < 6; k++)
+            line(
+              b,
+              cx + Math.cos(k) * 22,
+              cy + Math.sin(k * 1.7) * ry * 0.8,
+              cx + Math.cos(k) * 11,
+              cy + Math.sin(k * 1.7) * ry * 0.4,
+              12,
+            );
+          const ix = cx + look * 6;
+          ell(b, ix, cy, 11, Math.min(11, ry * 0.9), hurt ? 12 : 10);
+          ell(b, ix, cy, 4.6, Math.min(8, ry * 0.7), 1);
+          ell(b, ix - 3, cy - 3, 2, 2, 11);
+        } else {
+          for (let k = -4; k <= 4; k++) line(b, cx + k * 5, cy - 2, cx + k * 5, cy + 3, 13);
+          line(b, cx - 23, cy, cx + 23, cy, 1);
+        }
+        return frameOf(b, pal, { head: { x: cx, y: cy, r: 22 }, weak: open > 0.6 ? { x: cx, y: cy, r: 24 } : null });
+      };
+    C.walk = [core(0, 0), core(0, 0), core(0.12, 0), core(0, 0)];
+    C.roar = [core(1, -1), core(1, 0), core(1, 1), core(1, 0)];
+    C.attack = [core(0.4, 0), core(0.7, 0), core(1, 0), core(0.4, 0)];
+    C.hurt = [core(1, 0, true), core(0.8, 0, true)];
+    C.death = [core(1, 0, true), core(0.6, 0, true), core(0.3, 0, true), core(0, 0), core(0, 0)];
+    for (const f of C.walk.concat(C.roar, C.attack, C.hurt, C.death)) {
+      f.ay = f.h / 2 + 36;
+    } // 錨點放在眼睛下方，讓它貼在牆上而不是站在地上
+    ASPR.core = C;
+  }
   /* 場景物件 */
-  function buildProps(){const pal=PAL.prop,P={};const one=(w,h,fn)=>{const b=buf(w,h);fn(b,w/2,h-3);return frameOf(b,pal,null);};
-    P.cover=[one(84,44,(b,ox,gy)=>{rectf(b,ox-34,gy-27,68,4,1);PX.sCaps(b,ox-30,gy-25,ox+30,gy-25,3.4,3.4,2);rectf(b,ox-31,gy-22,62,20,1);rectf(b,ox-30,gy-22,60,19,2);rectf(b,ox-30,gy-22,60,3,3);for(let k=0;k<5;k++)rectf(b,ox-30+k*12,gy-22,1,19,1);rectf(b,ox-26,gy-3,6,4,1);rectf(b,ox+20,gy-3,6,4,1);}),     // 翻倒的桌子
-      one(84,44,(b,ox,gy)=>{rectf(b,ox-31,gy-14,30,12,1);rectf(b,ox-30,gy-13,28,11,2);rectf(b,ox+6,gy-9,22,7,1);rectf(b,ox+7,gy-8,20,6,2);for(let k=0;k<6;k++)rectf(b,ox-24+k*9,gy-4-(k%3)*3,5,3,3);})];   // 打爛後
-    P.barrel=[one(30,40,(b,ox,gy)=>{PX.sCaps(b,ox,gy-24,ox,gy-5,7.6,7.6,5);rectf(b,ox-8,gy-22,16,2,12);rectf(b,ox-8,gy-9,16,2,12);ell(b,ox,gy-26,7.6,2.6,1);ell(b,ox,gy-26,6.4,1.8,6);tri(b,ox-3,gy-12,ox+3,gy-12,ox,gy-19,10);})];
-    P.crate=[one(36,32,(b,ox,gy)=>{rectf(b,ox-12,gy-19,24,19,1);rectf(b,ox-11,gy-18,22,17,2);rectf(b,ox-11,gy-18,22,2,4);rectf(b,ox-11,gy-10,22,1,1);line(b,ox-11,gy-18,ox+10,gy-2,3);rectf(b,ox-2,gy-12,4,4,10);}),
-      one(36,32,(b,ox,gy)=>{rectf(b,ox-12,gy-6,24,6,1);rectf(b,ox-11,gy-5,22,4,2);rectf(b,ox-15,gy-9,8,3,3);rectf(b,ox+8,gy-8,8,3,3);})];
-    P.gen=[one(44,48,(b,ox,gy)=>{rectf(b,ox-16,gy-32,32,32,1);rectf(b,ox-15,gy-31,30,30,13);rectf(b,ox-15,gy-31,30,3,15);rectf(b,ox-11,gy-25,14,10,8);rectf(b,ox+6,gy-25,6,4,10);rectf(b,ox+6,gy-18,6,3,7);for(let k=0;k<4;k++)rectf(b,ox-11+k*6,gy-11,3,7,12);rectf(b,ox-4,gy-38,4,7,14);}),
-      one(44,48,(b,ox,gy)=>{rectf(b,ox-16,gy-18,32,18,1);rectf(b,ox-15,gy-17,30,16,12);rectf(b,ox-10,gy-22,12,6,13);for(let k=0;k<5;k++)rectf(b,ox-12+k*6,gy-6-(k%2)*4,4,3,8);})];
-    ASPR.prop=P;}
+  function buildProps() {
+    const pal = PAL.prop,
+      P = {};
+    const one = (w, h, fn) => {
+      const b = buf(w, h);
+      fn(b, w / 2, h - 3);
+      return frameOf(b, pal, null);
+    };
+    P.cover = [
+      one(84, 44, (b, ox, gy) => {
+        rectf(b, ox - 34, gy - 27, 68, 4, 1);
+        PX.sCaps(b, ox - 30, gy - 25, ox + 30, gy - 25, 3.4, 3.4, 2);
+        rectf(b, ox - 31, gy - 22, 62, 20, 1);
+        rectf(b, ox - 30, gy - 22, 60, 19, 2);
+        rectf(b, ox - 30, gy - 22, 60, 3, 3);
+        for (let k = 0; k < 5; k++) rectf(b, ox - 30 + k * 12, gy - 22, 1, 19, 1);
+        rectf(b, ox - 26, gy - 3, 6, 4, 1);
+        rectf(b, ox + 20, gy - 3, 6, 4, 1);
+      }), // 翻倒的桌子
+      one(84, 44, (b, ox, gy) => {
+        rectf(b, ox - 31, gy - 14, 30, 12, 1);
+        rectf(b, ox - 30, gy - 13, 28, 11, 2);
+        rectf(b, ox + 6, gy - 9, 22, 7, 1);
+        rectf(b, ox + 7, gy - 8, 20, 6, 2);
+        for (let k = 0; k < 6; k++) rectf(b, ox - 24 + k * 9, gy - 4 - (k % 3) * 3, 5, 3, 3);
+      }),
+    ]; // 打爛後
+    P.barrel = [
+      one(30, 40, (b, ox, gy) => {
+        PX.sCaps(b, ox, gy - 24, ox, gy - 5, 7.6, 7.6, 5);
+        rectf(b, ox - 8, gy - 22, 16, 2, 12);
+        rectf(b, ox - 8, gy - 9, 16, 2, 12);
+        ell(b, ox, gy - 26, 7.6, 2.6, 1);
+        ell(b, ox, gy - 26, 6.4, 1.8, 6);
+        tri(b, ox - 3, gy - 12, ox + 3, gy - 12, ox, gy - 19, 10);
+      }),
+    ];
+    P.crate = [
+      one(36, 32, (b, ox, gy) => {
+        rectf(b, ox - 12, gy - 19, 24, 19, 1);
+        rectf(b, ox - 11, gy - 18, 22, 17, 2);
+        rectf(b, ox - 11, gy - 18, 22, 2, 4);
+        rectf(b, ox - 11, gy - 10, 22, 1, 1);
+        line(b, ox - 11, gy - 18, ox + 10, gy - 2, 3);
+        rectf(b, ox - 2, gy - 12, 4, 4, 10);
+      }),
+      one(36, 32, (b, ox, gy) => {
+        rectf(b, ox - 12, gy - 6, 24, 6, 1);
+        rectf(b, ox - 11, gy - 5, 22, 4, 2);
+        rectf(b, ox - 15, gy - 9, 8, 3, 3);
+        rectf(b, ox + 8, gy - 8, 8, 3, 3);
+      }),
+    ];
+    P.gen = [
+      one(44, 48, (b, ox, gy) => {
+        rectf(b, ox - 16, gy - 32, 32, 32, 1);
+        rectf(b, ox - 15, gy - 31, 30, 30, 13);
+        rectf(b, ox - 15, gy - 31, 30, 3, 15);
+        rectf(b, ox - 11, gy - 25, 14, 10, 8);
+        rectf(b, ox + 6, gy - 25, 6, 4, 10);
+        rectf(b, ox + 6, gy - 18, 6, 3, 7);
+        for (let k = 0; k < 4; k++) rectf(b, ox - 11 + k * 6, gy - 11, 3, 7, 12);
+        rectf(b, ox - 4, gy - 38, 4, 7, 14);
+      }),
+      one(44, 48, (b, ox, gy) => {
+        rectf(b, ox - 16, gy - 18, 32, 18, 1);
+        rectf(b, ox - 15, gy - 17, 30, 16, 12);
+        rectf(b, ox - 10, gy - 22, 12, 6, 13);
+        for (let k = 0; k < 5; k++) rectf(b, ox - 12 + k * 6, gy - 6 - (k % 2) * 4, 4, 3, 8);
+      }),
+    ];
+    ASPR.prop = P;
+  }
   /* ---------- 組裝 ---------- */
   /* 造型覆寫：玩家在 editor.html「造型」分頁改過的調色盤與身體比例，存在 localStorage('homeguard:look')＝{pal:{怪:[16 個色碼]}, spec:{怪:{欄位:值}}} */
-  PX.SPEC=SP;PX.KIT=KIT;PX.SPEC0=JSON.parse(JSON.stringify(SP,(k,v)=>typeof v==='function'?undefined:v));PX.PAL0=JSON.parse(JSON.stringify(PAL));
-  PX.applyLook=function(look){
-    for(const k in PX.PAL0)PAL[k]=JSON.parse(JSON.stringify(PX.PAL0[k]));
-    for(const k in PX.SPEC0)Object.assign(SP[k],PX.SPEC0[k]);
-    if(!look)return;
-    for(const k in look.pal||{})if(PAL[k])PAL[k]=PX.hexs(look.pal[k]);
-    for(const k in look.spec||{})if(SP[k])for(const f in look.spec[k])if(typeof SP[k][f]==='number')SP[k][f]=look.spec[k][f];};
-  PX.loadLook=function(){try{return JSON.parse(localStorage.getItem('homeguard:look')||'null');}catch(e){return null;}};
-  PX.buildMonsters=function(look){
-    PX.applyLook(look===undefined?PX.loadLook():look);
-    ASPR.shambler=buildHumanoid('shambler',76,84);ASPR.runner=buildHumanoid('runner',76,84);ASPR.spitter=buildHumanoid('spitter',76,84);
-    ASPR.bloater=buildHumanoid('bloater',84,84);ASPR.brute=buildHumanoid('brute',132,112);ASPR.crawler=buildCrawler();ASPR.boss=buildBoss();
-    ASPR.climber=buildCrawler(PAL.climber);ASPR.sniper=buildHumanoid('sniper',76,84);buildHive();buildProps();
-    // 吐酸者專屬：鼓起酸囊 → 吐
-    const k=KIT.spitter,S=SP.spitter,mk=P=>{const b=buf(76,84);return frameOf(b,PAL.spitter,humanoid(b,S,P,FACE.spitter));};
-    ASPR.spitter.spit=[mk({crouch:1,lean:-1.5,hy:-2,jaw:0.3,pulse:1.6,al:{x:-3,y:10},ar:{x:3,y:10}}),mk({crouch:2,lean:-2.5,hy:-3.5,jaw:0.6,pulse:2.4,al:{x:-5,y:6},ar:{x:5,y:6}}),mk({crouch:3,lean:2,hy:2.5,jaw:1,pulse:0,al:{x:-6,y:13},ar:{x:6,y:13}})];
-    // 衝刺怪專屬：騰空撲擊
-    const kr=KIT.runner,Sr=SP.runner,mr=P=>{const b=buf(76,84);return frameOf(b,PAL.runner,humanoid(b,Sr,P,FACE.runner));};
-    ASPR.runner.leap=[mr({lift:6,crouch:6,lean:2,hy:1,jaw:1,arm2:1,fl:{x:-2,y:5},fr:{x:2,y:5},al:{x:-9,y:-9,bend:3,big:1.3},ar:{x:9,y:-9,bend:3,big:1.3}}),mr({lift:10,crouch:3,lean:3,hy:2,jaw:1,arm2:-1,fl:{x:-3,y:8},fr:{x:3,y:3},al:{x:4,y:5,bend:6,big:1.8},ar:{x:-4,y:5,bend:6,big:1.8}})];
-    for(const kd in ASPR)for(const an in ASPR[kd])for(const f of ASPR[kd][an])if(!f.f)f.f=PX.flashOf(f.c);
+  PX.SPEC = SP;
+  PX.KIT = KIT;
+  PX.SPEC0 = JSON.parse(JSON.stringify(SP, (k, v) => (typeof v === 'function' ? undefined : v)));
+  PX.PAL0 = JSON.parse(JSON.stringify(PAL));
+  PX.applyLook = function (look) {
+    for (const k in PX.PAL0) PAL[k] = JSON.parse(JSON.stringify(PX.PAL0[k]));
+    for (const k in PX.SPEC0) Object.assign(SP[k], PX.SPEC0[k]);
+    if (!look) return;
+    for (const k in look.pal || {}) if (PAL[k]) PAL[k] = PX.hexs(look.pal[k]);
+    for (const k in look.spec || {})
+      if (SP[k]) for (const f in look.spec[k]) if (typeof SP[k][f] === 'number') SP[k][f] = look.spec[k][f];
   };
-  /* 把像素造型也給守家模式用：轉成 js/sprites.js 的外型模組格式（idle=行走循環、attack、dead）。
-     scale 讓造型的身高對上守家模式的判定框（60 單位高）。 */
-  PX.houseModules=function(){
-    const map={normal:['shambler',1.38],fast:['runner',1.34],brute:['brute',1.28],spitter:['spitter',1.34],bloater:['bloater',1.3],crawler:['crawler',0.86],boss:['boss',1.36]},out={};
-    for(const k in map){const S=ASPR[map[k][0]],f=S.walk[0];
-      out[k]={cell:{w:f.w,h:f.h},anchor:{x:0.5,y:f.ay/f.h},fps:8,scale:map[k][1],slots:{idle:{imgs:S.walk.map(x=>x.c)},attack:{imgs:[S.attack[2].c]},dead:{imgs:S.death.map(x=>x.c)}}};}
-    return out;};
-
+  PX.loadLook = function () {
+    try {
+      return JSON.parse(localStorage.getItem('homeguard:look') || 'null');
+    } catch (e) {
+      return null;
+    }
+  };
+  PX.buildMonsters = function (look) {
+    PX.applyLook(look === undefined ? PX.loadLook() : look);
+    ASPR.shambler = buildHumanoid('shambler', 76, 84);
+    ASPR.runner = buildHumanoid('runner', 76, 84);
+    ASPR.spitter = buildHumanoid('spitter', 76, 84);
+    ASPR.bloater = buildHumanoid('bloater', 84, 84);
+    ASPR.brute = buildHumanoid('brute', 132, 112);
+    ASPR.crawler = buildCrawler();
+    ASPR.boss = buildBoss();
+    ASPR.climber = buildCrawler(PAL.climber);
+    ASPR.sniper = buildHumanoid('sniper', 76, 84);
+    buildHive();
+    buildProps();
+    // 吐酸者專屬：鼓起酸囊 → 吐
+    const k = KIT.spitter,
+      S = SP.spitter,
+      mk = P => {
+        const b = buf(76, 84);
+        return frameOf(b, PAL.spitter, humanoid(b, S, P, FACE.spitter));
+      };
+    ASPR.spitter.spit = [
+      mk({ crouch: 1, lean: -1.5, hy: -2, jaw: 0.3, pulse: 1.6, al: { x: -3, y: 10 }, ar: { x: 3, y: 10 } }),
+      mk({ crouch: 2, lean: -2.5, hy: -3.5, jaw: 0.6, pulse: 2.4, al: { x: -5, y: 6 }, ar: { x: 5, y: 6 } }),
+      mk({ crouch: 3, lean: 2, hy: 2.5, jaw: 1, pulse: 0, al: { x: -6, y: 13 }, ar: { x: 6, y: 13 } }),
+    ];
+    // 衝刺怪專屬：騰空撲擊
+    const kr = KIT.runner,
+      Sr = SP.runner,
+      mr = P => {
+        const b = buf(76, 84);
+        return frameOf(b, PAL.runner, humanoid(b, Sr, P, FACE.runner));
+      };
+    ASPR.runner.leap = [
+      mr({
+        lift: 6,
+        crouch: 6,
+        lean: 2,
+        hy: 1,
+        jaw: 1,
+        arm2: 1,
+        fl: { x: -2, y: 5 },
+        fr: { x: 2, y: 5 },
+        al: { x: -9, y: -9, bend: 3, big: 1.3 },
+        ar: { x: 9, y: -9, bend: 3, big: 1.3 },
+      }),
+      mr({
+        lift: 10,
+        crouch: 3,
+        lean: 3,
+        hy: 2,
+        jaw: 1,
+        arm2: -1,
+        fl: { x: -3, y: 8 },
+        fr: { x: 3, y: 3 },
+        al: { x: 4, y: 5, bend: 6, big: 1.8 },
+        ar: { x: -4, y: 5, bend: 6, big: 1.8 },
+      }),
+    ];
+    for (const kd in ASPR) for (const an in ASPR[kd]) for (const f of ASPR[kd][an]) if (!f.f) f.f = PX.flashOf(f.c);
+  };
 })();

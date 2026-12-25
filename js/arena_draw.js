@@ -528,6 +528,23 @@ function arenaRender() {
   if (!fogged) aDrawFog();
   // 飛行物
   for (const b of A.birds) {
+    if (b.rat) {
+      const d = b.vx > 0 ? 1 : -1,
+        hop = Math.sin(b.t * 22) > 0 ? 1 : 0;
+      ax.globalAlpha = 0.3 + Math.sin(A.t * 10) * 0.1;
+      ax.strokeStyle = '#9cff7a';
+      ax.lineWidth = 1;
+      ax.beginPath();
+      ax.arc(b.x, b.y - 3, 10, 0, 6.28);
+      ax.stroke();
+      ax.globalAlpha = 1;
+      ar(ax, b.x - 6, b.y - 6 - hop, 12, 6, '#0b0a10');
+      ar(ax, b.x - 5, b.y - 5 - hop, 10, 4, '#6a6470');
+      ar(ax, b.x + (d > 0 ? 4 : -7), b.y - 6 - hop, 3, 3, '#8a8490');
+      ar(ax, b.x + (d > 0 ? 6 : -7), b.y - 5 - hop, 1, 1, '#ff3030');
+      ar(ax, b.x + (d > 0 ? -11 : 6), b.y - 3, 5, 1, '#c0a0a0'); // 尾巴
+      continue;
+    }
     const up = Math.sin(b.t * 18) > 0,
       d = b.vx > 0 ? 1 : -1,
       B = (x, y, w, h, c) => ar(ax, b.x + x * 1.5, b.y + y * 1.5, w * 1.5, h * 1.5, c); // 烏鴉：兩格拍翅，帶一圈淡淡的亮邊比較好認

@@ -65,11 +65,13 @@ HG_DATA.arena={
      bird：不時飛過畫面的烏鴉（中立），射中會掉東西。every＝間隔秒數範圍；speed＝橫越速度(px/s)
      breaks：牆上可以打破的裝飾（位置由場景的 decor 決定），chance＝打破後掉東西的機率
      loot：掉落權重（molotov 汽油彈、ammo 備彈回滿、heal 回 1 心〔受傷時才會出〕、scrap 零件）；dropKinds＝這些怪死掉必掉 */
-  bird:{every:[9,15],speed:[150,210],r:13},
+  bird:{every:[9,15],speed:[150,210],r:13,ratChance:0.4,ratSpeed:[70,110]},   // ratChance＝這次出來的是沿牆腳跑的老鼠（不是烏鴉）的機率
   breaks:{chance:0.5},
   loot:{molotov:50,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
   /* 不是清光怪的過關條件：怪會無限來（endless），達成目標後剩下的怪會退走。
      survive 撐過 time 秒｜breakout 打爛封住出口的木板｜hunt 殺掉首領（leader：依深度選的怪種與血量倍率） */
+  /* pulse＝突圍時怪一陣一陣來：surge 秒湧入、lull 秒空檔（空檔時不出怪，讓你打木板） */
+  pulse:{surge:9,lull:6},
   goals:{survive:{time:[40,6]},hunt:{appear:5,hpMul:5,deep:{from:4,kind:'brute',hpMul:2.2},kind:'spitter'},endlessRate:[1.5,0.11]},   // endlessRate＝每 1 成本隔幾秒＝[0]-[1]×排數
   /* 菁英詞綴（路線的菁英節點）：血量 ×hpMul、零件 ×scrapMul */
   elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫'},

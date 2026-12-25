@@ -37,7 +37,7 @@ const HOUSE_HOOKS = {
     if (win) META.wins++;
   },
   summary: () => '守家 · 第 ' + HS.night + ' 夜 · 擊殺 ' + A.kills,
-  ui: { actionX: W - 470, best: () => '最佳：撐過 ' + (META.bestNight || 0) + ' 夜' },
+  ui: { scrapMul: AR_H.scrapMul, actionX: W - 470, best: () => '最佳：撐過 ' + (META.bestNight || 0) + ' 夜' },
 };
 registerMode({
   id: 'house',
@@ -392,6 +392,26 @@ function houseUpdate(dt) {
       sfx.barricade();
       TL.ev('board', { room: hov.room, at: hov.at, hp: Math.round(hov.hp) });
     }
+  } else if (HS.nail && hov && !hov.open && AR_H.day.upgrade[hov.lvl] !== undefined && A.scrap >= AR_H.day.upgrade[hov.lvl]) {
+    // 入口是滿的：繼續按住就直接升級（木板 → 鐵窗 → 倒刺鐵網）
+    if (HS.nailE !== hov) {
+      HS.nailE = hov;
+      HS.nailT = 0;
+    }
+    HS.nailT += (dt * EN.nailTime) / AR_H.nightUpgradeTime;
+    A.fireCd = Math.max(A.fireCd, 0.12);
+    A.hold = false;
+    if (HS.nailT >= EN.nailTime) {
+      A.scrap -= AR_H.day.upgrade[hov.lvl];
+      hov.lvl++;
+      hov.maxHp = hov.hp = EN.hp[hov.lvl];
+      HS.nailT = 0;
+      HS.nail = false;
+      sfx.build();
+      const R = hRect(hov);
+      aText(R.x + R.w / 2, R.y - 14, '升級：' + EN.names[hov.lvl], '#ffd24a', true);
+      TL.ev('upgrade', { room: hov.room, at: hov.at, lvl: hov.lvl, night: true });
+    }
   } else {
     HS.nailT = 0;
     HS.nailE = null;
@@ -551,25 +571,45 @@ function houseDrawEnts() {
       k = clamp(E.hp / E.maxHp, 0, 1),
       vent = E.type === 'vent';
     if (!E.open) {
-      // 依等級畫不同的加固：木條 → 鐵條 → 鐵板
+      // 依等級畫不同的樣子：1 木板｜2 鐵窗（直的鐵條）｜3 倒刺鐵網
       if (E.lvl >= 3) {
         ar(ax, R.x + j, R.y, R.w, R.h, '#4a5060');
         ar(ax, R.x + j, R.y, R.w, 2, '#7a8296');
-        for (let yy = R.y + 4; yy < R.y + R.h - 2; yy += vent ? 6 : 12)
-          for (let xx = R.x + 4; xx < R.x + R.w - 2; xx += vent ? 8 : 14) ar(ax, xx + j, yy, 2, 2, '#1a1e28');
+        // 倒刺鐵網：交叉的鐵絲，節點上有尖刺
+        for (let yy = R.y + 3; yy < R.y + R.h - 1; yy += vent ? 5 : 9) ar(ax, R.x + j, yy, R.w, 1, '#1a1e28');
+        for (let xx = R.x + 3; xx < R.x + R.w - 1; xx += vent ? 6 : 9) {
+          ar(ax, xx + j, R.y, 1, R.h, '#1a1e28');
+          for (let yy = R.y + 3; yy < R.y + R.h - 1; yy += vent ? 5 : 9) {
+            ar(ax, xx - 1 + j, yy - 1, 3, 3, '#c8d0e0');
+            ar(ax, xx + j, yy - 2, 1, 5, '#e8eef8');
+          }
+        }
       } else if (E.lvl === 2) {
         for (let xx = R.x + 3; xx < R.x + R.w - 2; xx += vent ? 5 : 8) {
           ar(ax, xx + j, R.y, 3, R.h, '#1a1e28');
           ar(ax, xx + j, R.y, 2, R.h, '#8a94a8');
         }
       }
-      const n = vent ? (k > 0.5 ? 2 : 1) : Math.max(1, Math.ceil(k * (E.lvl === 0 ? 2 : E.lvl === 1 ? 4 : 2)));
+      const n = vent ? (k > 0.5 ? 2 : 1) : Math.max(1, Math.ceil(k * (E.lvl === 0 ? 1 : E.lvl === 1 ? 4 : 2)));
       if (E.lvl < 3)
         for (let i = 0; i < n; i++) {
           const yy = R.y + ((i + 0.5) * R.h) / n - (vent ? 2 : 4) + (i % 2 ? 1 : -1);
           ar(ax, R.x - 5 + j, yy - 1, R.w + 10, vent ? 5 : 9, '#0b0a10');
           ar(ax, R.x - 4 + j, yy, R.w + 8, vent ? 3 : 7, i % 2 ? '#7a5a3c' : '#6a4c32');
           ar(ax, R.x - 4 + j, yy, R.w + 8, 1, '#a8845a');
+        }
+    }
+    if (E.elec && !E.open) {
+      // 通電鐵網：通著電時有跳動的電弧
+      const on = hDev('fence');
+      ar(ax, R.x - 3, R.y - 2, 2, R.h + 4, on ? '#ffe060' : '#5a5030');
+      ar(ax, R.x + R.w + 1, R.y - 2, 2, R.h + 4, on ? '#ffe060' : '#5a5030');
+      if (on)
+        for (let i = 0; i < 3; i++) {
+          const yy = R.y + ((A.t * 60 + i * 37) % R.h),
+            xx = R.x + ((A.t * 90 + i * 53) % R.w);
+          ar(ax, xx, yy, 4, 1, '#bfe8ff');
+          ar(ax, xx + 3, yy + 1, 3, 1, '#fff');
         }
     }
     const by = R.y - 9;
@@ -719,16 +759,26 @@ function houseHUD() {
   ctx.fillStyle = '#ffd24a';
   ctx.fillText('零件 ' + Math.floor(A.scrap), 180, 56);
   if (A.phase === 'wave') {
-    if (HS.hov && (HS.hov.open || HS.hov.hp < HS.hov.maxHp)) {
+    if (HS.hov) {
+      const E = HS.hov,
+        EN = AR_H.ent,
+        R = hRect(E),
+        up = AR_H.day.upgrade[E.lvl],
+        fix = E.open || E.hp < E.maxHp;
+      let msg, can;
+      if (fix) {
+        can = A.scrap >= EN.nailCost;
+        msg = can ? '按住 E ' + (E.open ? '堵住破口' : '修補') + '（' + EN.nailCost + ' 零件）' : '零件不夠，無法修補';
+      } else if (up !== undefined) {
+        can = A.scrap >= up;
+        msg = '按住 E 升級成' + EN.names[E.lvl + 1] + '（' + up + ' 零件）';
+      } else {
+        can = true;
+        msg = EN.names[E.lvl] + '：已是最高級';
+      }
       ctx.textAlign = 'center';
-      const can = A.scrap >= AR_H.ent.nailCost,
-        R = hRect(HS.hov);
       ctx.fillStyle = can ? '#ffd24a' : '#933';
-      ctx.fillText(
-        can ? '按住 E ' + (HS.hov.open ? '堵住破口' : '加固') + '（' + AR_H.ent.nailCost + ' 零件）' : '零件不夠，無法加固',
-        (R.x + R.w / 2) * 2,
-        (R.y + R.h) * 2 + 26,
-      );
+      ctx.fillText(msg, (R.x + R.w / 2) * 2, (R.y + R.h) * 2 + 26);
     }
     houseBackWarn();
   }
@@ -781,7 +831,7 @@ function houseHUD() {
   }
   ctx.textAlign = 'right';
   ctx.fillStyle = '#778';
-  ctx.fillText('A/D 轉身 · 按住 E 加固 · T 開關燈', W - 20, 78);
+  ctx.fillText('A/D 轉身 · 按住 E 修補／升級入口 · T 開關燈', W - 20, 78);
   // 要電的設備：亮綠色＝運作中
   ctx.textAlign = 'left';
   let dx = 20;

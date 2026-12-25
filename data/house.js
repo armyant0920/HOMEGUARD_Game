@@ -23,6 +23,8 @@ window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
   rooms:[{name:'左 · 臥室',stage:'h_bed'},{name:'前 · 客廳',stage:'h_living'},{name:'右 · 廚房',stage:'h_kitchen'}],
   startScrap:8,
+  scrapMul:0.5,   // 殺怪拿到的零件倍率（守家一局很長，不打折會多到花不完）
+  nightUpgradeTime:1.6,   // 夜裡對著滿耐久的入口按住 E 幾秒可以直接升級（價格同白天的 day.upgrade）
   survivor:{hp:3},
   turretHp:4,
   devices:{sensor:{name:'感應器',key:'z',drain:0.25},flood:{name:'探照燈',key:'x',drain:0.5,breakMul:0.6,spawnMul:1.25},fence:{name:'鐵網',key:'c',drain:0.2,dps:2.2,breakMul:0.5}},

@@ -514,7 +514,7 @@ function aKill(m, o) {
   const el = m.elite ? AR.elite.scrapMul : 1,
     sc = Math.round(m.M.score * el * (1 + Math.min(A.combo, 20) * 0.1));
   A.score += sc * (A.twist === 'frenzy' ? AR.twists.kinds.frenzy.score : 1);
-  A.scrap += (m.M.scrap || 0) * el;
+  A.scrap += (m.M.scrap || 0) * el * (A.ui.scrapMul || 1);
   aText(p.x, p.y - m.M.h * p.s - 4, '+' + sc, '#ffd24a');
   m.gib = !!(o && o.gib) && !m.M.part;
   A.hitstop = Math.max(A.hitstop, m.gib ? 0.055 : 0.03);
@@ -2109,8 +2109,20 @@ function aExtrasUpdate(dt) {
   // 無限出怪
   const E = A.endless;
   if (E) {
-    A.endlessT -= dt;
-    if (A.endlessT <= 0 && aFoes().length < AR.maxAlive) {
+    // 突圍：一陣一陣來，中間有空檔可以打木板
+    if (A.obj && A.obj.kind === 'breakout' && !A.obj.done) {
+      const P = AR.pulse,
+        ph = A.waveT % (P.surge + P.lull),
+        lull = ph >= P.surge;
+      if (lull && !E.lull) {
+        A.banner = '空檔 — 快打木板！';
+        A.bannerSub = '';
+        A.bannerT = 1.4;
+      }
+      E.lull = lull;
+    } else E.lull = false;
+    if (!E.lull) A.endlessT -= dt;
+    if (!E.lull && A.endlessT <= 0 && aFoes().length < AR.maxAlive) {
       const k = E.pool[(Math.random() * E.pool.length) | 0],
         c = ROUTE.waveGen.cost[k] || 1;
       aSpawn(
@@ -2151,12 +2163,14 @@ function aExtrasUpdate(dt) {
   A.birdT -= dt;
   if (A.birdT <= 0) {
     A.birdT = rand(AR.bird.every[0], AR.bird.every[1]);
-    const d = Math.random() < 0.5 ? 1 : -1;
+    const d = Math.random() < 0.5 ? 1 : -1,
+      rat = Math.random() < AR.bird.ratChance; // 老鼠沿著牆腳跑，烏鴉在空中飛
     A.birds.push({
+      rat,
       x: d > 0 ? -12 : LW + 12,
-      y: rand(48, 96),
+      y: rat ? FLOOR0 + 5 : rand(48, 96),
       y0: 0,
-      vx: d * rand(AR.bird.speed[0], AR.bird.speed[1]),
+      vx: d * (rat ? rand(AR.bird.ratSpeed[0], AR.bird.ratSpeed[1]) : rand(AR.bird.speed[0], AR.bird.speed[1])),
       t: rand(0, 6),
       dead: false,
     });
@@ -2166,7 +2180,9 @@ function aExtrasUpdate(dt) {
     const b = A.birds[i];
     b.t += dt;
     b.x += b.vx * dt;
-    b.y += Math.sin(b.t * 5) * 22 * dt;
+    if (b.rat) {
+      if (Math.sin(b.t * 2.3) > 0.86) b.x -= b.vx * dt; // 偶爾停下來聞一聞
+    } else b.y += Math.sin(b.t * 5) * 22 * dt;
     if (b.dead || b.x < -20 || b.x > LW + 20) A.birds.splice(i, 1);
   }
 }

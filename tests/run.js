@@ -293,6 +293,7 @@ const SUITES = {
     await p.addScriptTag({ path: path.join(__dirname, 'bot.js') });
     for (const [name, fn, n] of [
       ['arena', 'arena', 4],
+      ['arena（厚血）', 'arenaHeavy', 3],
       ['route', 'route', 6],
       ['house', 'house', 4],
       ['dread', 'dread', 4],

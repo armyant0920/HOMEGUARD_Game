@@ -377,6 +377,7 @@ const count = k => TL.log.events.filter(e => e.e === k).length;
 window.BOT = {
   scenarios: Object.keys(SCENARIOS),
   scenario(name, weapon, n) {
+    META.heavy = false; // 武器分工的情境是針對「成群雜魚」設計的
     let T = 0,
       L = 0;
     n = n || 5;
@@ -402,7 +403,11 @@ window.BOT = {
       lurk: count('lurk'),
     };
   },
-  arena(policy) {
+  arenaHeavy() {
+    return this.arena('smart', true);
+  },
+  arena(policy, heavy) {
+    META.heavy = !!heavy;
     const r = run(policy || 'smart', 7, 0.2, 900, null);
     return {
       win: r.phase === 'win',

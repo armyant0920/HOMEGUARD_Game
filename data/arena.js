@@ -130,7 +130,7 @@ HG_DATA.arena={
   heavy:{
     scale:[1.05,3.6],maxAlive:5,hpMul:5,dropChance:0.22,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
     hp:{runner:2.5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
-    refill:0.2,lootAmmo:0.5,
+    refill:0.3,lootAmmo:0.5,
     weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,reserve:56,crit:2.2},shotgun:{reserve:18},smg:{reserve:144},magnum:{reserve:18}},
     limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.4,armBreak:0.25,
       poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.1,near:1.6},turret:{torso:0.3}},

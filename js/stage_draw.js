@@ -612,6 +612,36 @@ function bgForeground(c) {
   c.lineTo(LW, LH);
   c.fill();
 }
+/* 場景專屬入口的框（門板、捲門本身由 ENT_DRAW 每幀畫） */
+const BG_ENT = {
+  shutter(c, S, x) {
+    ar(c, x - 39, 58, 78, 90, '#0a0a0e');
+    ar(c, x - 37, 60, 74, 88, '#4a4e58');
+    ar(c, x - 35, 66, 70, 82, '#050508');
+    ar(c, x - 37, 60, 74, 6, '#6a6e7a'); // 捲門箱
+  },
+  elevator(c, S, x) {
+    ar(c, x - 31, 50, 62, 98, '#0a0a0e');
+    ar(c, x - 29, 52, 58, 96, '#8a8e98');
+    ar(c, x - 25, 62, 50, 86, '#050508');
+    ar(c, x - 10, 54, 20, 6, '#101418'); // 樓層顯示
+    ar(c, x + 33, 96, 5, 8, '#2a2e38');
+    ar(c, x + 34, 98, 3, 2, '#e0b020');
+  },
+  train(c, S, x) {
+    // 車廂：門的兩側是一排亮著的車窗
+    ar(c, x - 70, 56, 140, 92, '#2a3a44');
+    ar(c, x - 70, 56, 140, 3, '#4a6070');
+    ar(c, x - 70, 118, 140, 4, '#d8b020');
+    for (const dx of [-64, 30]) {
+      ar(c, x + dx, 68, 34, 30, '#0c1218');
+      ar(c, x + dx + 1, 69, 32, 28, '#bfe0c8');
+      ar(c, x + dx + 16, 69, 1, 28, '#2a3a44');
+    }
+    ar(c, x - 25, 60, 50, 88, '#0a0a0e');
+    ar(c, x - 23, 62, 46, 86, '#050508');
+  },
+};
 function aBuildBg(id) {
   const S = AR.stages[id],
     cv2 = document.createElement('canvas');
@@ -627,6 +657,7 @@ function aBuildBg(id) {
     if (e.type === 'window') bgWindow(c, S, e.x);
     else if (e.type === 'door') bgDoor(c, S, e.x);
     else if (e.type === 'vent') bgVent(c, S, e.x);
+    else if (BG_ENT[e.type]) BG_ENT[e.type](c, S, e.x);
   }
   for (const [kind, x] of S.decor) if (BG_DECOR[kind]) BG_DECOR[kind](c, S, x);
   bgMoonlight(c, S);
@@ -651,7 +682,86 @@ function aDrawEntrances(c, S, st, t) {
     }
   }
 }
+/* 左右兩片門板往兩邊滑開（電梯、列車） */
+function entSlideDoors(c, e, open, col, stripe) {
+  const T = ENT_TYPES[e.type],
+    x = e.x - T.w / 2,
+    half = T.w / 2,
+    w = half * (1 - clamp(open, 0, 1));
+  if (w < 1) return;
+  for (const [px, edge] of [
+    [x, x + w - 1],
+    [x + T.w - w, x + T.w - w],
+  ]) {
+    ar(c, px, T.y, w, T.h, col);
+    ar(c, edge, T.y, 1, T.h, '#0a0a0e');
+    if (stripe) ar(c, px, T.y + 56, w, 4, stripe);
+    if (w > 10) ar(c, px + w / 2 - 4, T.y + 10, 8, 22, '#9ac8d0');
+  }
+}
 const ENT_DRAW = {
+  /* 鐵捲門：被撞開後往上捲 */
+  shutter(c, e, s, j) {
+    const h = 82 * (1 - clamp(s.open, 0, 1));
+    for (let y = 0; y < h; y += 4) {
+      ar(c, e.x - 35 + j, 66 + y, 70, 3, '#7a7e8a');
+      ar(c, e.x - 35 + j, 66 + y + 3, 70, 1, '#3a3e48');
+    }
+    if (h > 8) ar(c, e.x - 6 + j, 66 + h - 6, 12, 3, '#2a2e38');
+  },
+  elevator(c, e, s) {
+    entSlideDoors(c, e, s.open, '#a8acb4');
+    ar(c, e.x - 8, 55, 16, 4, s.bang > 0 ? '#ffb020' : '#3a1a10'); // 到站時樓層燈亮
+  },
+  train(c, e, s) {
+    entSlideDoors(c, e, s.open, '#4a6070', '#d8b020');
+    if (s.bang > 0 && Math.sin(s.bang * 40) > 0) ar(c, e.x - 70, 52, 140, 3, '#fff2a0'); // 進站的燈
+  },
+  /* 被車撞破的牆：撞進來之前牆在震，之後是一個破口，車頭卡在裡面 */
+  crash(c, e, s) {
+    const x = e.x;
+    if (s.sealed) {
+      if (!(s.bang > 0)) return;
+      c.strokeStyle = '#0a0a0e';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x - 20, 80);
+      c.lineTo(x - 4, 100);
+      c.lineTo(x - 12, 124);
+      c.moveTo(x - 4, 100);
+      c.lineTo(x + 18, 112);
+      c.stroke();
+      c.globalAlpha = 0.5;
+      ar(c, x - 22, 112, 10, 6, '#fff2a0');
+      ar(c, x + 12, 112, 10, 6, '#fff2a0');
+      c.globalAlpha = 1;
+      return;
+    }
+    c.fillStyle = '#030306';
+    c.beginPath();
+    c.moveTo(x - 33, 148);
+    c.lineTo(x - 36, 100);
+    c.lineTo(x - 22, 78);
+    c.lineTo(x - 4, 72);
+    c.lineTo(x + 16, 76);
+    c.lineTo(x + 34, 96);
+    c.lineTo(x + 33, 148);
+    c.fill();
+    ar(c, x - 26, 104, 52, 30, '#6a2420'); // 車頭
+    ar(c, x - 26, 104, 52, 3, '#a03a30');
+    ar(c, x - 22, 90, 44, 15, '#1a2630');
+    ar(c, x - 20, 92, 40, 11, '#3a5060');
+    ar(c, x - 28, 132, 56, 6, '#8a8e98');
+    ar(c, x - 23, 118, 9, 6, '#fff2a0');
+    ar(c, x + 14, 118, 9, 6, Math.sin(Date.now() / 90) > 0.6 ? '#5a5030' : '#fff2a0');
+    ar(c, x - 8, 120, 16, 8, '#14161c');
+    for (const [dx, dy] of [
+      [-38, 142],
+      [36, 140],
+      [-30, 146],
+    ])
+      ar(c, x + dx, dy, 6, 4, '#5a4a3a'); // 碎磚
+  },
   door(c, e, s, j) {
     const x = e.x - 23;
     if (s.open) {

@@ -18,6 +18,7 @@ const STAGE_FORMAT = [
   '  {"id":"hatch","type":"hatch","u":0,"z":0.4}   地板暗門：怪從房間中間的地板爬上來（z 0.15–0.75）',
   '  {"id":"hole","type":"hole","u":0.3,"z":0.4}   天花板破洞：怪掉到 (u, z)',
   '  {"id":"sideL","type":"side","side":-1,"z":0.4} 側門：怪從畫面左（-1）或右（1）邊緣衝進來',
+  '  {"id":"shutter","type":"shutter","x":345} 鐵捲門｜"elevator" 電梯：怪每 6 秒一批｜"train" 列車車門：每 8 秒整列車同時開門｜"crash" 進場 7–12 秒後被車撞破的牆',
   '  每個入口的 id 不能重複。開在房間中間的入口（hatch、hole、side）怪一出來就很近，一個場景放 1–2 個就夠。',
   '裝飾種類：shelf 書櫃、cabinet 矮櫃與燈、locker 鐵櫃、pipes 水管、crates 木箱堆、picture 畫、frame 小畫框、clock 掛鐘、poster 海報。',
   '  後四種可以被打破並掉補給。裝飾不要和窗、門重疊。',

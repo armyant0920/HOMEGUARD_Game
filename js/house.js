@@ -45,8 +45,8 @@ registerMode({
   label: '守家 · 七夜',
   lines: [
     '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
-    '沒看著的方向，怪照樣會走到你身邊從背後打你。怪會挑最弱的入口。',
-    'A/D 轉身 · 按住 E 加固入口（花零件）· T 開關這個方向的燈（燈和砲塔都耗電）',
+    '沒看著的方向，怪會先拆那邊的砲塔、再殺躲在那邊的倖存者，最後才打你。',
+    'A/D 轉身 · 按住 E 加固入口（花零件）· T 開關燈 · Z 感應器 · X 探照燈 · C 鐵網（都耗電）',
   ],
   start: () => houseStart(),
   best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
@@ -71,6 +71,8 @@ function houseStart() {
         name: r.name,
         stage: r.stage,
         turret: 0,
+        turHp: AR_H.turretHp, // 砲塔還能挨幾下；0＝壞了
+        survivor: AR_H.survivor.hp, // 躲在這個方向的倖存者還能挨幾下；0＝死了
         barrels: 0,
         light: true,
         turT: 1,
@@ -101,6 +103,8 @@ function houseStart() {
     bossDone: false,
     switchT: 0,
     dayPerks: [],
+    dev: { sensor: true, flood: false, fence: true }, // 設備的開關
+    hasFlood: false, // 買了屋外探照燈沒有
     backT: 0, // 剛被背後打到：畫面那一側閃紅
     backSide: 0,
   };
@@ -109,6 +113,9 @@ function houseStart() {
 }
 const hEnts = () => [].concat(...HS.rooms.map(r => r.ents));
 const hLit = r => r.light && HS.power > 0;
+const hTurOn = r => r.turret > 0 && r.turHp > 0 && hLit(r); // 砲塔會不會動
+const hDev = k => HS.dev[k] && HS.power > 0 && (k !== 'flood' || HS.hasFlood); // 設備有沒有在運作
+const hAlive = () => HS.rooms.filter(r => r.survivor > 0).length;
 /* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
 function hMkStore(room) {
   const store = aRoomNew(room.stage);
@@ -248,7 +255,7 @@ function houseUpdate(dt) {
         pool = Object.keys(WG.cost).filter(k => d >= WG.from[k] && !(k === 'brute' && HS.night < 4)),
         k = Math.random() < 0.4 ? 'shambler' : pool[(Math.random() * pool.length) | 0];
       HS.out.push({ kind: k, E: hEntFor(k), t: 0, arr: 1 });
-      HS.spawnT = WG.cost[k] * N.rate * rand(0.8, 1.2);
+      HS.spawnT = WG.cost[k] * N.rate * rand(0.8, 1.2) * (hDev('flood') ? AR_H.devices.flood.spawnMul : 1);
     }
     if (N.boss && !HS.bossDone && HS.clock <= N.dur * 0.55) {
       HS.bossDone = true;
@@ -302,7 +309,23 @@ function houseUpdate(dt) {
         continue;
       }
     }
-    E.hp -= EN.breakDps * (EN.kindMul[o.kind] || 1) * dt;
+    const fenced = E.elec && hDev('fence');
+    if (fenced) o.hp -= AR_H.devices.fence.dps * dt;
+    if (o.hp <= 0) {
+      const M = AR.monsters[o.kind];
+      A.kills++;
+      A.score += M.score;
+      A.scrap += M.scrap || 0;
+      TL.ev('kill', { k: o.kind, w: 'fence', room: E.room });
+      HS.out.splice(i, 1);
+      continue;
+    }
+    E.hp -=
+      EN.breakDps *
+      (EN.kindMul[o.kind] || 1) *
+      (fenced ? AR_H.devices.fence.breakMul : 1) *
+      (hDev('flood') ? AR_H.devices.flood.breakMul : 1) *
+      dt;
     E.shake = 0.15;
     o.t += dt;
     E.thudT -= dt;
@@ -376,7 +399,11 @@ function houseUpdate(dt) {
   // 電力：亮燈的方向耗電，那個方向有砲塔的話再多耗一些
   const PW = AR_H.power;
   let drain = 0;
-  for (const r of HS.rooms) if (hLit(r)) drain += PW.light + PW.turret[r.turret];
+  const DV = AR_H.devices;
+  for (const r of HS.rooms) if (hLit(r)) drain += PW.light + (hTurOn(r) ? PW.turret[r.turret] : 0);
+  if (hDev('sensor')) drain += DV.sensor.drain;
+  if (hDev('flood')) drain += DV.flood.drain;
+  if (hDev('fence')) drain += DV.fence.drain * hEnts().filter(e => e.elec).length;
   if (drain) {
     HS.power -= drain * PW.genMul[HS.gen] * dt;
     if (HS.power <= 0) {
@@ -389,7 +416,7 @@ function houseUpdate(dt) {
   if (!A.hive) A.darkTarget = hLit(cur) ? 0 : 1;
   // 砲塔（亮燈才會動）：目前這間
   const T = AR_H.turret;
-  if (cur.turret && hLit(cur)) {
+  if (hTurOn(cur)) {
     cur.turT -= dt;
     if (cur.turT <= 0) {
       const L = aFoes()
@@ -428,14 +455,12 @@ function houseUpdate(dt) {
         m.backT -= dt;
         if (m.backT <= 0) {
           m.backT = BK.hitEvery;
-          HS.backSide = r.i < HS.cur ? -1 : 1;
-          HS.backT = 0.9;
-          aPlayerHurt(1, 'back');
+          hBackHit(r);
         }
       }
       r.near = Math.max(r.near, m.z / AR.atkZ);
     }
-    if (r.turret && hLit(r)) {
+    if (hTurOn(r)) {
       r.turT -= dt;
       if (r.turT <= 0) {
         const m = L.filter(m => m.st !== 'dead' && !m.M.part).sort((a, b) => b.z - a.z)[0];
@@ -495,6 +520,14 @@ function houseKey(e, k) {
     HS.nail = true;
     return true;
   }
+  for (const dk in AR_H.devices)
+    if (k === AR_H.devices[dk].key) {
+      if (dk === 'flood' && !HS.hasFlood) return true;
+      HS.dev[dk] = !HS.dev[dk];
+      sfx.toggle();
+      TL.ev('device', { k: dk, on: HS.dev[dk] });
+      return true;
+    }
   if (k === 't') {
     const r = HS.rooms[HS.cur];
     if (HS.power <= 0) {
@@ -550,6 +583,27 @@ function houseDrawEnts() {
     }
   }
 }
+/* 沒看著的方向，一隻怪打了一下：先拆砲塔，再打倖存者，最後才是你 */
+function hBackHit(r) {
+  const side = r.name.split(' · ')[1];
+  HS.backSide = r.i < HS.cur ? -1 : 1;
+  HS.backT = 0.9;
+  if (r.turret > 0 && r.turHp > 0) {
+    r.turHp--;
+    sfx.clang();
+    if (r.turHp <= 0) {
+      A.banner = side + '的砲塔被拆了';
+      A.bannerT = 1.8;
+      TL.ev('lost', { what: 'turret', room: r.i });
+    }
+  } else if (r.survivor > 0) {
+    r.survivor--;
+    sfx.hurt();
+    A.banner = r.survivor > 0 ? side + '有人在求救！' : side + '的倖存者遇害了';
+    A.bannerT = 1.8;
+    if (r.survivor <= 0) TL.ev('lost', { what: 'survivor', room: r.i });
+  } else aPlayerHurt(1, 'back');
+}
 /* 沒看著的方向有多危險：畫面左右邊緣的警示。
    紅條越長＝最近的那隻越靠近你；走到身邊後整條閃爍，並且會開始扣血。 */
 function houseBackWarn() {
@@ -557,6 +611,14 @@ function houseBackWarn() {
     if (r.i === HS.cur) continue;
     const n = r.store.mons.filter(m => m.st !== 'dead' && !m.M.part).length;
     if (!n) continue;
+    if (!hDev('sensor')) {
+      // 感應器沒開：只知道那邊有動靜，不知道多近
+      ctx.fillStyle = '#667';
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = r.i < HS.cur ? 'left' : 'right';
+      if (Math.sin(A.t * 3 + r.i) > 0.2) ctx.fillText('？ 感應器沒開', r.i < HS.cur ? 10 : W - 10, 372);
+      continue;
+    }
     const left = r.i < HS.cur,
       x = left ? 6 : W - 18,
       near = r.near || 0,
@@ -588,8 +650,20 @@ function houseBackWarn() {
 }
 function houseDrawWorld() {
   const r = HS.rooms[HS.cur];
+  if (r.survivor > 0) {
+    // 倖存者：縮在右邊牆角
+    const x = 452,
+      y = 150;
+    ar(ax, x - 1, y - 21, 12, 22, '#0b0a10');
+    ar(ax, x + 2, y - 20, 6, 6, '#e8c8a8');
+    ar(ax, x + 2, y - 21, 6, 2, '#4a3020');
+    ar(ax, x, y - 14, 10, 9, '#3a6a8a');
+    ar(ax, x, y - 5, 10, 5, '#2a3040');
+    if (r.survivor < AR_H.survivor.hp) ar(ax, x + 1, y - 12, 3, 2, '#c02020');
+    for (let i = 0; i < r.survivor; i++) ar(ax, x + i * 4, y - 26, 3, 3, '#ff6a6a');
+  }
   if (r.turret) {
-    const on = hLit(r);
+    const on = hTurOn(r);
     ar(ax, 146, 30, 8, 8, '#2a303c');
     ar(ax, 138, 38, 24, 10, '#4a5468');
     ar(ax, 148, 48, 4, 7, '#8a94a8');
@@ -674,9 +748,11 @@ function houseHUD() {
     ctx.fillStyle = hLit(r) ? '#cde' : '#667';
     ctx.fillText(r.name.split(' · ')[1] + (hLit(r) ? '' : '·暗'), x + 4, y + 13);
     if (r.turret) {
-      ctx.fillStyle = '#7fe0c0';
-      ctx.fillText('砲' + r.turret, x + 52, y + 13);
+      ctx.fillStyle = r.turHp > 0 ? '#7fe0c0' : '#ff5040';
+      ctx.fillText(r.turHp > 0 ? '砲' + r.turret : '砲壞', x + 50, y + 13);
     }
+    ctx.fillStyle = r.survivor > 0 ? '#ffb0a0' : '#533';
+    ctx.fillText(r.survivor > 0 ? '♥'.repeat(r.survivor) : '✕', x + 4, y + 44);
     r.ents.forEach((E, j) => {
       const ex = x + 5 + j * 24,
         kk = E.hp / E.maxHp;
@@ -706,20 +782,42 @@ function houseHUD() {
   ctx.textAlign = 'right';
   ctx.fillStyle = '#778';
   ctx.fillText('A/D 轉身 · 按住 E 加固 · T 開關燈', W - 20, 78);
+  // 要電的設備：亮綠色＝運作中
+  ctx.textAlign = 'left';
+  let dx = 20;
+  for (const dk in AR_H.devices) {
+    if (dk === 'flood' && !HS.hasFlood) continue;
+    if (dk === 'fence' && !hEnts().some(e => e.elec)) continue;
+    const D = AR_H.devices[dk];
+    ctx.fillStyle = hDev(dk) ? '#9cff7a' : '#667';
+    ctx.fillText(D.key.toUpperCase() + ' ' + D.name + (hDev(dk) ? ' ●' : ' ○'), dx, 78);
+    dx += 104;
+  }
+  ctx.fillStyle = '#ffb0a0';
+  ctx.fillText('倖存者 ' + hAlive() + '/' + HS.rooms.length, dx, 78);
   ctx.textAlign = 'left';
 }
 /* ================= 白天 ================= */
 function houseDay() {
   state = 'hday';
-  HS.ap = AR_H.day.ap;
+  HS.ap = AR_H.day.apBase + hAlive(); // 活著的倖存者越多，白天能做的事越多
   HS.sel = { room: HS.cur, ent: null };
   const pool = ['mag', 'reload', 'dmg', 'crit', 'shove', 'molotov'].concat(
+    A.mod.holster ? [] : ['holster'],
     ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
   );
   HS.dayPerks = [];
   while (HS.dayPerks.length < 3 && pool.length)
     HS.dayPerks.push({ k: pool.splice((Math.random() * pool.length) | 0, 1)[0], sold: false });
-  HS.log = ['撐過第 ' + HS.night + ' 夜。分配今天的行動，然後準備入夜。'];
+  HS.log = [
+    '撐過第 ' +
+      HS.night +
+      ' 夜。分配今天的行動，然後準備入夜。倖存者 ' +
+      hAlive() +
+      '/' +
+      HS.rooms.length +
+      '（每人多 1 個行動）。',
+  ];
   TL.ev('day', { night: HS.night, scrap: Math.floor(A.scrap), hp: A.hearts });
 }
 function hLog(s) {
@@ -844,6 +942,28 @@ function houseDayButtons() {
         );
       },
     );
+    add(
+      498,
+      318,
+      190,
+      E.elec ? '已通電' : '裝通電鐵網',
+      E.elec ? '夜裡按 C 開關' : D.fence + ' 零件 · 打它的怪被電、破門變慢',
+      !E.elec && sc >= D.fence,
+      () => {
+        A.scrap -= D.fence;
+        E.elec = true;
+        sfx.build();
+        hLog('這個入口裝了通電鐵網（耗電，夜裡按 C 開關）。');
+      },
+    );
+  } else if (HS.rooms[sel.room].turret && HS.rooms[sel.room].turHp <= 0) {
+    const r = HS.rooms[sel.room];
+    add(300, 318, 190, '修理砲塔', D.turretFix + ' 零件', sc >= D.turretFix, () => {
+      A.scrap -= D.turretFix;
+      r.turHp = AR_H.turretHp;
+      sfx.build();
+      hLog(r.name + '的砲塔修好了。');
+    });
   } else {
     const r = HS.rooms[sel.room],
       c = D.turret[r.turret];
@@ -858,6 +978,7 @@ function houseDayButtons() {
         HS.ap--;
         A.scrap -= c;
         r.turret++;
+        r.turHp = AR_H.turretHp;
         sfx.build();
         hLog(
           r.name +
@@ -936,6 +1057,21 @@ function houseDayButtons() {
       hLog('烏鴉會更常飛過。');
     },
   );
+  add(
+    712,
+    336,
+    224,
+    HS.hasFlood ? '屋外探照燈（已裝）' : '屋外探照燈',
+    HS.hasFlood ? '夜裡按 X 開關' : D.flood + ' 零件 · 怪破門變慢、來得慢',
+    !HS.hasFlood && sc >= D.flood,
+    () => {
+      A.scrap -= D.flood;
+      HS.hasFlood = true;
+      HS.dev.flood = true;
+      sfx.build();
+      hLog('屋外探照燈裝好了（耗電，夜裡按 X 開關）。');
+    },
+  );
   bs.push({
     x: 712,
     y: 478,
@@ -986,7 +1122,7 @@ function houseDrawDay() {
   ctx.font = '14px monospace';
   ctx.fillStyle = '#9aa';
   ctx.fillText('行動', 24, 62);
-  for (let k = 0; k < AR_H.day.ap; k++) {
+  for (let k = 0; k < AR_H.day.apBase + HS.rooms.length; k++) {
     ctx.fillStyle = k < HS.ap ? '#ffd24a' : '#333a4a';
     ctx.fillRect(64 + k * 22, 50, 16, 14);
   }

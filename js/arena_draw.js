@@ -271,7 +271,30 @@ function aDrawMon(m) {
     ar(ax, q.x - 18, topY + 4, 36 * clamp(m.hp / m.maxHp, 0, 1), 3, '#ffd23a');
   } // 首領：皇冠與血條
   if (m.elite) {
-    const c = { armored: '#9aa4b4', frenzy: '#ff5030', cloaked: '#a080ff' }[m.elite];
+    const c = {
+      armored: '#9aa4b4',
+      frenzy: '#ff5030',
+      cloaked: '#a080ff',
+      commander: '#ffd23a',
+      shield: '#6ab0ff',
+      grabber: '#d060ff',
+      screamer: '#ffe060',
+    }[m.elite];
+    if (m.elite === 'shield' && m.st !== 'attack') {
+      const bw = m.M.hw * s * 1.5, // 盾牌：擋在身體前面
+        by = q.y - m.M.h * s * 0.78;
+      ar(ax, q.x - bw / 2 - 1, by - 1, bw + 2, m.M.h * s * 0.55 + 2, '#0b0a10');
+      ar(ax, q.x - bw / 2, by, bw, m.M.h * s * 0.55, '#4a6a94');
+      ar(ax, q.x - bw / 2, by, bw, 2, '#8ab8e8');
+      ar(ax, q.x - 1, by + 3, 2, m.M.h * s * 0.55 - 6, '#8ab8e8');
+    }
+    if (m.elite === 'commander') {
+      ax.strokeStyle = 'rgba(255,210,58,' + (0.35 + Math.sin(A.t * 6) * 0.15) + ')'; // 指揮範圍
+      ax.lineWidth = 1;
+      ax.beginPath();
+      ax.ellipse(q.x, fy, AR.elite.commander.ru * lerp(150, 214, m.z), AR.elite.commander.rz * 50, 0, 0, 6.28);
+      ax.stroke();
+    }
     ar(ax, q.x - 3, topY - 12, 7, 1, c);
     ar(ax, q.x - 1, topY - 14, 3, 5, c);
     ar(ax, q.x - 3, topY - 10, 2, 2, c);
@@ -943,6 +966,20 @@ function aDrawEndScreen() {
   }
 }
 /* 準心：依準心下的東西變色 */
+/* 被菁英抓住時的提示 */
+function aDrawGrab() {
+  if (!A.grab) return;
+  const k = A.grab.t / AR.elite.grabber.hold;
+  ctx.fillStyle = 'rgba(120,0,160,0.28)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 34px monospace';
+  ctx.fillStyle = Math.sin(A.t * 20) > 0 ? '#fff' : '#f0a0ff';
+  ctx.fillText('被抓住了！按 F 或右鍵推開', 480, 250);
+  rect(330, 268, 300, 10, '#2a0a30');
+  rect(330, 268, 300 * k, 10, '#d060ff');
+  ctx.textAlign = 'left';
+}
 function aDrawCrosshair() {
   // 準心
   if (A.phase === 'wave') {
@@ -1016,6 +1053,7 @@ function aDrawHUD() {
   aDrawBossBars();
   aDrawActionBar();
   aDrawWaveBanner();
+  aDrawGrab();
   aDrawPerkCards();
   aDrawEndScreen();
   aDrawCrosshair();

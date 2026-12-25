@@ -33,6 +33,13 @@ const ENT_TYPES = {
   door: { name: '門', role: 'door', wall: true, y: 62, w: 46, h: 86, t: 0.5 },
   window: { name: '窗', role: 'win', wall: true, y: 58, w: 54, h: 56, t: 0.5, sill: -36 },
   vent: { name: '通風口', role: 'vent', wall: true, y: 132, w: 24, h: 13, t: 0.5 },
+  /* 場景專屬的入口。
+     batch＝怪不是一隻一隻來，而是每 every 秒「到站」一次、一口氣全出來（sync＝同種入口同時開門）
+     sealed＝一開始不存在：進場景 after 秒（範圍內隨機）後才被撞開，之後是普通的入口 */
+  shutter: { name: '鐵捲門', role: 'door', wall: true, y: 66, w: 70, h: 82, t: 0.5 },
+  elevator: { name: '電梯', role: 'door', wall: true, y: 62, w: 50, h: 86, t: 0.5, batch: { every: 6 } },
+  train: { name: '列車車門', role: 'door', wall: true, y: 62, w: 46, h: 86, t: 0.5, batch: { every: 8, sync: true } },
+  crash: { name: '被車撞破的牆', role: 'door', wall: true, y: 72, w: 66, h: 76, t: 0.5, sealed: { after: [7, 12] } },
   hatch: { name: '地板暗門', role: 'vent', enter: 'rise', t: 0.8 },
   hole: { name: '天花板破洞', role: 'win', enter: 'fall', t: 0.6 },
   side: { name: '側門', role: 'door', enter: 'side', t: 0.6 },

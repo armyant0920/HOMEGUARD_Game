@@ -52,7 +52,8 @@ function aNewRun(mode, hooks) {
     weapon: 'pistol',
     owned: ['pistol'],
     ws,
-    mod: { mag: 1, reload: 1, dmg: 1, crit: 0 },
+    mod: { mag: 1, reload: 1, dmg: 1, crit: 0, holster: false },
+    grab: null, // 被「抓人」菁英抓住時：{ m, t 剩餘秒數 }
     fireCd: 0,
     reloading: 0,
     reloadDur: 0,
@@ -114,7 +115,10 @@ function aRoomNew(stageId) {
     decals = document.createElement('canvas');
   decals.width = LW;
   decals.height = LH;
-  for (const e of S.ents) ent[e.id] = { open: 0, bang: 0, broken: false };
+  for (const e of S.ents) {
+    const seal = ENT_TYPES[e.type].sealed;
+    ent[e.id] = { open: 0, bang: 0, broken: false, sealed: !!seal, sealT: seal ? rand(seal.after[0], seal.after[1]) : 0 };
+  }
   return {
     stageId,
     decals, // 血跡、彈孔、焦痕
@@ -287,10 +291,30 @@ function aShatter(at) {
 }
 /* 這個場景沒有的入口就換一個最接近的 */
 /* 波次表寫的出怪位置（入口 id 或角色名）→ 這個場景實際的入口 id */
+/* 封住的入口被撞開（加油站：一輛車撞破牆），之後怪可以從這裡進來 */
+function aCrashOpen(id) {
+  const E = A.ent[id],
+    R = aEntRect(aStageEnt(A.stage, id)),
+    cx = R.x + R.w / 2;
+  E.sealed = false;
+  E.open = 1;
+  A.shake = Math.max(A.shake, 1.3);
+  sfx.boom();
+  aDebris(cx, R.y + R.h * 0.5, 34, FLOOR0 + 6, ['#5a4a3a', '#8a7a66', '#2a2620']);
+  A.banner = '一輛車撞破了牆！';
+  A.bannerSub = '那裡多了一個入口';
+  A.bannerT = 2;
+  // 撞進來的地方附近的怪被撞飛
+  const u = (cx - 240) / 150;
+  for (const m of A.mons)
+    if (m.st !== 'dead' && !m.M.part && m.z < 0.2 && Math.abs(m.u - u) < 0.3)
+      aHit(m, 8, { w: 'barrel', knock: 0.2, stun: 0.6, raw: true });
+  TL.ev('crash', { at: id });
+}
 function aResolveEnt(at, kind) {
   if (kind === 'boss') return A.stage.ents.find(e => e.type === 'door').id; // BOSS 只走正門
   const sealed = A.obj && A.obj.kind === 'breakout'; // 突圍：門被封死，怪從別處來
-  return aStagePickEnt(A.stage, at, sealed ? e => e.type === 'door' : null).id;
+  return aStagePickEnt(A.stage, at, e => A.ent[e.id].sealed || (sealed && e.type === 'door')).id;
 }
 function aSpawn(kind, at) {
   at = aResolveEnt(at, kind);
@@ -300,6 +324,7 @@ function aSpawn(kind, at) {
   if (aStageEnt(A.stage, at).type === 'window') aShatter(at);
   const m = aMkMon(kind, at);
   A.mons.push(m);
+  if (m.elite) aText(aPos(m).x, 60, '菁英：' + AR.elite.affixes[m.elite], '#ffd24a', true);
   TL.ev('spawn', { k: kind, at });
   sfxAtA(m, 'alert');
   return m;
@@ -356,6 +381,7 @@ function aMkMon(kind, at, stage) {
     m.elite = ks[(Math.random() * ks.length) | 0];
     m.hp = m.maxHp = M.hp * AR.elite.hpMul;
     if (m.elite === 'frenzy') m.spdMul = 1.5;
+    m.scrT = 2.5; // 尖叫者：多久後叫第一次
   }
   if (A.twist === 'frenzy' && !M.part && !big) m.spdMul *= AR.twists.kinds.frenzy.spd;
   m.spd0 = m.spdMul; // 不含黑暗加成的速度倍率
@@ -577,6 +603,14 @@ function aHit(m, dmg, o) {
     fy = aProj(m.u, m.z).y;
   let knock = o.knock || 0,
     stun = o.stun || 0;
+  const EL = AR.elite;
+  if (m.cmd && !o.raw) dmg *= EL.commander.dmg; // 指揮官附近的怪比較硬
+  const pierces = o.w && AR.weapons[o.w] && AR.weapons[o.w].pierce;
+  if (m.elite === 'shield' && !o.raw && !pierces && m.st !== 'attack' && m.st !== 'hurt') {
+    dmg *= EL.shield.block;
+    if (Math.random() < 0.4) aText(hx, hy - 14, '盾：等牠出手，或用貫穿、火、爆炸', '#6ab0ff');
+    sfx.clang();
+  }
   if (m.elite === 'armored' && !o.crit && !o.raw) {
     dmg *= 0.25;
     if (Math.random() < 0.4) aText(hx, hy - 14, '裝甲：打頭', '#9aa4b4');
@@ -905,7 +939,7 @@ function aDmgFor(m, ht, w, base) {
   return ht.crit && m.kind !== 'core' ? base * w.crit : base;
 }
 function aFire() {
-  if (A.phase !== 'wave' || A.fireCd > 0) return;
+  if (A.phase !== 'wave' || A.fireCd > 0 || A.grab) return;
   const w = aWdef(),
     s = A.ws[A.weapon];
   if (A.reloading > 0) {
@@ -1092,7 +1126,11 @@ function aFire() {
   if (s.mag <= 0) aStartReload();
 }
 function aShove() {
-  if (A.phase !== 'wave' || A.shoveCd > 0) return;
+  if (A.phase !== 'wave' || (A.shoveCd > 0 && !A.grab)) return; // 被抓住時一定推得出去
+  if (A.grab) {
+    aText(240, 150, '掙脫！', '#7fe0c0', true);
+    A.grab = null;
+  }
   A.shoveCd = A.shoveCdMax;
   sfx.melee();
   A.shake = Math.max(A.shake, 0.6);
@@ -1175,6 +1213,11 @@ function aBehave(m, dt) {
         A.banner = '發電機被毀了';
         A.bannerT = 1.8;
       }
+    } else if (m.elite === 'grabber' && !A.grab) {
+      A.grab = { m, t: AR.elite.grabber.hold }; // 抓住玩家：不能開槍，要推開
+      m.t = AR.elite.grabber.hold + 0.1;
+      A.hold = false;
+      A.shake = Math.max(A.shake, 0.8);
     } else aPlayerHurt(M.dmg, m.kind);
   };
   switch (m.st) {
@@ -1688,8 +1731,15 @@ function arenaUpdate(dt) {
     if (A.comboT <= 0) A.combo = 0;
   }
   for (const k in A.ent) {
-    const E = A.ent[k];
+    const E = A.ent[k],
+      T = ENT_TYPES[aStageEnt(A.stage, k).type];
     E.bang = Math.max(0, E.bang - dt);
+    if (T.batch) E.open = Math.max(0, E.open - dt * 0.5); // 電梯、車門：人出來後慢慢關上
+    if (E.sealed && A.phase === 'wave') {
+      E.sealT -= dt;
+      if (E.sealT <= 1.4) E.bang = Math.max(E.bang, 0.2); // 撞進來之前：牆在震、有車燈
+      if (E.sealT <= 0) aCrashOpen(k);
+    }
   }
   for (const p of A.props) p.flash = Math.max(0, p.flash - dt);
   aUpdParticles(dt);
@@ -1746,8 +1796,8 @@ function aUpdParticles(dt) {
 }
 /* 裝填（散彈是一發一發裝） */
 function aUpdReload(dt) {
-  // 收在身上的槍自己慢慢裝填
-  for (const k of A.owned) {
+  // 收在身上的槍自己慢慢裝填（要有「快拔槍套」強化）
+  for (const k of A.mod.holster ? A.owned : []) {
     const s = A.ws[k],
       w = aWdef(k);
     if (k === A.weapon || s.mag >= w.mag || s.reserve === 0) {
@@ -1795,15 +1845,25 @@ function aUpdWaves(dt) {
       A.shake = 1;
     }
   }
+  let resort = false;
   // 快要出怪的入口先震動（開在房間中間的入口會閃「！」），讓玩家來得及看過去
   for (const q of A.queue) {
     if (q.t - A.waveT > 0.9) break;
-    if (!q.warned) {
-      q.warned = true;
-      q.at = aResolveEnt(q.at, q.k);
-      A.ent[q.at].bang = Math.max(A.ent[q.at].bang, 0.9);
+    if (q.warned) continue;
+    q.at = aResolveEnt(q.at, q.k);
+    const B = ENT_TYPES[aStageEnt(A.stage, q.at).type].batch;
+    if (B && !q.batched) {
+      q.batched = true; // 電梯、列車：等到下一次「到站」才一起出來
+      q.t = Math.ceil((q.t + 0.01) / B.every) * B.every;
+      resort = true;
+      continue;
     }
+    q.warned = true;
+    A.ent[q.at].bang = Math.max(A.ent[q.at].bang, 0.9);
+    if (B && B.sync)
+      for (const e of A.stage.ents) if (ENT_TYPES[e.type].batch === B) ((A.ent[e.id].bang = 0.9), (A.ent[e.id].open = 1)); // 整列車的門一起開
   }
+  if (resort) A.queue.sort((x, y) => x.t - y.t);
   while (A.queue.length && A.queue[0].t <= A.waveT && aFoes().length < AR.maxAlive) {
     const q = A.queue.shift();
     aSpawn(q.k, q.at);
@@ -1853,9 +1913,34 @@ function aUpdBarrels(dt) {
 }
 /* 每隻怪：擊退位移、行為 */
 function aUpdMonsters(dt) {
-  const dark = A.darkK > 0.5 ? AR.dark.spd : 1; // 黑暗中怪更快
+  const dark = A.darkK > 0.5 ? AR.dark.spd : 1, // 黑暗中怪更快
+    EL = AR.elite,
+    cmds = A.mons.filter(m => m.elite === 'commander' && m.st !== 'dead' && m.st !== 'enter');
+  // 被抓住：時間到還沒推開就受傷
+  if (A.grab) {
+    A.grab.t -= dt;
+    if (A.grab.m.st === 'dead' || A.grab.m.st === 'hurt') A.grab = null;
+    else if (A.grab.t <= 0) {
+      aPlayerHurt(EL.grabber.dmg, 'grabber');
+      A.grab = null;
+    }
+  }
   for (const m of A.mons) {
-    if (m.spd0 && !m.M.part && m.kind !== 'boss') m.spdMul = m.spd0 * dark;
+    m.cmd = cmds.some(c => c !== m && Math.abs(c.u - m.u) <= EL.commander.ru && Math.abs(c.z - m.z) <= EL.commander.rz);
+    if (m.spd0 && !m.M.part && m.kind !== 'boss') m.spdMul = m.spd0 * dark * (m.cmd ? EL.commander.spd : 1);
+    if (m.elite === 'screamer' && m.st === 'walk' && !(m.frozen > 0)) {
+      m.z = Math.min(m.z, EL.screamer.holdZ); // 不靠近，只會叫
+      m.scrT -= dt;
+      if (m.scrT <= 0 && m.z > 0.08) {
+        m.scrT = EL.screamer.every;
+        for (let i = 0; i < EL.screamer.n; i++) A.queue.unshift({ t: A.waveT + 0.4 + i * 0.3, at: 'vent', k: EL.screamer.kind });
+        A.queue.sort((a, b) => a.t - b.t);
+        const q = aPos(m);
+        A.fx.push({ kind: 'pop', x: q.x, y: q.y - m.M.h * q.s * 0.8, r: 60, t: 0, life: 0.5, c: '#ffe060' });
+        aText(q.x, q.y - m.M.h * q.s - 16, '尖叫：叫來援軍', '#ffe060', true);
+        sfxAtA(m, 'alert');
+      }
+    }
     m.flash = Math.max(0, m.flash - dt);
     m.slow = Math.max(0, m.slow - dt * 0.45);
     m.burn = Math.max(0, m.burn - dt * 0.2);
@@ -2104,6 +2189,7 @@ function aAfterClear() {
 function aOfferPerks(then) {
   const weps = ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
     pool = ['ammo', 'mag', 'reload', 'dmg', 'crit', 'molotov', 'shove'];
+  if (!A.mod.holster && A.owned.length > 1) pool.push('holster');
   if (A.hearts < A.maxHearts) pool.push('heal', 'heal');
   let pick = [];
   if (A.owned.length === 1)
@@ -2138,6 +2224,7 @@ function aApplyPerk(k) {
   else if (k === 'reload') A.mod.reload *= 0.7;
   else if (k === 'dmg') A.mod.dmg += 0.2;
   else if (k === 'crit') A.mod.crit += 0.6;
+  else if (k === 'holster') A.mod.holster = true;
   else if (k === 'molotov') A.molotov = Math.min(AR.molotov.max, A.molotov + 2);
   else if (k === 'shove') {
     A.shoveCdMax = Math.max(1, A.shoveCdMax - 1);

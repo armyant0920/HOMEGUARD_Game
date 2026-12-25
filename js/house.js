@@ -13,8 +13,54 @@ const H_RECT = {
   winR: { x: 322, y: 58, w: 54, h: 56 },
   vent: { x: 285, y: 132, w: 24, h: 13 },
 };
+/* 守家模式接到戰鬥核心的掛勾（各掛勾的意義見 js/arena.js 的 aNewRun） */
+const HOUSE_HOOKS = {
+  update: dt => houseUpdate(dt),
+  pointerDown: (b, x, y) => houseDown(b, x, y),
+  keyDown: (e, k) => houseKey(e, k),
+  keyUp: k => {
+    if (k === 'e') HS.nail = false;
+  },
+  release: () => {
+    HS.nail = false;
+  },
+  drawEntrances: () => houseDrawEnts(),
+  drawWorld: () => houseDrawWorld(),
+  drawHud: () => houseHUD(),
+  lootOptions(opts) {
+    opts.push(['scrap', AR.loot.scrap], ['planks', 14]);
+    if (HS.power < AR_H.power.max - 10) opts.push(['fuse', 12]);
+  },
+  lootTake(kind) {
+    if (kind === 'planks') {
+      HS.planks = Math.min(AR_H.planks.max, HS.planks + 2);
+      return '木板 +2';
+    }
+    HS.power = Math.min(AR_H.power.max, HS.power + AR_H.power.fuse);
+    return '保險絲：電力 +' + AR_H.power.fuse;
+  },
+  onEnd(win) {
+    META.bestNight = Math.max(META.bestNight, win ? HS.night : HS.night - 1);
+    if (win) META.wins++;
+  },
+  summary: () => '守家 · 第 ' + HS.night + ' 夜 · 擊殺 ' + A.kills,
+  ui: { actionX: W - 470, best: () => '最佳：撐過 ' + (META.bestNight || 0) + ' 夜' },
+};
+registerMode({
+  id: 'house',
+  order: 1,
+  label: '守家 · 七夜',
+  lines: [
+    '守住這棟房子 7 個夜晚。三個房間同時被攻擊：怪會挑最弱的入口，進了別間會從走廊追過來。',
+    'A/D 換房間 · 按住 E 釘木板 · T 開關燈（亮燈砲塔才會動）',
+    '白天修補、加固入口、架砲塔、買強化。',
+  ],
+  start: () => houseStart(),
+  best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
+});
+SCREENS.hday = { draw: () => houseDrawDay(), click: (x, y) => houseDayClick(x, y), music: 'day' };
 function houseStart() {
-  aNewRun('house');
+  aNewRun('house', HOUSE_HOOKS);
   TL.start('house', {});
   HS = {
     night: 1,
@@ -28,9 +74,6 @@ function houseStart() {
     log: [],
     sel: { room: 0, ent: null },
     rooms: AR_H.rooms.map((r, i) => {
-      const dec = document.createElement('canvas');
-      dec.width = LW;
-      dec.height = LH;
       return {
         i,
         name: r.name,
@@ -39,7 +82,6 @@ function houseStart() {
         barrels: 0,
         light: true,
         turT: 1,
-        dec,
         store: null,
         ents: AR.stages[r.stage].ents
           .filter(e => e !== 'door')
@@ -64,52 +106,24 @@ function houseStart() {
 }
 const hEnts = () => [].concat(...HS.rooms.map(r => r.ents));
 const hLit = r => r.light && HS.power > 0;
+/* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
 function hMkStore(room) {
-  const S = AR.stages[room.stage],
-    props = (S.props || []).map(p => aMkProp(p[0], p[1], p[2]));
-  for (let k = 0; k < room.barrels; k++) props.push(aMkProp('barrel', rand(-0.65, 0.65), rand(0.38, 0.62)));
+  const store = aRoomNew(room.stage);
+  for (let k = 0; k < room.barrels; k++) store.props.push(aMkProp('barrel', rand(-0.65, 0.65), rand(0.38, 0.62)));
   room.barrels = 0;
-  const ent = {};
-  for (const k of ['door', 'winL', 'winR', 'vent']) ent[k] = { open: k === 'door' ? 1 : 0, bang: 0, broken: false };
-  return {
-    mons: [],
-    props,
-    projs: [],
-    fires: [],
-    parts: [],
-    birds: [],
-    breaks: AR.breaks.spots.map(s => Object.assign({ broken: false }, s)),
-    ent,
-    hive: null,
-    queue: [],
-  };
-}
-function hSave(i) {
-  const s = HS.rooms[i].store;
-  for (const k of ['mons', 'props', 'projs', 'fires', 'parts', 'birds', 'breaks', 'ent', 'hive', 'queue']) s[k] = A[k];
-  const d = HS.rooms[i].dec.getContext('2d');
-  d.clearRect(0, 0, LW, LH);
-  d.drawImage(ADEC, 0, 0);
+  store.ent.door.open = 1;
+  return store;
 }
 function hLoad(i) {
-  const r = HS.rooms[i],
-    s = r.store;
-  for (const k of ['mons', 'props', 'projs', 'fires', 'parts', 'birds', 'breaks', 'ent', 'hive', 'queue']) A[k] = s[k];
-  A.fx = [];
-  A.texts = [];
-  A.stage = AR.stages[r.stage];
-  A.stageId = r.stage;
+  const r = HS.rooms[i];
+  aRoomEnter(r.store);
   A.enc.stage = r.stage;
-  if (!ABGS[r.stage]) ABGS[r.stage] = aBuildBg(r.stage);
-  if (!AGUN.pistol) aBuildGuns();
-  adx.clearRect(0, 0, LW, LH);
-  adx.drawImage(r.dec, 0, 0);
   A.darkTarget = hLit(r) ? 0 : 1;
   A.darkK = A.darkTarget;
 }
 function houseGo(i) {
   if (i < 0 || i >= HS.rooms.length || i === HS.cur || A.phase !== 'wave') return;
-  hSave(HS.cur);
+  aRoomLeave();
   HS.cur = i;
   hLoad(i);
   HS.switchT = 0.3;
@@ -127,7 +141,6 @@ function houseNight() {
     r.store = hMkStore(r);
     r.light = HS.power > 0;
     r.turT = 1;
-    r.dec.getContext('2d').clearRect(0, 0, LW, LH);
   }
   HS.out = [];
   HS.migr = [];
@@ -147,7 +160,7 @@ function houseNight() {
   A.wave = 0;
   A.waveT = 0;
   A.phase = 'wave';
-  A.obj = { kind: 'house', done: false };
+  A.obj = { kind: 'house', done: false, hidden: true };
   A.endless = null;
   A.fleeAll = false;
   A.reinfT = 6;

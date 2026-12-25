@@ -31,12 +31,26 @@ function aWdef(k) {
 }
 
 /* ---------------- 一局 / 一場遭遇 ---------------- */
-function aNewRun(mode) {
+/* 開始新的一局。hooks＝這個模式的掛勾（都可省略）：
+     update(dt)            每幀，在戰鬥更新之前
+     pointerDown(b, x, y)  滑鼠按下；回傳 true 表示已處理
+     keyDown(e, k) / keyUp(k) / release()   按鍵；release＝放開所有按住的東西（暫停、失焦時）
+     drawEntrances() / drawWorld()   畫在低解析度場景上（入口上的木板、砲塔…）
+     drawHud()             畫在原解析度的介面上
+     lootOptions(opts)     往 opts 加這個模式特有的補給 [種類, 權重]
+     lootTake(kind)        撿到特有補給時套用效果，回傳要顯示的文字
+     onEnd(win)            一局結束時記錄最佳成績
+     summary()             暫停選單上那一行摘要
+     ui：{ stageInTitle 上方顯示地點名, showScrap 顯示零件, actionX 下方操作提示的 x, winTitle, best() 結束畫面的最佳紀錄 } */
+function aNewRun(mode, hooks) {
   if (!ASPR.shambler) PX.buildMonsters();
   const ws = {};
   for (const k of AR.weaponOrder) ws[k] = { mag: AR.weapons[k].mag, reserve: AR.weapons[k].reserve };
   A = {
     mode,
+    hooks: hooks || {},
+    ui: Object.assign({ winTitle: '守住了' }, hooks && hooks.ui),
+    room: null,
     phase: 'idle',
     t: 0,
     hearts: AR.hearts,
@@ -85,26 +99,68 @@ function aNewRun(mode) {
     bannerT: 0,
     perks: null,
     endT: 0,
-    ent: { door: {}, winL: {}, winR: {}, vent: {} },
+    ent: {},
   };
   G.mode = mode;
 }
+function aHook(name, a, b, c) {
+  const f = A && A.hooks[name];
+  return f ? f(a, b, c) : undefined;
+}
+/* 放開所有按住的東西（暫停、回標題、視窗失焦時） */
+function aRelease() {
+  if (!A) return;
+  A.hold = false;
+  aHook('release');
+}
+
+/* ---------------- 房間 ----------------
+   一個房間＝一個場景裡會留下來的所有東西。戰鬥核心永遠只更新「目前所在的房間」，
+   它的內容以 A.mons、A.props… 的形式直接掛在 A 上（ROOM_FIELDS 列出的欄位）。
+   只有一個房間的模式不用管這些；守家有三間，換房時 aRoomLeave() 再 aRoomEnter(另一間)。 */
+const ROOM_FIELDS = ['mons', 'props', 'projs', 'fires', 'parts', 'birds', 'breaks', 'ent', 'hive', 'queue'];
+function aRoomNew(stageId) {
+  const S = AR.stages[stageId],
+    ent = {},
+    decals = document.createElement('canvas');
+  decals.width = LW;
+  decals.height = LH;
+  for (const k of ['door', 'winL', 'winR', 'vent']) ent[k] = { open: 0, bang: 0, broken: false };
+  return {
+    stageId,
+    decals, // 血跡、彈孔、焦痕
+    mons: [],
+    props: (S.props || []).map(p => aMkProp(p[0], p[1], p[2])),
+    projs: [],
+    fires: [],
+    parts: [],
+    birds: [],
+    breaks: AR.breaks.spots.map(s => Object.assign({ broken: false }, s)),
+    ent,
+    hive: null,
+    queue: [],
+  };
+}
+function aRoomLeave() {
+  const room = A.room;
+  if (!room) return;
+  for (const k of ROOM_FIELDS) room[k] = A[k]; // 有些欄位在戰鬥中會被整個換掉（例如過濾後的新陣列）
+  aDecalsSave(room.decals);
+}
+function aRoomEnter(room) {
+  for (const k of ROOM_FIELDS) A[k] = room[k];
+  A.room = room;
+  A.fx = [];
+  A.texts = [];
+  A.stageId = room.stageId;
+  A.stage = AR.stages[room.stageId];
+  aDrawEnterRoom(room);
+}
 function aBegin(enc) {
-  const S = AR.stages[enc.stage] || AR.stages.house;
   A.enc = enc;
-  A.stage = S;
-  A.stageId = AR.stages[enc.stage] ? enc.stage : 'house';
   A.phase = 'wave';
   A.wave = -1;
   A.waveT = 0;
-  A.queue = [];
-  A.mons = [];
-  A.projs = [];
-  A.parts = [];
-  A.fx = [];
-  A.fires = [];
-  A.texts = [];
-  A.hive = null;
   A.endT = 0;
   A.perks = null;
   A.reloading = 0;
@@ -113,11 +169,8 @@ function aBegin(enc) {
   A.acid = 0;
   A.reinfT = 6;
   A.fleeAll = false;
-  for (const k in A.ent) A.ent[k] = { open: 0, bang: 0, broken: false };
-  A.props = (S.props || []).map(p => aMkProp(p[0], p[1], p[2]));
-  A.birds = [];
   A.birdT = rand(5, 9);
-  A.breaks = AR.breaks.spots.map(s => Object.assign({ broken: false }, s));
+  aRoomEnter(aRoomNew(AR.stages[enc.stage] ? enc.stage : 'house'));
   A.endless = enc.endless || null;
   A.endlessT = 2;
   A.obj = null;
@@ -147,11 +200,27 @@ function aBegin(enc) {
     A.ws[w].mag = d.mag;
   }
   state = 'arena';
-  aDrawReset();
   aNextWave();
 }
+/* 群戰模式：一個房間、6 波加 BOSS */
+const ARENA_HOOKS = {
+  onEnd(win) {
+    if (A.score > (META.bestArena || 0)) META.bestArena = A.score;
+    if (win) META.arenaWins = (META.arenaWins || 0) + 1;
+  },
+  summary: () => '群戰 · 分數 ' + A.score,
+  ui: { best: () => '最佳分數 ' + (META.bestArena || 0) },
+};
+registerMode({
+  id: 'arena',
+  order: 3,
+  label: '群戰 · 單一房間',
+  lines: ['一個房間、6 波加 BOSS。怪物成群湧入，會被擊退、撞成一團、轟碎。', '每清完一波三選一。', '最後一波隨機是巨口或巢母。'],
+  start: () => arenaStart(),
+  best: () => '群戰 ' + (META.bestArena || 0) + ' 分',
+});
 function arenaStart() {
-  aNewRun('arena');
+  aNewRun('arena', ARENA_HOOKS);
   const waves = AR.waves.slice(),
     hive = Math.random() < 0.5;
   if (hive) waves[waves.length - 1] = AR.hiveWave;
@@ -385,10 +454,7 @@ function aPlayerHurt(n, by) {
     A.endT = 0;
     TL.ev('end', { result: 'dead', wave: A.wave, score: A.score, cleared: A.cleared });
     sfx.lose();
-    if (A.mode === 'house') META.bestNight = Math.max(META.bestNight, HS.night - 1);
-    else if (A.mode === 'route') {
-      if (A.cleared > (META.bestRoute || 0)) META.bestRoute = A.cleared;
-    } else if (A.score > (META.bestArena || 0)) META.bestArena = A.score;
+    aHook('onEnd', false);
     saveMeta();
   }
 }
@@ -1793,11 +1859,7 @@ function aLoot(x, y) {
   if (A.molotov < AR.molotov.max) opts.push(['molotov', L.molotov]);
   opts.push(['ammo', L.ammo]);
   if (A.hearts < A.maxHearts) opts.push(['heal', L.heal]);
-  if (A.mode === 'route') opts.push(['scrap', L.scrap]);
-  if (A.mode === 'house') {
-    opts.push(['scrap', L.scrap], ['planks', 14]);
-    if (HS.power < AR_H.power.max - 10) opts.push(['fuse', 12]);
-  }
+  aHook('lootOptions', opts);
   let tot = 0;
   for (const o of opts) tot += o[1];
   let r = Math.random() * tot,
@@ -1819,16 +1881,10 @@ function aLoot(x, y) {
   } else if (k === 'heal') {
     A.hearts++;
     msg = '回 1 心';
-  } else if (k === 'planks') {
-    HS.planks = Math.min(AR_H.planks.max, HS.planks + 2);
-    msg = '木板 +2';
-  } else if (k === 'fuse') {
-    HS.power = Math.min(AR_H.power.max, HS.power + AR_H.power.fuse);
-    msg = '保險絲：電力 +' + AR_H.power.fuse;
-  } else {
+  } else if (k === 'scrap') {
     A.scrap += 4;
     msg = '零件 +4';
-  }
+  } else msg = aHook('lootTake', k);
   aText(x, y - 12, msg, '#9cff7a', true);
   sfx.pickup();
   TL.ev('loot', { k });
@@ -1935,17 +1991,7 @@ function aAfterClear() {
     A.endT = 0;
     A.score += A.hearts * 200;
     TL.ev('end', { result: 'win', score: A.score, mode: A.mode });
-    if (A.mode === 'house') {
-      META.wins++;
-      META.bestNight = Math.max(META.bestNight, HS.night);
-    } else if (A.mode === 'route') {
-      META.routeWins = (META.routeWins || 0) + 1;
-      META.wins++;
-      if (A.cleared > (META.bestRoute || 0)) META.bestRoute = A.cleared;
-    } else {
-      if (A.score > (META.bestArena || 0)) META.bestArena = A.score;
-      META.arenaWins = (META.arenaWins || 0) + 1;
-    }
+    aHook('onEnd', true);
     saveMeta();
     sfx.win();
     return;
@@ -2022,7 +2068,7 @@ function arenaDown(button, mx, my) {
       }
     return;
   }
-  if (A.mode === 'house' && houseDown(button, mx, my)) return;
+  if (aHook('pointerDown', button, mx, my)) return;
   if (A.phase === 'dead' || A.phase === 'win') {
     if (A.endT < 0.8) return;
     if (inBox(mx, my, { x: 380, y: 400, w: 200, h: 36 })) {
@@ -2065,7 +2111,7 @@ function arenaKey(e) {
     return;
   }
   if (A.phase !== 'wave') return;
-  if (A.mode === 'house' && houseKey(e, k)) return;
+  if (aHook('keyDown', e, k)) return;
   const w = A.owned[+e.key - 1];
   if (w) {
     aSwitch(w);
@@ -2080,4 +2126,7 @@ function arenaKey(e) {
     const i = A.owned.indexOf(A.weapon);
     aSwitch(A.owned[(i + 1) % A.owned.length]);
   }
+}
+function arenaKeyUp(e) {
+  aHook('keyUp', e.key.toLowerCase());
 }

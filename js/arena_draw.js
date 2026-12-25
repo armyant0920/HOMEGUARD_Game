@@ -339,10 +339,17 @@ function aBuildGuns() {
     return 2;
   });
 }
-function aDrawReset() {
-  if (!ABGS[A.stageId]) ABGS[A.stageId] = aBuildBg(A.stageId);
+/* 進入房間：準備背景，換上這個房間留下的血跡與彈孔 */
+function aDrawEnterRoom(room) {
+  if (!ABGS[room.stageId]) ABGS[room.stageId] = aBuildBg(room.stageId);
   if (!AGUN.pistol) aBuildGuns();
   adx.clearRect(0, 0, LW, LH);
+  adx.drawImage(room.decals, 0, 0);
+}
+function aDecalsSave(canvas) {
+  const c = canvas.getContext('2d');
+  c.clearRect(0, 0, LW, LH);
+  c.drawImage(ADEC, 0, 0);
 }
 /* ---------- 會留在場上的貼花 ---------- */
 function aDecalBlood(x, y, c, s) {
@@ -473,7 +480,7 @@ function aDrawEntrances() {
     if (e.open) ar(ax, 285, 132, 24, 13, '#030306');
     else for (let i = 0; i < 5; i++) ar(ax, 287 + i * 5, 133, 2, 11, '#14161e');
   }
-  if (A.mode === 'house') houseDrawEnts();
+  aHook('drawEntrances');
 }
 function aCloakSeen(m) {
   const q = aPos(m),
@@ -802,7 +809,7 @@ function arenaRender() {
       ax.stroke();
     }
   }
-  if (A.mode === 'house') houseDrawWorld();
+  aHook('drawWorld');
   aDrawLights();
   if (A.phase === 'wave' || A.phase === 'perk' || A.phase === 'clear') aDrawGun();
   // 飛行物畫在槍和光影之上，並有一圈收縮的警示圈，才看得清楚
@@ -918,17 +925,18 @@ function aDrawStatus() {
     ctx.fillStyle = k < A.hearts ? '#ff2d3d' : '#3a0d12';
     heart(26 + k * 26, 20, 8);
   }
-  if (A.mode === 'house') houseHUD();
+  aHook('drawHud');
   const W0 = A.enc.waves[A.wave],
     left = A.queue.length + aFoes().length,
-    o = A.mode === 'house' ? null : A.obj;
+    obj = A.obj,
+    o = obj && !obj.hidden ? obj : null; // hidden＝模式自己顯示目標（守家的時鐘）
   ctx.font = '16px monospace';
   ctx.fillStyle = '#cde';
   ctx.textAlign = 'center';
   ctx.fillText(
-    (A.mode === 'route' ? A.stage.name + ' · ' : '') +
+    (A.ui.stageInTitle ? A.stage.name + ' · ' : '') +
       W0.name +
-      (A.phase === 'wave' && !A.hive && !(o && o.done !== undefined) && A.mode !== 'house' ? '　剩 ' + left : ''),
+      (A.phase === 'wave' && !A.hive && !(obj && obj.done !== undefined) ? '　剩 ' + left : ''),
     480,
     28,
   );
@@ -959,7 +967,7 @@ function aDrawStatus() {
       48,
     );
   }
-  if (A.mode === 'route') {
+  if (A.ui.showScrap) {
     ctx.textAlign = 'left';
     ctx.font = '14px monospace';
     ctx.fillStyle = '#ffd24a';
@@ -1042,18 +1050,14 @@ function aDrawActionBar() {
   });
   ctx.font = '13px monospace';
   const sk = 1 - A.shoveCd / A.shoveCdMax,
-    hx = A.mode === 'house' ? W - 470 : W - 250;
+    hx = A.ui.actionX || W - 250;
   ctx.fillStyle = sk >= 1 ? '#cfe' : '#667';
   ctx.fillText('F/右鍵 推擊', hx, 504);
   rect(hx + 100, 497, 60, 6, '#1a1e2a');
   rect(hx + 100, 497, 60 * sk, 6, sk >= 1 ? '#7fe0c0' : '#4a6a80');
-  if (A.mode === 'house') {
-    ctx.fillStyle = A.molotov > 0 ? '#ff9040' : '#566';
-    ctx.fillText('G 汽油彈 ×' + A.molotov, hx, 524);
-  }
-  if (A.mode !== 'house') {
-    ctx.fillStyle = A.molotov > 0 ? '#ff9040' : '#566';
-    ctx.fillText('G 汽油彈 ×' + A.molotov, W - 250, 524);
+  ctx.fillStyle = A.molotov > 0 ? '#ff9040' : '#566';
+  ctx.fillText('G 汽油彈 ×' + A.molotov, hx, 524);
+  if (!A.ui.actionX) {
     ctx.fillStyle = '#667';
     ctx.fillText('R 裝填　B 標記', W - 130, 524);
   }
@@ -1119,7 +1123,7 @@ function aDrawEndScreen() {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 54px monospace';
-    ctx.fillText(win ? (A.mode === 'route' ? '抵達撤離點' : '守住了') : 'YOU DIED', 480, 170);
+    ctx.fillText(win ? A.ui.winTitle : 'YOU DIED', 480, 170);
     ctx.font = '20px monospace';
     ctx.fillStyle = '#ffe8c0';
     ctx.fillText(
@@ -1131,16 +1135,12 @@ function aDrawEndScreen() {
         A.bestCombo +
         (win
           ? ' · 剩 ' + A.hearts + ' 心'
-          : ' · 倒在' + (A.mode === 'route' ? A.stage.name + '的' : '') + A.enc.waves[A.wave].name),
+          : ' · 倒在' + (A.ui.stageInTitle ? A.stage.name + '的' : '') + A.enc.waves[A.wave].name),
       480,
       220,
     );
     ctx.fillStyle = '#ffd24a';
-    ctx.fillText(
-      A.mode === 'route' ? '完成節點 ' + A.cleared + ' · 最佳 ' + (META.bestRoute || 0) : '最佳分數 ' + (META.bestArena || 0),
-      480,
-      254,
-    );
+    ctx.fillText(A.ui.best ? A.ui.best() : '', 480, 254);
     const S = TL.log ? TL.summary() : null;
     if (S) {
       ctx.font = '14px monospace';

@@ -253,8 +253,7 @@ function musicUpdate() {
   let use = 'title',
     k = 0;
   if (state === 'title') use = 'title';
-  else if (state === 'map' || state === 'menu') use = 'map';
-  else if (state === 'hday') use = 'day';
+  else if (SCREENS[state]) use = SCREENS[state].music;
   else if (state === 'arena' && A && A.enc) {
     const W0 = A.enc.waves[Math.max(0, A.wave)] || {};
     if (A.phase === 'perk' || A.phase === 'clear')

@@ -1,53 +1,21 @@
 'use strict';
 /* 應用程式外殼：畫面狀態、標題、暫停選單、輸入、主迴圈。
-   state：'title' 標題｜'arena' 戰鬥中（三個模式共用）｜'hday' 守家的白天｜'map' 路線地圖｜'menu' 營地/商人｜'paused' 暫停
+   state：'title' 標題｜'arena' 戰鬥中（三個模式共用）｜各模式登記在 SCREENS 的畫面（守家的白天、路線地圖…）｜'paused' 暫停
    各模式的內容在 js/house.js、js/route.js、js/arena.js；這裡只負責切換與轉送輸入。 */
 let state = 'title',
   pausedFrom = 'title',
   menuView = 'main';
 /* G：跨模式共用的少量狀態。mouse＝滑鼠在 960×540 畫布上的位置；map / menu / mapLog 由路線模式使用 */
 const G = { mouse: { x: 480, y: 300 }, mode: 'house', map: null, menu: null, mapLog: '' };
-const MODES = [
-  {
-    id: 'house',
-    label: '守家 · 七夜',
-    lines: [
-      '守住這棟房子 7 個夜晚。三個房間同時被攻擊：怪會挑最弱的入口，進了別間會從走廊追過來。',
-      'A/D 換房間 · 按住 E 釘木板 · T 開關燈（亮燈砲塔才會動）',
-      '白天修補、加固入口、架砲塔、買強化。',
-    ],
-  },
-  {
-    id: 'route',
-    label: '撤離路線 · 節點地圖',
-    lines: [
-      '沿著地圖一路撤離：每個節點是不同地點的一場戰鬥，終點是 BOSS。',
-      '守夜、搜索物資箱、護衛發電機、菁英、死守、突圍、獵殺，另有營地與商人。',
-      '有些節點不用殺光怪，看畫面上方的目標。',
-    ],
-  },
-  {
-    id: 'arena',
-    label: '群戰 · 單一房間',
-    lines: [
-      '一個房間、6 波加 BOSS。怪物成群湧入，會被擊退、撞成一團、轟碎。',
-      '每清完一波三選一。',
-      '最後一波隨機是巨口或巢母。',
-    ],
-  },
-];
 const CONTROLS = '左鍵射擊（按住連發）· 右鍵或 F 推擊 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈 · B 標記 · M 靜音 · ESC 選單';
 function newGame(mode) {
-  mode = mode || META.mode || 'house';
-  if (mode === 'arena') arenaStart();
-  else if (mode === 'route') routeStart();
-  else houseStart();
+  mode = mode || META.mode;
+  (GAME_MODES.find(m => m.id === mode) || GAME_MODES[0]).start();
 }
 function goTitle() {
   state = 'title';
   menuView = 'main';
-  if (A) A.hold = false;
-  if (HS) HS.nail = false;
+  aRelease();
 }
 
 /* ---------------- 共用的小繪圖工具 ---------------- */
@@ -112,7 +80,7 @@ function drawCross() {
 
 /* ---------------- 標題 ---------------- */
 function titleChips() {
-  return MODES.map((m, i) => ({ x: W / 2 - 326 + i * 220, y: 300, w: 212, h: 34, mode: m }));
+  return GAME_MODES.map((m, i) => ({ x: W / 2 - 326 + i * 220, y: 300, w: 212, h: 34, mode: m }));
 }
 /* 回傳 true＝點到選項（不要開始遊戲） */
 function titleClick(mx, my) {
@@ -140,7 +108,7 @@ function drawTitle() {
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
   ctx.fillText('像素防守射擊 · 原型 v15', 480, 164);
-  const cur = MODES.find(m => m.id === (META.mode || 'house')) || MODES[0];
+  const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
   cur.lines.forEach((l, i) => ctx.fillText(l, 480, 204 + i * 24));
@@ -160,17 +128,7 @@ function drawTitle() {
   }
   ctx.fillStyle = '#ffd24a';
   ctx.font = '14px monospace';
-  ctx.fillText(
-    '最佳：守家撐過 ' +
-      (META.bestNight || 0) +
-      ' 夜 · 路線完成 ' +
-      (META.bestRoute || 0) +
-      ' 個節點 · 群戰 ' +
-      (META.bestArena || 0) +
-      ' 分',
-    480,
-    372,
-  );
+  ctx.fillText('最佳：' + GAME_MODES.map(m => m.best()).join(' · '), 480, 372);
   ctx.textAlign = 'left';
   btn(TITLE_EDITOR, '開啟編輯器', false);
   ctx.textAlign = 'center';
@@ -203,9 +161,7 @@ const HELP = [
   '• B 可以標記「這一刻」，之後下載遊玩紀錄時會留在裡面。M 靜音。',
 ];
 function pauseSummary() {
-  if (G.mode === 'house' && HS) return '守家 · 第 ' + HS.night + ' 夜 · 擊殺 ' + A.kills;
-  if (G.mode === 'route') return '撤離路線 · 已完成 ' + A.cleared + ' 個節點 · 分數 ' + A.score;
-  return '群戰 · 分數 ' + A.score;
+  return (A && aHook('summary')) || '';
 }
 function drawPause() {
   ctx.fillStyle = 'rgba(0,0,8,0.86)';
@@ -258,7 +214,7 @@ function pauseClick(mx, my) {
   }
 }
 function canPause() {
-  return state === 'hday' || state === 'map' || state === 'menu' || (state === 'arena' && A.phase === 'wave');
+  return !!SCREENS[state] || (state === 'arena' && A.phase === 'wave');
 }
 function togglePause() {
   if (state === 'paused') {
@@ -269,23 +225,10 @@ function togglePause() {
   pausedFrom = state;
   state = 'paused';
   menuView = 'main';
-  if (A) A.hold = false;
-  if (HS) HS.nail = false;
+  aRelease();
 }
 
 /* ---------------- 主迴圈 ---------------- */
-const SCREENS = {
-  arena: () => arenaRender(),
-  hday: () => {
-    houseDrawDay();
-  },
-  map: () => {
-    drawMap();
-  },
-  menu: () => {
-    drawMenu();
-  },
-};
 function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (state === 'title') {
@@ -295,7 +238,8 @@ function render() {
     return;
   }
   const scr = state === 'paused' ? pausedFrom : state;
-  SCREENS[scr]();
+  if (scr === 'arena') arenaRender();
+  else SCREENS[scr].draw();
   if (state === 'paused') drawPause();
   if (state === 'paused' || scr !== 'arena') drawCross(); // 戰鬥中的準心由 arena_draw 自己畫
 }
@@ -304,7 +248,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
   if (state === 'arena') {
-    if (A.mode === 'house') houseUpdate(dt);
+    aHook('update', dt);
     arenaUpdate(dt);
   }
   musicUpdate();
@@ -334,19 +278,14 @@ cv.addEventListener('mousedown', e => {
     audio();
     if (!titleClick(p.x, p.y)) newGame();
   } else if (state === 'paused') pauseClick(p.x, p.y);
-  else if (state === 'hday') houseDayClick(p.x, p.y);
-  else if (state === 'map') mapClick(p.x, p.y);
-  else if (state === 'menu') menuClick(p.x, p.y);
+  else if (SCREENS[state]) SCREENS[state].click(p.x, p.y);
 });
 window.addEventListener('mouseup', e => {
   if (state === 'arena') arenaUp(e.button);
 });
-window.addEventListener('blur', () => {
-  if (A) A.hold = false;
-  if (HS) HS.nail = false;
-});
+window.addEventListener('blur', aRelease);
 window.addEventListener('keyup', e => {
-  if (HS && e.key.toLowerCase() === 'e') HS.nail = false;
+  if (A) arenaKeyUp(e);
 });
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();

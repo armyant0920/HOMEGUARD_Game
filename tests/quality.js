@@ -4,6 +4,10 @@ const fs = require('fs'),
   path = require('path');
 const LIMITS = { maxLine: 140, maxFunctionLines: 80, maxGlobals: 150, minCommentRatio: 0.06 };
 
+/* 共用的檔案，以及只屬於某個模式的名稱（守家的 HS、AR_H、house…；路線的 route…、G.map） */
+const SHARED = ['core.js', 'app.js', 'arena.js', 'arena_draw.js', 'audio.js', 'music.js', 'telemetry.js', 'pixel.js'];
+const MODE_NAMES = /\b(HS|AR_H|H_RECT|house[A-Z]\w*|route[A-Z]\w*|genMap|drawMap|mapClick|A\.mode\s*[!=]==)/;
+
 function measure(root) {
   const dir = path.join(root, 'js');
   const out = { files: [], functions: [], globals: 0, duplicates: [], warnings: [] };
@@ -38,6 +42,14 @@ function measure(root) {
       globals: names.length,
     });
     out.globals += names.length;
+  }
+  // 耦合：共用的檔案不可以認得任何一個模式（模式要透過掛勾與登記處接進來）
+  out.coupling = [];
+  for (const f of SHARED) {
+    fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => {
+      const code = l.replace(/\/\/.*$/, '').replace(/^\s*\*.*$/, '').replace(/\/\*.*?\*\//g, '');
+      if (MODE_NAMES.test(code)) out.coupling.push(f + ':' + (i + 1));
+    });
   }
   out.functions.sort((a, b) => b.lines - a.lines);
   out.bytes = code;

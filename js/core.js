@@ -38,3 +38,14 @@ function saveMeta() {
     localStorage.setItem('homeguard_meta', JSON.stringify(META));
   } catch (e) {}
 }
+
+/* 登記處：每個模式的檔案自己登記「怎麼開始」與「有哪些畫面」，
+   外殼（js/app.js）和戰鬥核心（js/arena.js）因此不需要認得任何一個模式。
+   GAME_MODES：{ id, order, label, lines[], start(), best() }　標題畫面的選項
+   SCREENS：state 名稱 → { draw(), click(x, y), music }　　　　戰鬥以外的畫面（白天、地圖、營地） */
+const GAME_MODES = [];
+const SCREENS = {};
+function registerMode(m) {
+  GAME_MODES.push(m);
+  GAME_MODES.sort((a, b) => a.order - b.order);
+}

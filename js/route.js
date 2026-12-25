@@ -70,8 +70,40 @@ function genMap() {
   const bk = Object.keys(ROUTE.bosses);
   return { rows, at: null, bossKind: bk[(Math.random() * bk.length) | 0] };
 }
+/* 撤離路線接到戰鬥核心的掛勾 */
+const ROUTE_HOOKS = {
+  lootOptions: opts => opts.push(['scrap', AR.loot.scrap]),
+  onEnd(win) {
+    if (A.cleared > (META.bestRoute || 0)) META.bestRoute = A.cleared;
+    if (win) {
+      META.routeWins = (META.routeWins || 0) + 1;
+      META.wins++;
+    }
+  },
+  summary: () => '撤離路線 · 已完成 ' + A.cleared + ' 個節點 · 分數 ' + A.score,
+  ui: {
+    stageInTitle: true,
+    showScrap: true,
+    winTitle: '抵達撤離點',
+    best: () => '完成節點 ' + A.cleared + ' · 最佳 ' + (META.bestRoute || 0),
+  },
+};
+registerMode({
+  id: 'route',
+  order: 2,
+  label: '撤離路線 · 節點地圖',
+  lines: [
+    '沿著地圖一路撤離：每個節點是不同地點的一場戰鬥，終點是 BOSS。',
+    '守夜、搜索物資箱、護衛發電機、菁英、死守、突圍、獵殺，另有營地與商人。',
+    '有些節點不用殺光怪，看畫面上方的目標。',
+  ],
+  start: () => routeStart(),
+  best: () => '路線完成 ' + (META.bestRoute || 0) + ' 個節點',
+});
+SCREENS.map = { draw: () => drawMap(), click: (x, y) => mapClick(x, y), music: 'map' };
+SCREENS.menu = { draw: () => drawMenu(), click: (x, y) => menuClick(x, y), music: 'map' };
 function routeStart() {
-  aNewRun('route');
+  aNewRun('route', ROUTE_HOOKS);
   G.map = genMap();
   G.menu = null;
   TL.start('route', { boss: G.map.bossKind });

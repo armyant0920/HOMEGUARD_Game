@@ -344,6 +344,25 @@ function aDrawMon(m) {
     ar(ax, q.x - 3, topY - 10, 2, 2, c);
     ar(ax, q.x + 2, topY - 10, 2, 2, c);
   } // 菁英標記（小星）
+  if (m.hv) {
+    // 蓄力重擊：要害上一個收縮的圈，旁邊是破招進度
+    const zy = m.hv.zone === 'head' ? 0.88 : m.hv.zone === 'leg' ? 0.16 : 0.58,
+      zx = m.hv.zone === 'arm' ? m.M.hw * s * 0.8 : 0,
+      cy = q.y - m.M.h * s * zy,
+      k = m.hv.t / AR.heavyHit.wind,
+      r = 5 + k * 12;
+    for (const dx of zx ? [-zx, zx] : [0]) {
+      ax.strokeStyle = Math.sin(A.t * 26) > 0 ? '#fff' : '#ffd24a';
+      ax.lineWidth = 2;
+      ax.beginPath();
+      ax.arc(q.x + dx, cy, r, 0, 6.28);
+      ax.stroke();
+      ar(ax, q.x + dx - 1, cy - 1, 3, 3, '#ffd24a');
+    }
+    ar(ax, q.x - 16, topY - 20, 32, 3, '#300');
+    ar(ax, q.x - 16, topY - 20, 32 * clamp(m.hv.got / m.hv.need, 0, 1), 3, '#7fe0c0');
+    ar(ax, q.x - 16, topY - 24, 32 * k, 2, '#ff5040');
+  }
 }
 /* 濃霧：蓋住房間遠的那一半（畫在遠處的怪之後、近處的怪之前） */
 function aDrawFog() {

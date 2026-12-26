@@ -215,6 +215,7 @@ function enterNode(nd) {
     };
     if (nd.variant === 'survive') enc.time = GL.survive.time[0] + GL.survive.time[1] * d;
   }
+  enc.hpMul = 1 + nd.row * 0.08; // 越深的節點怪越硬
   enc.twists = nd.row >= 3 && nd.type !== 'boss' ? AR.twists.chance.route : 0;
   aBegin(enc);
 }

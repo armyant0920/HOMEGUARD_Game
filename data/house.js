@@ -5,7 +5,8 @@
    startScrap：開局的零件（加固入口要花零件）
    ent：對外入口（窗、通風口）。
         hp[等級]＝耐久｜names＝各級的名稱｜thorns[等級]＝倒刺：正在打這個入口的每隻怪每秒受到的傷害
-        nail＝加固一次回復多少耐久（每級「加固強化」+nailUp）｜nailCost＝加固一次花幾個零件｜nailTime 秒｜openHp＝把破口重新堵上後至少有多少耐久
+        nail＝修補一次回復多少耐久（每級「加固強化」+nailUp）｜nailCost＝修補一次花幾個零件（0＝只花時間）
+        brace＝[秒數, 倍率]：剛修補完的幾秒內，怪打這個入口的力道乘上這個倍率（不然修一下馬上又被打掉）｜nailTime 秒｜openHp＝把破口重新堵上後至少有多少耐久
         breakDps＝一隻怪每秒對入口的傷害（依怪種倍率 kindMul）｜bored＝在同一個入口打多久沒進展就改找更弱的入口
    nights：dur 秒｜rate 每 1 成本隔幾秒出一隻（越小怪越多；成本表沿用 route.waveGen.cost，夜數當作深度）
            boss：'maw' 或 'hive'｜bossHp＝BOSS 血量倍率｜dark：開局沒電
@@ -18,11 +19,14 @@
      sensor 動態感應器（Z）：開著才看得到背後的怪有多近｜flood 屋外探照燈（X）：門外的怪打入口的力道 ×breakMul、出怪間隔 ×spawnMul
      fence 通電鐵網（C）：通了電的入口，打它的怪每秒受 dps 傷害、打入口的力道 ×breakMul（drain 是每個入口）
    back：沒看著的方向。怪走到身邊後依序打：那個方向的砲塔 → 倖存者 → 你。slow＝怪走到你身邊要幾倍時間（越小越快）｜firstHit＝走到之後多久打第一下｜hitEvery＝之後每幾秒打一下
-   day：白天行動點與各項價格（零件） */
+   day：白天行動點與各項價格（零件）。升級類的價格逐級倍增；perkGrow＝工坊的強化每買一個，之後的價格乘上這個倍率 */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
   rooms:[{name:'左 · 臥室',stage:'h_bed',survivor:'kid'},{name:'前 · 客廳',stage:'h_living',survivor:'electric'},{name:'右 · 廚房',stage:'h_kitchen',survivor:'fixer'}],
   startScrap:8,
+  nightHp:0.18,   // 每過一夜，怪的血量多這麼多（比例）
+  nightAmmo:0.3,   // 每晚開始補多少備彈（比例）
+  hive:{fleeDmg:0.1,backEvery:7},   // 巢母夜：眼睛睜開時受到血量上限 fleeDmg 的傷害就閉眼逃到別的方向；沒看著的方向每 backEvery 秒被觸手打一下
   dawnRage:4,   // 天快亮時還在門外的怪不會消失，而是發狂：打入口的力道 ×這個倍率（不能靠拖時間過關）
   scrapMul:0.5,   // 殺怪拿到的零件倍率（守家一局很長，不打折會多到花不完）
   nightUpgradeTime:1.6,   // 夜裡對著滿耐久的入口按住 E 幾秒可以直接升級（價格同白天的 day.upgrade）
@@ -38,7 +42,7 @@ HG_DATA.house={
   forts:{sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
   turretHp:4,
   devices:{sensor:{name:'感應器',key:'z',drain:0.25},flood:{name:'探照燈',key:'x',drain:0.5,breakMul:0.6,spawnMul:1.25},fence:{name:'鐵網',key:'c',drain:0.2,dps:2.2,breakMul:0.5}},
-  ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:2,nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5},bored:9},
+  ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:0,brace:[3,0.4],nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5},bored:9},
   nights:[
     {name:'第一夜',  dur:60, rate:1.7},
     {name:'騷動',    dur:70, rate:1.4},
@@ -51,5 +55,5 @@ HG_DATA.house={
   power:{max:100,light:0.42,turret:[0,0.4,0.6,0.85],genMul:[1,0.65,0.45],fuse:30,nightly:50},
   turret:[[0,0],[3,0.8],[4.5,0.6],[6,0.45]],
   back:{slow:1.25,firstHit:1.0,hitEvery:2.2},
-  day:{apBase:2,rest:2,turretFix:5,flood:12,fence:8,sandbag:6,locker:8,scavenge:{scrap:[5,9],hurt:0.15,weapon:0.35},upgrade:[6,11,18],turret:[14,12,16],generator:[10,14],barrels:4,perk:8,nailUp:[7,10],lootUp:[7,10]},
+  day:{apBase:2,rest:2,turretFix:5,flood:12,fence:8,sandbag:6,locker:8,scavenge:{scrap:[5,9],hurt:0.15,weapon:0.35},upgrade:[8,20,48],turret:[14,30,60],generator:[12,32],barrels:4,perk:8,perkGrow:1.45,nailUp:[7,10],lootUp:[7,10]},
 };

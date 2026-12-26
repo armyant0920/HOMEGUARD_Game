@@ -134,6 +134,8 @@ function houseStart(hooks) {
     dayPerks: [],
     dev: { sensor: true, flood: false, fence: true }, // 設備的開關
     hasFlood: false, // 買了屋外探照燈沒有
+    perksBought: 0,
+    hiveOpen: null, // 巢母夜：{ room 眼睛在哪個方向, hp0 睜眼時的血量, backT }
     backT: 0, // 剛被背後打到：畫面那一側閃紅
     backSide: 0,
   };
@@ -148,6 +150,7 @@ const hLit = r => hLamps(r) > 0;
 const hLitAll = r => hLamps(r) === 3;
 const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && r.lamps[0] && HS.power > 0; // 砲塔會不會動（要它上面那盞左燈亮著）
 const hDev = k => HS.dev[k] && HS.power > 0 && (k !== 'flood' || HS.hasFlood); // 設備有沒有在運作
+const hPerkCost = () => Math.round(AR_H.day.perk * Math.pow(AR_H.day.perkGrow, HS.perksBought)); // 工坊的強化越買越貴
 const hAlive = () => HS.rooms.filter(r => !r.sv.dead).length;
 /* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
 function hMkStore(room) {
@@ -192,6 +195,7 @@ function hLoad(i) {
   A.enc.stage = r.stage;
   A.darkTarget = hLitAll(r) ? 0 : 1;
   A.darkK = A.darkTarget;
+  if (A.hive) A.hive.x = AR.stages[r.stage].ents.find(e => e.type === 'door').x; // 巢母的眼睛（若在這個方向）長在這裡的門上
 }
 function houseGo(i) {
   if (i < 0 || i >= HS.rooms.length || i === HS.cur || A.phase !== 'wave') return;
@@ -227,7 +231,8 @@ function houseNight() {
     waves: [{ name: '第 ' + HS.night + ' 夜 — ' + N.name, events: [], boss: false }],
     stage: HS.rooms[HS.cur].stage,
     final: HS.night >= AR_H.nights.length,
-    eliteBase: HS.night >= 3, // 第 3 夜起偶爾出現菁英
+    eliteBase: HS.night >= 3,
+    hpMul: 1 + (HS.night - 1) * AR_H.nightHp, // 每過一夜怪更硬 // 第 3 夜起偶爾出現菁英
   };
   A.wave = 0;
   A.waveT = 0;
@@ -247,7 +252,7 @@ function houseNight() {
     const d = aWdef(w);
     A.ws[w].mag = d.mag;
     if (aWbase(w).reserve > 0)
-      A.ws[w].reserve = Math.min(aWbase(w).reserve, A.ws[w].reserve + Math.ceil(aWbase(w).reserve * 0.5));
+      A.ws[w].reserve = Math.min(aWbase(w).reserve, A.ws[w].reserve + Math.ceil(aWbase(w).reserve * AR_H.nightAmmo));
   }
   hLoad(HS.cur);
   state = 'arena';
@@ -294,6 +299,49 @@ function hEnter(o) {
     HS.rooms[E.room].store.mons.push(m);
   }
 }
+/* 巢母夜（三個方向同時進行）：觸手在每個方向都會長；眼睛只在一個方向。
+   眼睛睜開時受到夠多傷害就閉上，逃到另一個方向。沒看著的方向每隔幾秒被觸手打一下。 */
+function hHiveUpdate(dt, cur) {
+  const H = HS.hiveOpen,
+    hv = A.hive;
+  if (!H || !hv) return;
+  if (hv.hp <= 0) {
+    for (const r of HS.rooms) if (r.i !== HS.cur) r.store.mons = r.store.mons.filter(m => !m.M.part); // 本體死了，別處的觸手也消失
+    HS.hiveOpen = null;
+    return;
+  }
+  const side = i => HS.rooms[i].name.split(' · ')[1],
+    open = hv.stun > 0;
+  if (open && !H.wasOpen) {
+    H.hp0 = hv.hp;
+    if (H.room !== HS.cur) {
+      A.banner = '牠在' + side(H.room) + '睜開眼了！';
+      A.bannerSub = '眼睛不在這個方向';
+      A.bannerT = 2.2;
+    }
+  }
+  H.wasOpen = open;
+  if (open && H.room === HS.cur && H.hp0 - hv.hp >= hv.maxHp * AR_H.hive.fleeDmg) {
+    // 眼睛被打痛：閉上，逃到另一個方向
+    hv.stun = 0;
+    const core = A.mons.find(m => m.kind === 'core'),
+      to = aPick(HS.rooms.filter(r => r.i !== HS.cur));
+    if (core) {
+      A.mons.splice(A.mons.indexOf(core), 1);
+      to.store.mons.push(core);
+    }
+    H.room = to.i;
+    A.banner = '牠閉上眼，逃到' + side(to.i) + '去了';
+    A.bannerSub = '';
+    A.bannerT = 2.2;
+    sfx.scream();
+  }
+  H.backT -= dt;
+  if (H.backT <= 0) {
+    H.backT = AR_H.hive.backEvery;
+    for (const r of HS.rooms) if (r.i !== HS.cur) hBackHit(r); // 沒看著的方向：觸手在破壞
+  }
+}
 function hDark() {
   return A.darkTarget > 0.5;
 }
@@ -331,6 +379,9 @@ function houseUpdate(dt) {
       if (N.boss === 'hive') {
         aHiveStart();
         A.hive.hp = A.hive.maxHp = A.hive.maxHp * (N.bossHp || 1);
+        // 巢母盤據整棟屋子：三個方向共用同一條血，眼睛只在其中一個方向
+        for (const r of HS.rooms) r.store.hive = A.hive;
+        HS.hiveOpen = { room: HS.cur, hp0: A.hive.hp, backT: AR_H.hive.backEvery, wasOpen: false };
       } else {
         const bm = aSpawn('boss', 'door');
         bm.hp = bm.maxHp = bm.maxHp * (N.bossHp || 1);
@@ -345,6 +396,7 @@ function houseUpdate(dt) {
       A.bannerT = 2.2;
     }
   }
+  hHiveUpdate(dt, cur);
   // 門外的怪：打入口；太久沒進展就改找更弱的
   for (const E of hEnts()) {
     E.shake = Math.max(0, E.shake - dt);
@@ -388,8 +440,10 @@ function houseUpdate(dt) {
       HS.out.splice(i, 1);
       continue;
     }
+    E.braceT = Math.max(0, (E.braceT || 0) - dt);
     E.hp -=
       (HS.dawn ? AR_H.dawnRage : 1) *
+      (E.braceT > 0 ? EN.brace[1] : 1) *
       EN.breakDps *
       (EN.kindMul[o.kind] || 1) *
       (fenced ? AR_H.devices.fence.breakMul : 1) *
@@ -457,6 +511,7 @@ function houseUpdate(dt) {
         hov.hp = Math.max(EN.openHp, add);
       } else hov.hp = Math.min(hov.maxHp, hov.hp + add);
       A.scrap -= EN.nailCost;
+      hov.braceT = EN.brace[0]; // 剛修好的幾秒比較耐打
       HS.nailT = 0;
       sfx.barricade();
       TL.ev('board', { room: hov.room, at: hov.at, hp: Math.round(hov.hp) });
@@ -494,6 +549,7 @@ function houseUpdate(dt) {
   if (hDev('flood')) drain += DV.flood.drain;
   if (hDev('fence')) drain += DV.fence.drain * hEnts().filter(e => e.elec).length;
   for (const r of HS.rooms) hSvUpdate(r, dt, r.i === HS.cur);
+  HS.drainNow = HS.power > 0 ? drain * PW.genMul[HS.gen] * hSvDrainMul() : 0;
   if (drain) {
     HS.power -= drain * PW.genMul[HS.gen] * hSvDrainMul() * dt;
     if (HS.power <= 0) {
@@ -838,6 +894,8 @@ function houseHUD() {
   rect(56, 48, 110 * pk, 8, low ? '#d04030' : '#6fcf50');
   ctx.fillStyle = '#ffd24a';
   ctx.fillText('零件 ' + Math.floor(A.scrap), 180, 56);
+  ctx.fillStyle = '#9ab';
+  ctx.fillText('耗電 ' + (HS.drainNow || 0).toFixed(1) + '/秒　按 [ ] 裡的鍵可以關掉設備省電', 270, 56);
   if (A.phase === 'wave') {
     if (HS.hov) {
       const E = HS.hov,
@@ -848,7 +906,9 @@ function houseHUD() {
       let msg, can;
       if (fix) {
         can = A.scrap >= EN.nailCost;
-        msg = can ? '按住 E ' + (E.open ? '堵住破口' : '修補') + '（' + EN.nailCost + ' 零件）' : '零件不夠，無法修補';
+        msg = can
+          ? '按住 E ' + (E.open ? '堵住破口' : '修補') + (EN.nailCost ? '（' + EN.nailCost + ' 零件）' : '（不花零件）')
+          : '零件不夠，無法修補';
       } else if (up !== undefined) {
         can = A.scrap >= up;
         msg = '按住 E 升級成' + EN.names[E.lvl + 1] + '（' + up + ' 零件）';
@@ -924,8 +984,8 @@ function houseHUD() {
     if (dk === 'fence' && !hEnts().some(e => e.elec)) continue;
     const D = AR_H.devices[dk];
     ctx.fillStyle = hDev(dk) ? '#9cff7a' : '#667';
-    ctx.fillText(D.key.toUpperCase() + ' ' + D.name + (hDev(dk) ? ' ●' : ' ○'), dx, 78);
-    dx += 104;
+    ctx.fillText('[' + D.key.toUpperCase() + '] ' + D.name + (hDev(dk) ? ' 開' : ' 關'), dx, 78);
+    dx += 112;
   }
   // 三個倖存者現在在做什麼
   HS.rooms.forEach((r, i) => {
@@ -1193,10 +1253,11 @@ function houseDayButtons() {
       96 + i * 48,
       224,
       (P.weapon ? '武器：' : '強化：') + P.name,
-      p.sold ? '已購買' : D.perk + ' 零件',
-      !p.sold && sc >= D.perk,
+      p.sold ? '已購買' : hPerkCost() + ' 零件',
+      !p.sold && sc >= hPerkCost(),
       () => {
-        A.scrap -= D.perk;
+        A.scrap -= hPerkCost();
+        HS.perksBought++;
         p.sold = true;
         aApplyPerk(p.k);
         sfx.build();

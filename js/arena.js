@@ -250,7 +250,16 @@ function arenaStart() {
   while (stageSeq.length < AR.arenaScenes && pool.length) stageSeq.push(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
   const forced = new URLSearchParams(location.search).get('stage'); // 編輯器的「試玩這個場景」
   if (AR.stages[forced]) ((stageSeq.length = 0), stageSeq.push(forced));
-  aBegin({ waves, stage: stageSeq[0], stageSeq, type: 'arena', final: true, perksBetween: true, twists: AR.twists.chance.arena });
+  aBegin({
+    waves,
+    stage: stageSeq[0],
+    stageSeq,
+    type: 'arena',
+    final: true,
+    perksBetween: true,
+    twists: AR.twists.chance.arena,
+    waveHp: AR.scaling.waveHp,
+  });
 }
 function aMkProp(kind, u, z) {
   const P = AR.props[kind];
@@ -430,6 +439,12 @@ function aMkMon(kind, at, stage) {
   if (RU && !M.part && !big) {
     // 慢節奏規則：怪更硬更慢；部分怪種是潛伏者
     m.hp = m.maxHp = m.hp * ((RU.hp && RU.hp[kind]) || RU.hpMul || 1);
+  }
+  if (!M.part && !big) {
+    m.hp = m.maxHp = m.hp * (A.enc.hpMul || 1) * (1 + Math.max(0, A.wave) * (A.enc.waveHp || 0)); // 隨進度變硬
+    m.hvT = rand(AR.heavyHit.every[0], AR.heavyHit.every[1]) * 0.6; // 多久後第一次蓄力重擊（巨怪與菁英才會）
+  }
+  if (RU && !M.part && !big) {
     m.spdMul *= (RU.spd && RU.spd[kind]) || RU.spdMul || 1;
     if (RU.lurk && RU.lurk.indexOf(kind) >= 0) ((m.lurker = true), (m.ambush = true));
   }
@@ -706,6 +721,19 @@ function aHit(m, dmg, o) {
   if (LB) {
     knock *= LB.knock[o.w] != null ? LB.knock[o.w] : 0.3; // 慢節奏：擊退與硬直看武器和部位，不用一般的算法
     stun = 0;
+  }
+  if (m.hv && !o.raw && (o.zone === m.hv.zone || (m.hv.zone === 'head' && o.crit))) {
+    m.hv.got += dmg; // 蓄力時打中亮出來的要害
+    if (m.hv.got >= m.hv.need) {
+      m.hv = null;
+      m.hvT = rand(AR.heavyHit.every[0], AR.heavyHit.every[1]);
+      m.st = 'hurt';
+      m.t = AR.heavyHit.stagger;
+      m.hf = 0;
+      aText(hx, hy - 18, '破招！', '#7fe0c0', true);
+      sfx.stagger();
+      A.shake = Math.max(A.shake, 0.6);
+    }
   }
   const EL = AR.elite;
   if (m.cmd && !o.raw) dmg *= EL.commander.dmg; // 指揮官附近的怪比較硬
@@ -2066,6 +2094,29 @@ function aBurnCorpses(u, z, ru, rz) {
       if (m.st === 'dead' && !m.stamped && Math.abs(m.u - c.u) < 0.02 && Math.abs(m.z - c.z) < 0.02) m.gone = true;
   }
 }
+/* 蓄力重擊（巨怪與菁英）：停下來蓄力，亮出要害；打中要害夠多就破招，否則隔空重擊。回傳 true＝這一幀牠在蓄力 */
+function aHeavy(m, dt) {
+  const HV = AR.heavyHit;
+  if (m.hv) {
+    m.hv.t -= dt;
+    if (m.hv.t <= 0) {
+      m.hv = null;
+      m.hvT = rand(HV.every[0], HV.every[1]);
+      const q = aPos(m);
+      A.fx.push({ kind: 'boom', x: 240, y: 230, r: 120, t: 0, life: 0.3 });
+      aText(q.x, q.y - m.M.h * q.s - 12, '重擊！', '#ff5040', true);
+      sfxAtA(m, 'boss');
+      aPlayerHurt(HV.dmg, 'heavy');
+    }
+    return true;
+  }
+  if (!(m.elite || m.kind === 'brute') || m.st !== 'walk' || m.z < HV.minZ || m.elite === 'screamer') return false;
+  m.hvT -= dt;
+  if (m.hvT > 0) return false;
+  m.hv = { t: HV.wind, zone: aPick(['head', 'arm', 'leg']), got: 0, need: m.maxHp * HV.need };
+  sfxAtA(m, 'alert');
+  return true;
+}
 /* 啃屍者：有屍體就去吃，吃完長大。回傳 true＝這一幀牠在忙這件事 */
 function aEat(m, dt) {
   if (m.elite !== 'eater' || m.st !== 'walk' || !A.corpses.length) return false;
@@ -2235,7 +2286,7 @@ function aUpdMonsters(dt) {
     else if (m.kind === 'boss' && m.st !== 'enter') aBoss(m, dt);
     else if (m.frozen > 0)
       m.frozen -= dt; // 結冰：站在原地
-    else if (!aEat(m, dt)) {
+    else if (!aHeavy(m, dt) && !aEat(m, dt)) {
       aBehave(m, dt);
       aBlocked(m, dt);
     }

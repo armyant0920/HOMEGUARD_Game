@@ -416,7 +416,7 @@ function aMkMon(kind, at, stage) {
     spdMul: 1,
   };
   // 菁英：菁英節點機率高；其他場合從第 3 波起偶爾出現
-  const eliteChance = A.enc.elite ? AR.elite.chance : A.wave >= 2 ? AR.elite.base : 0;
+  const eliteChance = A.enc.elite ? AR.elite.chance : A.wave >= 2 || A.enc.eliteBase ? AR.elite.base : 0; // eliteBase：沒有波次的模式（守家）用它開啟
   if (!M.part && !big && Math.random() < eliteChance) {
     const ks = Object.keys(AR.elite.affixes);
     m.elite = ks[(Math.random() * ks.length) | 0];
@@ -2349,7 +2349,7 @@ function aLoot(x, y) {
     opts = [];
   if (A.molotov < AR.molotov.max) opts.push(['molotov', L.molotov]);
   if (A.grenade < AR.grenade.max) opts.push(['grenade', L.grenade]);
-  if (A.kits < AR.deploy.max) opts.push(['turret', L.turret]);
+  if (A.kits < AR.deploy.max && !A.ui.noKits) opts.push(['turret', L.turret]);
   const lowAmmo = A.rules && A.ws.pistol.reserve >= 0 && A.ws.pistol.reserve < 24; // 子彈快沒了：補給更容易是彈藥
   opts.push(['ammo', L.ammo * (lowAmmo ? 6 : 1)]);
   if (A.hearts < A.maxHearts) opts.push(['heal', L.heal]);
@@ -2521,7 +2521,8 @@ function aAfterClear() {
 /* ---------------- 三選一 ---------------- */
 function aOfferPerks(then) {
   const weps = ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
-    pool = ['ammo', 'mag', 'reload', 'dmg', 'crit', 'molotov', 'shove', 'turret'];
+    pool = ['ammo', 'mag', 'reload', 'dmg', 'crit', 'molotov', 'shove'];
+  if (!A.ui.noKits) pool.push('turret');
   if (!A.mod.holster && A.owned.length > 1) pool.push('holster');
   if (A.hearts < A.maxHearts) pool.push('heal', 'heal');
   let pick = [];

@@ -62,7 +62,7 @@ const HOUSE_HOOKS = {
     if (win) META.wins++;
   },
   summary: () => '守家 · 第 ' + HS.night + ' 夜 · 擊殺 ' + A.kills,
-  ui: { scrapMul: AR_H.scrapMul, actionX: W - 470, best: () => '最佳：撐過 ' + (META.bestNight || 0) + ' 夜' },
+  ui: { noKits: true, scrapMul: AR_H.scrapMul, actionX: W - 470, best: () => '最佳：撐過 ' + (META.bestNight || 0) + ' 夜' },
 };
 registerMode({
   id: 'house',
@@ -227,6 +227,7 @@ function houseNight() {
     waves: [{ name: '第 ' + HS.night + ' 夜 — ' + N.name, events: [], boss: false }],
     stage: HS.rooms[HS.cur].stage,
     final: HS.night >= AR_H.nights.length,
+    eliteBase: HS.night >= 3, // 第 3 夜起偶爾出現菁英
   };
   A.wave = 0;
   A.waveT = 0;

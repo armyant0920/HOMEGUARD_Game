@@ -1,0 +1,69 @@
+/* 守家模式的資料表。
+   你站在屋子中央，背靠一面牆，要顧三個方向（rooms，由左到右）。A/D 轉身，一次只看得到一個方向。
+   每個方向各有自己的怪、物件、血跡。沒看著的方向，怪照樣往你走，走到身邊就從背後打你。
+   rooms：name 方向與房間名｜stage 用的場景（AR.stages 的 id）｜door：'outer'＝這扇門對外（正門、後門），是一個比窗硬的入口；'inner'＝通往屋內的房門，平常關著，只有 BOSS 會從那裡撞進來
+   startScrap：開局的零件（加固入口要花零件）
+   ent：對外入口（窗、通風口）。
+        hp[等級]＝耐久｜names＝各級的名稱｜thorns[等級]＝倒刺：正在打這個入口的每隻怪每秒受到的傷害
+        nail＝修補一次回復多少耐久（每級「加固強化」+nailUp）｜nailCost＝修補一次花幾個零件（0＝只花時間）
+        brace＝[秒數, 倍率]：剛修補完的幾秒內，怪打這個入口的力道乘上這個倍率（不然修一下馬上又被打掉）｜nailTime 秒｜openHp＝把破口重新堵上後至少有多少耐久
+        breakDps＝一隻怪每秒對入口的傷害（依怪種倍率 kindMul）｜bored＝在同一個入口打多久沒進展就改找更弱的入口
+   nights：dur 秒｜rate 每 1 成本隔幾秒出一隻（越小怪越多；成本表沿用 route.waveGen.cost，夜數當作深度）
+           boss：'maw' 或 'hive'｜bossHp＝BOSS 血量倍率｜dark：開局沒電
+   power：max 電力｜light＝一個方向三盞燈全開時每秒耗電（每盞三分之一）｜turret[等級]＝亮燈方向的砲塔每秒再耗多少
+          genMul 發電機各級的耗電倍率｜fuse 撿到保險絲回多少｜nightly 每晚回多少
+   turret：各級的 [傷害, 間隔秒]；只有亮燈的方向會運作，你沒看著時也會射擊
+   白天的行動點＝day.apBase＋還活著的倖存者人數
+   turretHp：非 0＝砲塔是好的（壞了白天花 day.turretFix 零件修，或讓電工修）。砲塔是房間裡的實體（AR.props.turret），會被怪打壞
+   devices：要電的設備，夜裡可以個別開關。drain＝開著時每秒耗電
+     sensor 動態感應器（Z）：開著才看得到沒面對的方向——小地圖上各入口的耐久、門外有幾隻和最難纏的是哪一種、屋內有幾隻，以及背後的怪有多近；關掉就只知道那個方向存在｜flood 屋外探照燈（X）：門外的怪打入口的力道 ×breakMul、出怪間隔 ×spawnMul
+     fence 通電鐵網（C）：通了電的入口，打它的怪每秒受 dps 傷害、打入口的力道 ×breakMul（drain 是每個入口）
+   back：沒看著的方向。怪走到身邊後依序打：那個方向的砲塔 → 倖存者 → 你。slow＝怪走到你身邊要幾倍時間（越小越快）｜firstHit＝走到之後多久打第一下｜hitEvery＝之後每幾秒打一下
+   day：白天行動點與各項價格（零件）。升級類的價格逐級倍增；perkGrow＝工坊的強化每買一個，之後的價格乘上這個倍率 */
+window.HG_DATA=window.HG_DATA||{};
+HG_DATA.house={
+  rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner'},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門'},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門'}],
+  startScrap:8,
+  /* surge＝猛攻：夜晚進行到這些比例時，一群怪同時衝上來；size＝[基本數量, 每夜多幾隻]；天快亮時還有最後一波 dawn 隻；lull＝猛攻之後每隻換來幾秒的平靜（暫停平常的出怪），所以怪的總數大致不變，只是變成一陣一陣的 */
+  surge:{at:[0.38,0.72],size:[3,1],dawn:[2,0.5],lull:1.6},
+  nightHp:0.18,   // 每過一夜，怪的血量多這麼多（比例）
+  nightAmmo:0.1,   // 每晚開始補多少備彈（比例）
+  hive:{fleeDmg:0.1,backEvery:7},   // 巢母夜：眼睛睜開時受到血量上限 fleeDmg 的傷害就閉眼逃到別的方向；沒看著的方向每 backEvery 秒被觸手打一下
+  dawnRage:4,   // 天快亮時還在門外的怪不會消失，而是發狂：打入口的力道 ×這個倍率（不能靠拖時間過關）
+  scrapMul:0.5,   // 殺怪拿到的零件倍率（守家一局很長，不打折會多到花不完）
+  nightUpgradeTime:1.6,   // 夜裡對著滿耐久的入口按住 E 幾秒可以直接升級（價格同白天的 day.upgrade）
+  /* 倖存者：team＝隊上有哪些人。每晚只帶一個同伴上場（白天選），其他人躲在地下室。
+     同伴預設跟著你轉身（travel＝他走到新的方向要幾秒），按 H 可以叫他留在原地，再按一次叫他過來。
+     speed＝[左右, 遠近] 的移動速度｜home＝沒事時站的位置 [u, z]
+     coverDmg＝人躲在掩體後面挨打時，掩體受的傷害｜hunters＝各怪種把倖存者當目標的機率
+     kinds：hp 挨幾下會死｜electric：他所在的方向自己供電（燈、砲塔、鐵網不靠全屋的電，停電夜也能用），另外每秒替全屋發 gen 的電；fixTurret 幾秒修好砲塔
+            fixer.bags / bagTime：沒東西可修、這邊也沒有怪時，花 bagTime 秒堆一格沙包，每晚最多 bags 格
+            kid：在你身邊時幫你裝彈（收著的槍會自己裝填）｜fixer.repair 每秒修入口多少耐久
+            kid.fitsLocker 躲得進躲藏櫃、lightR 手電筒照亮的半徑
+     tall＝身高（畫血量與圖示的位置用）。外觀在 js/sprites_arena.js 的 SURVIVOR_LOOKS */
+  survivors:{team:['fixer','electric','kid'],travel:1.6,speed:[0.55,0.28],home:[0.7,0.72],coverDmg:6,hunters:{crawler:0.6,runner:0.5,shambler:0.25,climber:0.4},
+    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:14,bags:1,bagTime:8},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,ammoEvery:12,lightR:46}},
+  },
+  /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */
+  forts:{sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
+  turretHp:4,
+  devices:{sensor:{name:'感應器',key:'z',drain:0.25,tip:'看得到沒面對的方向的狀況'},flood:{name:'探照燈',key:'x',drain:0.5,breakMul:0.6,spawnMul:1.25,tip:'門外的怪破門慢 40%，但被光引來、出現得快 25%'},fence:{name:'鐵網',key:'c',drain:0.2,dps:2.2,breakMul:0.5,tip:'打入口的怪被電、破門慢一半'}},
+  ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:0,brace:[3,0.4],doorMul:2,doorPrefer:{brute:4,bloater:3,shambler:1.5,runner:0.4,climber:0.2},   // doorMul＝對外的門耐久是窗的幾倍；doorPrefer＝各怪種選門的偏好倍率
+    nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5},bored:9},
+  nights:[
+    {name:'第一夜',  dur:60, rate:1.7},
+    {name:'騷動',    dur:70, rate:1.4},
+    {name:'圍屋',    dur:75, rate:1.2},
+    {name:'巨影',    dur:80, rate:1.3,boss:'maw',bossHp:0.6},
+    {name:'停電夜',  dur:85, rate:1.05,dark:true},
+    {name:'圍攻',    dur:90, rate:0.9},
+    {name:'最後一夜',dur:100,rate:0.95,boss:'hive',bossHp:0.65},
+  ],
+  /* cap＝發電機各等級的電容量上限｜outage＝停電夜開場有多久（佔整夜的比例）完全沒電，只有電工所在的方向有電
+     shy＝怕光的怪種：亮著燈的入口被牠們選中的機率 ×shyMul */
+  power:{max:100,cap:[100,150,210],outage:0.4,shy:['crawler','climber'],shyMul:0.08,light:0.42,turret:[0,0.15,0.22,0.3],genMul:[1,1,1],fuse:30,nightly:999,   // nightly 很大＝每天白天充飽
+    hiveSpike:1.6},   // 守家的巢母夜要顧三個方向：牠射尖刺的間隔乘上這個倍率
+  turret:[[0,0],[3,0.8],[4.5,0.6],[6,0.45]],
+  back:{slow:1.25,firstHit:1.0,hitEvery:2.2},
+  day:{apBase:2,rest:2,turretFix:5,flood:12,fence:8,sandbag:6,locker:8,scavenge:{again:0.65,scrap:[5,9],hurt:0.15,weapon:0.35},upgrade:[8,20,48],turret:[14,30,60],generator:[12,32],barrels:4,perk:8,perkGrow:1.45,nailUp:[7,10],lootUp:[7,10]},
+};

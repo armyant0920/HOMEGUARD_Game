@@ -1,0 +1,352 @@
+#!/usr/bin/env node
+/* HOMEGUARD 的自我檢查。需要 Node 與 Playwright（含 Chromium）。
+     node tests/run.js            全部
+     node tests/run.js quick      只跑快的（靜態檢查、啟動、編輯器、聲音）
+     node tests/run.js play       只跑自動玩家（武器情境、三個模式的完整流程）
+   每個項目印出 PASS / FAIL；有 FAIL 時結束碼為 1。
+   項目：
+     quality  靜態量測：行長、函式長度、全域名稱數與撞名（超過門檻只警告，數字見 tests/quality.js）
+     smoke    三個模式都能開始、暫停選單能回主畫面、沒有 JavaScript 錯誤
+     editor   編輯器四個分頁的改動會存下來，而且遊戲讀得到
+     stages   每個場景的資料合格；每個入口都能出怪；巢母與三種波次異變在每個場景都能跑
+     audio    所有音效配方與曲子通過格式檢查，實際合成後有聲音且不爆音
+     perf     16 隻怪時每幀的更新與繪製耗時
+     weapons  武器分工：每把槍在自己的情境最快
+     play     自動玩家打完整的群戰 / 撤離路線 / 守家，不能出錯或卡住 */
+const path = require('path'),
+  { chromium } = require('playwright'),
+  quality = require('./quality');
+const ROOT = path.resolve(__dirname, '..'),
+  URL = 'file://' + ROOT + '/',
+  which = process.argv[2] || 'all';
+let failed = 0;
+const results = [];
+function report(name, ok, detail) {
+  results.push([name, ok]);
+  if (!ok) failed++;
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  ' + detail : ''));
+}
+async function page(browser, file, opts) {
+  const ctx = await browser.newContext(
+      Object.assign({ viewport: { width: 960, height: 540 }, acceptDownloads: true }, opts || {}),
+    ),
+    p = await ctx.newPage(),
+    errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  p.on('console', m => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  await p.goto(URL + file);
+  await p.waitForTimeout(300);
+  return { p, ctx, errors };
+}
+const SUITES = {
+  async quality() {
+    const q = quality.measure(ROOT);
+    console.log(quality.format(q));
+    report('quality: 沒有重複的全域名稱', q.duplicates.length === 0, q.duplicates.join(', '));
+    report('quality: 共用的檔案不認得任何模式（耦合）', q.coupling.length === 0, q.coupling.join(', '));
+    report(
+      'quality: 門檻（超過只是警告）',
+      true,
+      q.warnings.length ? '警告 ' + q.warnings.length + ' 項：' + q.warnings.join('；') : '全部在門檻內',
+    );
+  },
+  async smoke(b) {
+    const { p, errors } = await page(b, 'triggore_prototype.html');
+    for (const [i, mode] of [
+      [0, 'house'],
+      [1, 'route'],
+      [2, 'arena'],
+      [3, 'dread'],
+    ]) {
+      const chip = await p.evaluate(i => titleChips()[i], i);
+      await p.mouse.click(chip.x + chip.w / 2, 317);
+      await p.mouse.click(480, 520);
+      await p.waitForTimeout(300);
+      const s = await p.evaluate(() => ({ state, mode: G.mode }));
+      report(
+        'smoke: ' + mode + ' 能開始',
+        s.mode === mode && (s.state === 'arena' || s.state === 'map' || s.state === 'hday'),
+        JSON.stringify(s),
+      );
+      if (s.state === 'map') {
+        await p.mouse.click(90, 232);
+        await p.waitForTimeout(300);
+      }
+      await p.waitForTimeout(1200);
+      await p.keyboard.press('Escape');
+      await p.waitForTimeout(100);
+      const paused = await p.evaluate(() => state);
+      await p.mouse.click(480, 441);
+      await p.waitForTimeout(150);
+      const back = await p.evaluate(() => state);
+      report('smoke: ' + mode + ' 暫停後能回主畫面', paused === 'paused' && back === 'title', paused + ' → ' + back);
+    }
+    report('smoke: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
+    await p.context().close();
+  },
+  async editor(b) {
+    const { p, ctx, errors } = await page(b, 'editor.html', { viewport: { width: 1400, height: 820 } });
+    p.on('dialog', d => d.accept());
+    await p.click('#sndList .item:nth-of-type(2)');
+    await p.fill('#sPitch', '0.6');
+    await p.click('#sApply');
+    await p.click('#sndSave');
+    await p.fill('#sndJson', '{"layers":[{"wave":"bad","duration":9}]}');
+    await p.dispatchEvent('#sndJson', 'input');
+    const bad = await p.textContent('#sndMsg');
+    report('editor: 不合格的音效配方會被擋下', /wave/.test(bad) && /duration/.test(bad));
+    await p.click('#tabs button[data-tab=music]');
+    await p.click('#musList .item:nth-of-type(4)');
+    await p.fill('#musBpm', '90');
+    await p.dispatchEvent('#musBpm', 'change');
+    await p.click('#musSave');
+    await p.click('#tabs button[data-tab=content]');
+    const inp = p.locator('#cntForm .f input').nth(1);
+    await inp.fill('7');
+    await inp.dispatchEvent('change');
+    await p.click('#tabs button[data-tab=look]');
+    const sp = p.locator('#lookSpec .f input').nth(11);
+    await sp.fill('13');
+    await sp.dispatchEvent('change');
+    await p.click('#lookSave');
+    const g = await ctx.newPage();
+    await g.goto(URL + 'triggore_prototype.html');
+    await g.waitForTimeout(300);
+    const r = await g.evaluate(() => ({
+      dmg: HG_DATA.arena.weapons.pistol.dmg,
+      shell: !!SOUND_OVR.shell,
+      bpm: trackFor('combat').bpm,
+      head: PX.SPEC.shambler.head,
+    }));
+    report('editor: 四個分頁的改動遊戲都讀得到', r.dmg === 7 && r.shell && r.bpm === 90 && r.head === 13, JSON.stringify(r));
+    await p.click('#tabs button[data-tab=stage]');
+    await p.click('#stgList .item:has-text("倉庫")');
+    const box = await p.locator('#stgCv').boundingBox();
+    await p.mouse.move(box.x + 464, box.y + 200);
+    await p.mouse.down();
+    await p.mouse.move(box.x + 600, box.y + 200, { steps: 4 });
+    await p.mouse.up();
+    await p.click('button[data-add="ents.hatch"]');
+    await p.click('#stgSave');
+    const g2 = await ctx.newPage();
+    await g2.goto(URL + 'triggore_prototype.html?stage=warehouse');
+    await g2.waitForTimeout(600);
+    const s2 = await g2.evaluate(() => ({
+      state,
+      stage: A.stageId,
+      door: A.stage.ents.find(e => e.type === 'door').x,
+      hatch: A.stage.ents.some(e => e.type === 'hatch'),
+    }));
+    report(
+      'editor: 場景分頁拖曳、新增入口後，試玩讀得到',
+      s2.state === 'arena' && s2.stage === 'warehouse' && s2.door > 290 && s2.hatch,
+      JSON.stringify(s2),
+    );
+    await p.evaluate(() => localStorage.clear());
+    report('editor: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  },
+  async audio(b) {
+    const { p, errors } = await page(b, 'triggore_prototype.html');
+    const r = await p.evaluate(async () => {
+      window.musicUpdate = function () {};
+      const a = audio(),
+        an = a.createAnalyser();
+      an.fftSize = 2048;
+      audioOut(a).connect(an);
+      const buf = new Float32Array(2048),
+        wait = ms => new Promise(r => setTimeout(r, ms));
+      const meas = async ms => {
+        let pk = 0;
+        const t0 = performance.now();
+        while (performance.now() - t0 < ms) {
+          an.getFloatTimeDomainData(buf);
+          for (const v of buf) pk = Math.max(pk, Math.abs(v));
+          await wait(40);
+        }
+        return pk;
+      };
+      const out = { badTracks: [], silentTracks: [], loud: [], badSounds: [], silentSounds: [] };
+      for (const id in HG_DATA.music.tracks) {
+        const t = HG_DATA.music.tracks[id];
+        if (checkTrack(t).length) out.badTracks.push(id);
+        MUSIC.intensity = 1;
+        MUSIC.setIntensity(1);
+        MUSIC.preview(t);
+        await wait(700);
+        const pk = await meas(1800);
+        if (pk < 0.03) out.silentTracks.push(id);
+        if (pk > 0.95) out.loud.push(id);
+      }
+      MUSIC.stop();
+      await wait(1000);
+      for (const s of HG_DATA.sounds.slots) {
+        if (checkRecipe(HG_DATA.sounds.recipes[s.id]).length) out.badSounds.push(s.id);
+        sfx[s.id]();
+        if ((await meas(220)) < 0.02) out.silentSounds.push(s.id);
+        await wait(160);
+      }
+      out.tracks = Object.keys(HG_DATA.music.tracks).length;
+      out.sounds = HG_DATA.sounds.slots.length;
+      return out;
+    });
+    report(
+      'audio: ' + r.tracks + ' 首曲子格式正確、有聲音、不爆音',
+      !r.badTracks.length && !r.silentTracks.length && !r.loud.length,
+      JSON.stringify([r.badTracks, r.silentTracks, r.loud]),
+    );
+    report(
+      'audio: ' + r.sounds + ' 個音效格式正確且有聲音',
+      !r.badSounds.length && !r.silentSounds.length,
+      JSON.stringify([r.badSounds, r.silentSounds]),
+    );
+    report('audio: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
+    await p.context().close();
+  },
+  async stages(b) {
+    const { p, errors } = await page(b, 'triggore_prototype.html');
+    const r = await p.evaluate(() => {
+      const bad = [];
+      let n = 0;
+      for (const id in AR.stages) {
+        const S = AR.stages[id],
+          errs = aStageCheck(S);
+        if (errs.length) bad.push(id + '：' + errs.join('；'));
+        newGame('arena');
+        A.maxHearts = A.hearts = 999;
+        aRoomEnter(aRoomNew(id));
+        A.queue = [];
+        // 每個入口、每種走法都出一次；波次表用的角色名也都要找得到入口
+        for (const e of S.ents) for (const k of ['shambler', 'runner', 'crawler', 'climber', 'sniper']) aSpawn(k, e.id);
+        for (const k of ['door', 'winL', 'winR', 'vent']) aSpawn('shambler', k);
+        for (const tw of [null, 'fog', 'blackout', 'frenzy']) {
+          A.twist = tw;
+          for (let i = 0; i < 40; i++) (arenaUpdate(1 / 30), arenaRender());
+        }
+        A.mons.length = 0;
+        aHiveStart();
+        for (let i = 0; i < 120; i++) (arenaUpdate(1 / 30), arenaRender());
+        n++;
+      }
+      return { bad, n };
+    });
+    report('stages: ' + r.n + ' 個場景的資料都合格', r.bad.length === 0, r.bad.join(' | '));
+    report('stages: 每個場景的每個入口都能出怪、巢母能開場、三種異變能畫', errors.length === 0, errors.join(' | '));
+    await p.context().close();
+  },
+  async perf(b) {
+    const { p } = await page(b, 'triggore_prototype.html');
+    const r = await p.evaluate(() => {
+      let t = performance.now();
+      PX.buildMonsters();
+      const build = performance.now() - t;
+      newGame('arena');
+      A.queue = [];
+      A.maxHearts = A.hearts = 999;
+      const ks = ['shambler', 'runner', 'spitter', 'bloater', 'crawler', 'brute', 'climber', 'sniper'];
+      for (let i = 0; i < 16; i++) {
+        const m = aSpawn(ks[i % 8], 'door');
+        m.st = 'walk';
+        m.z = 0.1 + i * 0.05;
+        m.u = -0.8 + i * 0.1;
+      }
+      t = performance.now();
+      for (let i = 0; i < 300; i++) arenaUpdate(1 / 60);
+      const upd = (performance.now() - t) / 300;
+      t = performance.now();
+      for (let i = 0; i < 300; i++) arenaRender();
+      const ren = (performance.now() - t) / 300;
+      return { build: Math.round(build), update: +upd.toFixed(3), render: +ren.toFixed(2) };
+    });
+    report(
+      'perf: 16 隻怪時每幀更新＋繪製低於 8 毫秒（60fps 的一半預算）',
+      r.update + r.render < 8,
+      '建立造型 ' + r.build + 'ms · 更新 ' + r.update + 'ms · 繪製 ' + r.render + 'ms',
+    );
+    await p.context().close();
+  },
+  async weapons(b) {
+    const { p, errors } = await page(b, 'triggore_prototype.html');
+    await p.addScriptTag({ path: path.join(__dirname, 'bot.js') });
+    const W = ['pistol', 'shotgun', 'smg', 'magnum'],
+      T = {};
+    for (const s of await p.evaluate(() => BOT.scenarios)) {
+      T[s] = {};
+      for (const w of W) T[s][w] = await p.evaluate(([s, w]) => BOT.scenario(s, w), [s, w]);
+    }
+    console.log('  情境（清場秒數/掉心）  ' + W.join(' | '));
+    for (const s in T) console.log('  ' + s.padEnd(5, '　') + W.map(w => T[s][w].t + '/' + T[s][w].lost).join(' | '));
+    const best = (s, w) => W.every(o => o === w || T[s][w].t <= T[s][o].t + 0.4);
+    report('weapons: 貼臉一群時散彈槍最快', best('貼臉一群', 'shotgun'));
+    report(
+      'weapons: 遠處散開時散彈槍最慢',
+      W.every(o => T['遠處散開'].shotgun.t >= T['遠處散開'][o].t),
+    );
+    report(
+      'weapons: 快怪群時衝鋒槍掉最少血',
+      W.every(o => T['快怪群'].smg.lost <= T['快怪群'][o].lost),
+    );
+    report('weapons: 排成一線時麥格農比手槍快', T['排成一線'].magnum.t < T['排成一線'].pistol.t);
+    report('weapons: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
+    await p.context().close();
+  },
+  async play(b) {
+    const { p, errors } = await page(b, 'triggore_prototype.html');
+    await p.addScriptTag({ path: path.join(__dirname, 'bot.js') });
+    for (const [name, fn, n] of [
+      ['arena', 'arena', 4],
+      ['arena（厚血）', 'arenaHeavy', 3],
+      ['route', 'route', 6],
+      ['house', 'house', 4],
+      ['dread', 'dread', 4],
+    ]) {
+      let wins = 0,
+        stuck = 0;
+      const notes = [];
+      for (let i = 0; i < n; i++) {
+        const r = await p.evaluate(f => BOT[f](), fn);
+        if (r.win) wins++;
+        if (r.stuck) stuck++;
+        notes.push(
+          (r.win ? '勝' : '敗') +
+            (r.wave ? '@波' + r.wave : r.night ? '@夜' + r.night : '@節點' + r.cleared) +
+            ' 剩' +
+            r.hearts +
+            '心 同畫面最多' +
+            r.maxOn,
+        );
+      }
+      console.log('  ' + name + '：' + notes.join('｜'));
+      report('play: ' + name + ' 跑 ' + n + ' 局沒有卡住', stuck === 0, '自動玩家勝 ' + wins + '/' + n + '（僅供版本間比較）');
+    }
+    report('play: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
+    await p.context().close();
+  },
+};
+(async () => {
+  const groups = {
+      all: Object.keys(SUITES),
+      quick: ['quality', 'smoke', 'stages', 'editor', 'audio', 'perf'],
+      play: ['weapons', 'play'],
+    },
+    list = groups[which] || [which];
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  for (const s of list) {
+    if (!SUITES[s]) {
+      console.log('沒有這個項目：' + s);
+      failed++;
+      continue;
+    }
+    console.log('== ' + s + ' ==');
+    try {
+      await SUITES[s](browser);
+    } catch (e) {
+      report(s + ': 執行中斷', false, e.message.split('\n')[0]);
+    }
+  }
+  await browser.close();
+  console.log('\n' + results.filter(r => r[1]).length + ' 項通過，' + failed + ' 項失敗');
+  process.exit(failed ? 1 : 0);
+})();

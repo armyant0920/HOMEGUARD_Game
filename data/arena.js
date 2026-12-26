@@ -1,0 +1,218 @@
+/* 群戰模式資料表：單一房間、怪物有真實位置（左右 u：-1..1、遠近 z：0 遠 .. 1 貼臉）。 */
+window.HG_DATA=window.HG_DATA||{};
+HG_DATA.arena={
+  hearts:6,atkZ:0.9,maxAlive:16,waveHeal:1,   // waveHeal＝每清完一波回幾心
+  /* 武器：dmg 傷害｜rate 射擊間隔｜mag 彈匣｜reload 裝填秒數（shell:true＝一發一發裝）｜reserve 備彈(-1 無限)
+     knock 擊退（z 單位）｜stun 硬直秒數｜crit 爆頭倍率｜radius 範圍（畫面像素，散彈）｜near 貼臉加成：傷害與擊退從 [遠,近] 內插
+     pierce 貫穿｜slow 每發緩速｜heat 連射擴散上限(px) */
+  weapons:{
+    pistol :{name:'手槍',  dmg:2.3,rate:0.16, mag:12,reload:0.9, reserve:-1, knock:0.035,stun:0.14,crit:2.2,kick:0.5},
+    shotgun:{name:'散彈槍',pellets:8,dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:30,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],   // nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿
+      kick:1.6,gib:true},
+    smg    :{name:'衝鋒槍',dmg:2.1,rate:0.085,mag:36,reload:0.95, reserve:216,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
+    magnum :{name:'麥格農',pierce:3,dmg:13,  rate:0.5,  mag:6, reload:1.5, reserve:36, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
+       knock:0.15,stun:0.4, crit:2.0,kick:1.25},
+  },
+  weaponOrder:['pistol','shotgun','smg','magnum'],
+  /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
+     dark＝黑暗（場景本來就暗、停電、熄燈）時：spd 怪的速度倍率；blind＝準心不再變色提示打不打得到 */
+  holster:1.8,
+  dark:{spd:1.3,blind:true,black:0.97,torch:50,litSpd:0.8,litPoise:1.5},   // litSpd / litPoise＝被別人的手電筒照到的怪：速度倍率、硬直累積倍率   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
+  crashRush:{n:5,gap:0.5,kinds:['shambler','shambler','runner','crawler']},   // 車撞破牆之後，從破口湧進來的那一群
+  shove:{cd:3,minZ:0.68,knock:0.3,stun:0.75,dmg:1},
+  /* 怪隨進度變硬：waveHp＝群戰每過一波血量多這麼多（比例）；守家與路線各自在開場時給倍率（enc.hpMul）
+     heavyHit＝蓄力重擊：巨怪與菁英每 every 秒在遠處停下來蓄力 wind 秒，身上亮出一個要害（頭、手或腳）。
+       蓄力期間打中那個部位累積到牠血量上限的 need 就破招（硬直 stagger 秒）；沒破掉就隔空重擊，扣 dmg 心。minZ＝離多近才會發動 */
+  scaling:{waveHp:0.1},
+  heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3},
+  /* 飛過來可以打下來的東西。dur＝飛行秒數｜r＝判定半徑｜size＝飛到臉上時至少多大｜grow＝至少放大幾倍｜spread＝落點左右偏多少（畫面像素）
+     acid 吐酸者的酸液｜spike 掩體射手的骨刺｜rock 巨口與巨怪丟的石塊（要打 hp 下） */
+  projectiles:{acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
+  /* 攜帶式砲塔（C）：放在準心指的地上，自己射最近的怪。ammo 發打完就報廢；也會被怪打壞。start＝開局帶幾座 */
+  deploy:{start:1,max:3,ammo:36,rate:0.55,dmg:3},
+  /* 手榴彈（V）：丟到準心的位置，fuse 秒後爆炸。離自己太近也會被炸到 */
+  /* 閃光彈（F／右鍵）：全場的怪暈 t 秒，並把場景照亮 light 秒｜冰霜彈（B）：丟到準心，範圍內結冰 t 秒｜草藥（N）：回 heal 心 */
+  flash:{start:2,max:4,t:3,light:5},
+  frost:{start:0,max:3,ru:0.36,rz:0.28,t:3.5},
+  herb:{start:1,max:3,heal:2},
+  grenade:{start:1,max:4,fuse:0.9,boom:{ru:0.36,rz:0.28,dmg:24}},
+  /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
+     green＝這些怪種流綠色的血 */
+  gore:{corpseStay:9,pool:1.7,maxCorpses:14,green:['spitter','bloater','crawler']},
+  molotov:{start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
+  /* 怪物：hp｜spd 每秒前進的 z｜dmg 攻擊扣幾心｜kb 擊退抗性(1 正常)｜hw/h 判定框(造型像素，半寬/高)｜score */
+  monsters:{
+    shambler:{name:'遊蕩者',hp:10,spd:0.09, dmg:1,kb:1,  hw:9, h:52,score:10,scrap:1},
+    runner  :{ambush:0.5,name:'衝刺者',hp:5, spd:0.2,  dmg:1,kb:1.3,hw:7, h:54,score:15,scrap:1,leapZ:0.5,zig:0.5,leapWind:0.45,leapTime:0.6},   // leapWind＝起跳前蹲下蓄力的秒數；leapTime＝滯空秒數
+    crawler :{name:'爬行者',hp:3, spd:0.27, dmg:0.5,kb:1.4,hw:15,h:16,score:8,scrap:0.5},
+    spitter :{name:'吐酸者',hp:9, spd:0.075,dmg:1,kb:1,  hw:9, h:56,score:20,scrap:2,holdZ:0.4,spitEvery:4.2},
+    bloater :{name:'膨脹者',hp:12,spd:0.06, dmg:2,kb:0.6,hw:17,h:50,score:20,scrap:2,boom:{ru:0.34,rz:0.2,dmg:9}},
+    brute   :{throwEvery:10,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
+    /* 爬牆者：從窗戶爬上牆、沿天花板倒掛著過來，到頭頂才落下。在天花板上被打中會摔下來。ceilSpd＝天花板上的前進速度；dropAt＝爬到多近才落下 */
+    climber :{name:'爬牆者',hp:7, spd:0.1,  dmg:0.5,kb:1.2,hw:15,h:16,score:25,scrap:2,ceilSpd:0.21,dropAt:0.74},
+    /* 掩體射手：躲到掩體後面，探頭射骨刺（很快、很難擊落）。只有探頭時打得到，或用貫穿武器、燒牠、打爛掩體 */
+    sniper  :{name:'掩體射手',hp:8,spd:0.13,dmg:1,kb:1,  hw:8, h:54,score:30,scrap:2,holdZ:0.34,hide:[1.6,2.6],peek:1.5},
+    /* 巢母的身體部位：打任何一個都扣共同血條（見 hive） */
+    tentacle:{name:'觸手',hp:16,spd:0,dmg:1,kb:0,hw:9, h:64,score:30,scrap:0,part:true},
+    spike   :{name:'尖刺',hp:9, spd:0,dmg:1,kb:0,hw:14,h:30,score:20,scrap:0,part:true},
+    core    :{name:'巢母之眼',hp:9999,spd:0,dmg:0,kb:0,hw:40,h:84,score:800,scrap:0,part:true},
+    nest    :{name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
+    boss    :{name:'巨口',  hp:210,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:3},
+  },
+  /* 波次：events＝{t 秒, at 入口(door/winL/winR/vent), k 怪種, n 數量, gap 間隔}；fx：'shatter' 兩扇窗同時破、'dark' 熄燈 */
+  waves:[
+    {name:'第一波 · 破門',      events:[{t:1,at:'door',k:'shambler',n:6,gap:1.0},{t:6,at:'winL',k:'shambler',n:4,gap:0.9},{t:9,at:'winR',k:'shambler',n:3,gap:0.9}]},
+    {name:'第二波 · 牠們會跑',  events:[{t:1,at:'door',k:'shambler',n:8,gap:0.75},{t:3,at:'winR',k:'runner',n:4,gap:1.1},{t:8,at:'winL',k:'runner',n:4,gap:1.0},{t:10,at:'door',k:'shambler',n:5,gap:0.7}]},
+    {name:'第三波 · 三面夾擊',  fx:'shatter',events:[{t:1.5,at:'winL',k:'shambler',n:5,gap:1.0},{t:1.5,at:'winR',k:'shambler',n:5,gap:1.0},{t:7,at:'vent',k:'crawler',n:7,gap:0.45},{t:10,at:'door',k:'spitter',n:2,gap:2.5},{t:12,at:'door',k:'shambler',n:6,gap:0.8}]},
+    {name:'第四波 · 熄燈',      fx:'dark',events:[{t:2,at:'door',k:'shambler',n:8,gap:0.75},{t:4,at:'winL',k:'runner',n:4,gap:0.9},{t:7,at:'door',k:'bloater',n:3,gap:2.5},{t:9,at:'vent',k:'crawler',n:7,gap:0.45},{t:12,at:'winR',k:'runner',n:4,gap:0.8},{t:14,at:'winL',k:'shambler',n:5,gap:0.6}]},
+    {name:'第五波 · 大傢伙',    events:[{t:1,at:'door',k:'shambler',n:8,gap:0.65},{t:5,at:'door',k:'brute',n:1,gap:1},{t:6,at:'winL',k:'spitter',n:1,gap:1},{t:7,at:'winR',k:'spitter',n:1,gap:1},{t:10,at:'vent',k:'crawler',n:8,gap:0.35},{t:12,at:'winL',k:'runner',n:4,gap:0.8},{t:13,at:'door',k:'shambler',n:8,gap:0.6}]},
+    {name:'第六波 · 全部一起',  fx:'shatter',events:[{t:1,at:'door',k:'shambler',n:10,gap:0.6},{t:2,at:'winL',k:'runner',n:5,gap:0.8},{t:3,at:'winR',k:'bloater',n:3,gap:2.2},{t:7,at:'door',k:'brute',n:2,gap:7},{t:9,at:'vent',k:'crawler',n:10,gap:0.35},{t:12,at:'winR',k:'spitter',n:2,gap:2},{t:15,at:'winL',k:'shambler',n:8,gap:0.55},{t:17,at:'door',k:'bloater',n:2,gap:2}]},
+    {name:'BOSS · 巨口',boss:true,fx:'dark',events:[{t:2,at:'door',k:'boss',n:1,gap:1}]},
+  ],
+  /* 巨型 BOSS「巢母」：整個房間都是牠的身體。觸手、尖刺、眼睛共用一條血。
+     眼睛平常閉著（傷害 ×closedMul）；每打斷 stunEvery 根觸手，牠會痛得睜眼 stun 秒（傷害 ×openMul）。 */
+  hive:{hp:420,closedMul:0.12,openMul:1.6,stunEvery:4,stun:5,tentacles:[3,5],tentacleEvery:[3.2,2.0],spikeEvery:[6.5,4],addEvery:9},
+  /* 場景物件：cover 掩體（可打爛）｜barrel 油桶（打爆：範圍傷害＋留下火）｜crate 物資箱（搜索目標）｜gen 發電機（護衛目標，怪會去打它） */
+  props:{exit:{hp:420,hw:25,h:88},cover:{hp:40,hw:27,h:24,cover:true},pew:{hp:55,hw:34,h:30,cover:true},rack:{hp:30,hw:22,h:50,cover:true},ext:{hp:1,hw:5,h:26,freeze:{ru:0.36,rz:0.28,t:3.5}},
+    sandbag:{hp:70,hw:30,h:13,block:0.22},turret:{hp:16,hw:9,h:24,block:0.1},locker:{hp:45,hw:12,h:42,shelter:true},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30},lamp:{hp:1,hw:8,h:14,hang:true,light:95,boom:{ru:0.3,rz:0.22,dmg:12,fire:4}}},
+  /* 室內工事（守家白天佈置）：block＝擋路的半寬（u）。走到它前面的怪要嘛拆它（blockDmg 每下的傷害），要嘛繞到旁邊
+     sandbag 沙包｜turret 室內砲塔（會被打壞）｜locker 躲藏櫃（shelter：倖存者可以躲進去，怪要先打爛櫃子）
+     blocking：detour＝各怪種遇到擋路的東西時選擇繞路的機率（其餘會停下來拆）；every＝幾秒打一下；dmg＝每下傷害（kindMul 倍率） */
+  blocking:{detour:{runner:0.9,crawler:0.8,shambler:0.5,spitter:0.6,sniper:1,climber:0.9,bloater:0.3,brute:0},every:0.9,dmg:5,kindMul:{brute:4,bloater:2}},
+  /* cover（翻倒的桌子）、pew（長椅）、rack（貨架）＝掩體：掩體射手躲在後面探頭，衝刺者會先躲著再撲出來（cover:true）
+     ext＝滅火器：射爆後範圍內的怪結冰 t 秒，不能動、也不會攻擊
+     lamp＝吊在天花板的油燈：掛著時照亮周圍（light＝半徑），射下來砸到的範圍受傷並燒 fire 秒，之後那裡就沒有光了
+     （以下舊說明）lamp＝吊在天花板的油燈：射它會砸下來，砸到的範圍受傷並起火（hang＝掛在空中，位置的 u、z 是它正下方的地面）
+     twists＝波次異變：群戰第 3 波起、路線較深的節點，每波有機率抽一個。chance＝各模式的機率
+       blackout 停電｜fog 濃霧（遠處的怪看不清楚）｜frenzy 狂暴（怪更快 spd 倍，分數 score 倍）
+     arenaScenes＝群戰一局會經過幾個場景（每 2 波換一個） */
+  twists:{chance:{arena:0.5,route:0.25},kinds:{blackout:{name:'停電',desc:'燈全滅了'},fog:{name:'濃霧',desc:'遠處的怪看不清楚'},frenzy:{name:'狂暴',desc:'怪物更快 · 分數加倍',spd:1.25,score:2}}},
+  arenaScenes:3,
+  /* 關卡中的補給來源。
+     bird：不時飛過畫面的烏鴉（中立），射中會掉東西。every＝間隔秒數範圍；speed＝橫越速度(px/s)
+     breaks：牆上可以打破的裝飾（位置由場景的 decor 決定），chance＝打破後掉東西的機率
+     loot：掉落權重（molotov 汽油彈、ammo 備彈回滿、heal 回 1 心〔受傷時才會出〕、scrap 零件）；dropKinds＝這些怪死掉必掉 */
+  bird:{every:[9,15],speed:[150,210],r:13,ratChance:0.4,ratSpeed:[70,110]},   // ratChance＝這次出來的是沿牆腳跑的老鼠（不是烏鴉）的機率
+  breaks:{chance:0.5},
+  loot:{molotov:50,grenade:28,flash:30,frost:18,herb:14,turret:9,part:4,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
+  /* 不是清光怪的過關條件：怪會無限來（endless），達成目標後剩下的怪會退走。
+     survive 撐過 time 秒｜breakout 打爛封住出口的木板｜hunt 殺掉首領（leader：依深度選的怪種與血量倍率） */
+  /* pulse＝突圍時怪一陣一陣來：surge 秒湧入、lull 秒空檔（空檔時不出怪，讓你打木板） */
+  pulse:{surge:9,lull:6},
+  goals:{survive:{time:[40,6]},hunt:{appear:5,hpMul:5,deep:{from:4,kind:'brute',hpMul:2.2},kind:'spitter'},endlessRate:[1.5,0.11]},   // endlessRate＝每 1 成本隔幾秒＝[0]-[1]×排數
+  /* 菁英詞綴（路線的菁英節點）：血量 ×hpMul、零件 ×scrapMul */
+  elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫',eater:'啃屍',shade:'暗影'},
+    /* 新詞綴的數值。commander：ru/rz 範圍內的其他怪速度 ×spd、受到的傷害 ×dmg
+       shield：正面傷害 ×block（貫穿、爆炸、火焰、牠出手的瞬間不受影響）
+       grabber：抓住玩家 hold 秒，這段時間不能開槍，推擊(F)可以掙脫；沒掙脫就扣 dmg 心
+       screamer：停在 holdZ 不靠近，每 every 秒叫來 n 隻 kind
+       eater 啃屍者：一開始只是血多、走得慢（spd）。牠會去吃地上的屍體，每吃一具（time 秒）就長大：血量上限 ×hp、體型 +size、速度 ×grow；
+             吃到第 dmgAt 具起攻擊多扣 1 心，最多長 max 次。火可以把屍體燒掉 */
+    /* shade 暗影：只在有燈光系統的模式出現。在黑暗裡受到的傷害 ×dark；被燈或閃光彈照到時每秒燒掉 burn 比例的血 */
+    shade:{dark:0.2,burn:0.12,hpMul:1.5},
+    commander:{ru:0.5,rz:0.3,spd:1.3,dmg:0.6},shield:{block:0.1},grabber:{hold:2.2,dmg:2},screamer:{holdZ:0.3,every:4.5,n:2,kind:'crawler'},eater:{spd:0.8,time:2.4,hp:1.5,size:0.22,grow:1.12,dmgAt:2,max:4}},
+  /* 場景主題：各地點的配色、入口、有沒有燈、擺哪些物件。props＝[種類,u,z] */
+  /* 場景。可以用 editor.html 的「場景」分頁用拖的編輯。
+     wall(5 色，由暗到亮) / wains 腰牆(3) / floor(4) / rug 地毯(2 色，null＝沒有) / curtain 窗簾
+     wallStyle：paper 壁紙｜brick 磚｜tile 磁磚｜concrete 水泥　　floorStyle：wood 木板｜tile 棋盤磁磚｜concrete 水泥
+     dark：0–1，這個場景本來就多暗
+     ents：入口。type 與位置的意義見 js/stage.js 的 ENT_TYPES；開在後牆的用 x（畫面像素 0–480），開在房間中間的用 u(-1..1)、z(0 遠..1 近)
+           door 門｜window 窗｜vent 通風口｜hatch 地板暗門｜hole 天花板破洞｜side 側門（side:-1 左、1 右）
+           shutter 鐵捲門｜elevator 電梯（怪一批一批到）｜train 列車車門（整列車同時開門）｜crash 進場一陣子後被車撞破的牆
+     windowStyle:'stained'＝窗戶畫成彩繪玻璃
+     decor：牆上的裝飾 [種類, 左邊緣 x]（種類見 js/stage.js 的 DECOR_TYPES）；畫、畫框、掛鐘、海報可以打破掉補給
+     props：場上的物件 [種類, u, z]（cover 翻倒的桌子、pew 長椅、rack 貨架、barrel 油桶、ext 滅火器、lamp 吊燈）
+     reserved：保留給特定模式（守家的三個房間），不會被路線與群戰隨機抽到 */
+  stages:{
+    h_living :{name:'客廳',reserved:true,wall:['#171b2a','#1c2134','#20263a','#252c44','#2c3550'],wains:['#2a2430','#4a4050','#241f2a'],floor:['#2a1f1c','#33261f','#3b2c23','#443227'],rug:['#3a1620','#4e1e2a'],curtain:'#4a1c26',wallStyle:'paper',floorStyle:'wood',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349}],decor:[['shelf',16],['cabinet',396],['picture',160],['frame',274],['clock',377]],props:[['cover',-0.5,0.36]]},
+    h_bed    :{name:'臥室',reserved:true,wall:['#1c1626','#221a2e','#281f36','#30263f','#3e3050'],wains:['#2a2230','#4a3c52','#221c28'],floor:['#241c22','#2c2229','#342930','#3d3038'],rug:['#2a1a3a','#3a2650'],curtain:'#3a2a5a',wallStyle:'paper',floorStyle:'wood',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'vent',type:'vent',x:297}],decor:[['shelf',16],['shelf',318],['cabinet',396],['picture',160],['frame',274]],props:[]},
+    h_kitchen:{name:'廚房',reserved:true,wall:['#141c1a','#19231f','#1e2a25','#24322c','#2e4038'],wains:['#222a26','#3c4a42','#1c2420'],floor:['#1c2220','#232a27','#2a322e','#313a35'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'vent',type:'vent',x:297}],decor:[['shelf',96],['cabinet',396],['picture',160],['clock',377]],props:[['barrel',0.55,0.5]]},
+    house    :{name:'民宅',wall:['#171b2a','#1c2134','#20263a','#252c44','#2c3550'],wains:['#2a2430','#4a4050','#241f2a'],floor:['#2a1f1c','#33261f','#3b2c23','#443227'],rug:['#3a1620','#4e1e2a'],curtain:'#4a1c26',wallStyle:'paper',floorStyle:'wood',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'vent',type:'vent',x:297}],decor:[['shelf',16],['cabinet',396],['picture',160],['frame',274],['clock',377]],props:[['cover',-0.5,0.36],['barrel',0.62,0.5],['lamp',0.2,0.42]]},
+    store    :{name:'便利商店',wall:['#1a1e1c','#20261f','#262d25','#2c352b','#38442f'],wains:['#2c2c26','#4a4a40','#24241e'],floor:['#22241f','#2a2c26','#32342c','#3a3c33'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'shutter',type:'shutter',x:345},{id:'vent',type:'vent',x:180},{id:'sideR',type:'side',side:1,z:0.42}],decor:[['fridge',14],['fridge',72],['magrack',136],['poster',274],['counter',410]],props:[['rack',-0.5,0.36],['rack',0.05,0.44],['rack',0.52,0.36],['ext',0.8,0.3],['lamp',-0.2,0.52]]},
+    gas      :{name:'加油站',wall:['#201a16','#2a2019','#33271d','#3c2e22','#4a3828'],wains:['#2a2622','#4a443c','#221e1a'],floor:['#1e1e20','#252528','#2d2d31','#35353a'],rug:null,curtain:'#5a3a1a',wallStyle:'brick',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'winR',type:'window',x:349},{id:'hatch',type:'hatch',u:-0.42,z:0.44},{id:'crash',type:'crash',x:110}],decor:[['locker',16],['tires',150],['poster',274],['vending',400]],props:[['barrel',-0.55,0.4],['barrel',-0.4,0.5],['barrel',0.6,0.56],['cover',0.3,0.36],['ext',0.85,0.34]]},
+    church   :{name:'教堂',wall:['#19151c','#201a22','#271f29','#2e2531','#3c3040'],wains:['#2a2228','#4a3c44','#221c20'],floor:['#231c1c','#2b2222','#332929','#3c3030'],rug:['#3a1014','#521820'],curtain:'#3a1a3a',wallStyle:'paper',floorStyle:'wood',windowStyle:'stained',dark:0.55,ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'hole',type:'hole',u:0.3,z:0.4}],decor:[['candles',36],['candles',70],['statue',166],['cross',278],['altar',396]],props:[['pew',-0.45,0.3],['pew',0.45,0.3],['pew',-0.5,0.48],['pew',0.5,0.48],['lamp',-0.3,0.45],['lamp',0.0,0.3]]},
+    basement :{name:'地下室',wall:['#121416','#17191c','#1c1f22','#22262a','#2a3036'],wains:['#1c1e20','#34383c','#16181a'],floor:['#18191b','#1e2022','#242629','#2a2d30'],rug:null,curtain:'#22262a',wallStyle:'brick',floorStyle:'concrete',dark:0.85,ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'vent2',type:'vent',x:140},{id:'hatch',type:'hatch',u:0.35,z:0.5}],decor:[['pipes',20],['boiler',160],['crates',330],['locker',400]],props:[['barrel',0.5,0.45],['cover',-0.4,0.4],['sandbag',0.0,0.52],['ext',-0.8,0.32],['lamp',-0.5,0.5]]},
+    warehouse:{name:'倉庫',wall:['#15171a','#1b1e22','#21252a','#282d33','#343a42'],wains:['#22262a','#3c424a','#1a1d20'],floor:['#1a1b1d','#202224','#27292c','#2e3134'],rug:null,curtain:'#2a3038',wallStyle:'concrete',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'sideL',type:'side',side:-1,z:0.38},{id:'sideR',type:'side',side:1,z:0.5},{id:'hole',type:'hole',u:-0.3,z:0.36}],decor:[['crates',40],['locker',110],['pipes',300],['crates',400]],props:[['rack',-0.5,0.4],['cover',0.45,0.34],['sandbag',0.0,0.5],['barrel',0.3,0.42],['barrel',-0.2,0.6],['ext',0.85,0.4],['lamp',0.4,0.5]]},
+    subway   :{name:'地鐵站',wall:['#16201f','#1b2827','#21302f','#283a38','#35504c'],wains:['#20302e','#3a5450','#182422'],floor:['#191c1c','#202424','#282d2d','#303636'],rug:null,curtain:'#2a4440',wallStyle:'tile',floorStyle:'tile',dark:0.3,ents:[{id:'door',type:'door',x:240},{id:'trainL',type:'train',x:100},{id:'trainR',type:'train',x:380},{id:'hatch',type:'hatch',u:0.0,z:0.4},{id:'hatch2',type:'hatch',u:-0.6,z:0.3}],decor:[['mapboard',280],['clock',196]],props:[['pew',0.5,0.36],['pew',-0.5,0.5],['barrel',-0.2,0.6],['ext',0.85,0.3],['lamp',0.3,0.5]]},
+    hospital :{name:'醫院',wall:['#1c2226','#232b30','#2a343a','#323e45','#42525a'],wains:['#283238','#46565e','#1e262a'],floor:['#20262a','#283036','#303a40','#3a454c'],rug:null,curtain:'#3a5a6a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'sideL',type:'side',side:-1,z:0.45},{id:'hole',type:'hole',u:0.45,z:0.42},{id:'vent',type:'vent',x:290},{id:'lift',type:'elevator',x:120}],decor:[['medcab',20],['clock',170],['poster',274],['vending',410]],props:[['cover',-0.3,0.36],['sandbag',0.5,0.5],['ext',-0.85,0.34],['lamp',-0.1,0.5]]},
+  },
+  /* 蟲巢（BOSS）：本體不會動，躲在一群飛蟲後面。飛蟲會擋單發子彈（還會往你的準心聚過來），要用貫穿、散彈或爆炸才打得到本體。
+     size 體型倍率｜z 牠待的位置｜keep＝維持幾隻飛蟲 [滿血時, 快死時]｜hatch 每幾秒補一隻｜dive＝每幾秒派一隻俯衝 [滿血時, 快死時]
+     diveDur 俯衝飛幾秒｜bugDmg 被咬扣幾心｜guard＝準心離本體多近（畫面像素）飛蟲就聚過來擋 */
+  nest:{size:0.8,z:0.2,keep:[8,13],hatch:0.5,dive:[2.2,0.9],diveDur:1.3,bugDmg:0.5,guard:70},
+  nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
+  hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
+  /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。
+     怪少而硬，打哪裡有差：頭＝高傷害｜腳＝變慢，遊蕩者累積到血量的 legBreak 就斷腿（改用爬的，速度 ×crippleSpd）｜手＝打斷牠正要出的那一下，累積到 armBreak 就廢手（之後傷害 ×maimDmg）
+     玩家的血以半顆心為單位，所以怪的 dmg 可以是 0.5
+     scale＝[遠處, 貼臉] 的大小倍率｜maxAlive 同時最多幾隻｜hpMul / hp[怪種]＝血量倍率｜spdMul / spd[怪種]＝速度倍率
+     refill＝每波補多少備彈（比例）｜lootAmmo＝撿到彈藥補多少｜weapons＝覆寫武器數值（手槍子彈有限）
+     limbs.poise[武器][部位]＝這一槍累積多少硬直值，滿 1 就硬直 staggerT 秒並打斷動作；每秒消退 decay。散彈槍依距離從 far 到 near
+     limbs.knock[武器]＝擊退倍率
+     lurk＝潛伏者（這些怪種）：先躲到掩體後面再撲出來；被打到剩 lurkFlee 血以下而且硬直過，就逃出去，lurkBack 秒後從別的入口回來，最多逃 lurkRetreats 次 */
+  heavy:{
+    scale:[1.05,3.6],maxAlive:5,hpMul:4,dropChance:0.16,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
+    hp:{nest:1.6,runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
+    refill:0.1,lootAmmo:0.2,
+    // 手槍子彈無限（但最弱）；其他槍的子彈很少，要省著用、或花零件買
+    startWeapons:['pistol','shotgun'],
+    weapons:{pistol:{rate:0.34,dmg:3.4,mag:12,crit:2.2},shotgun:{reserve:30,dmg:4.4,nearZ:[0.18,0.62]},smg:{reserve:144,dmg:2.1},magnum:{reserve:24,dmg:15}},
+    limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.35,armBreak:0.25,maimDmg:0.5,legKinds:['shambler'],   // maimDmg＝手廢了之後的傷害倍率；legKinds＝哪些怪的腿可以打斷（斷了改用爬的，有專屬造型）
+      
+      poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.4,near:1.8},turret:{torso:0.3}},
+      knock:{pistol:0.2,smg:0.2,magnum:1,shotgun:1}},
+    countMul:0.45,   // 套在群戰、撤離路線的波次上時，每一批的數量倍率
+    houseRate:2.4,   // 套在守家結構上時，出怪間隔的倍率（怪硬很多，所以來得少）
+    lurk:['runner'],lurkFlee:0.7,lurkRetreats:2,lurkBack:[5,9],
+    waves:[
+      {name:'第 1 波 — 腳步聲',events:[{t:1,at:'door',k:'shambler',n:3,gap:4},{t:6,at:'winL',k:'shambler',n:1,gap:1}]},
+      {name:'第 2 波 — 有東西躲著',events:[{t:1,at:'door',k:'shambler',n:4,gap:4},{t:5,at:'winR',k:'runner',n:1,gap:1},{t:12,at:'winL',k:'shambler',n:1,gap:1}]},
+      {name:'第 3 波 — 四面',events:[{t:1,at:'door',k:'shambler',n:4,gap:5},{t:4,at:'vent',k:'crawler',n:3,gap:3},{t:10,at:'winL',k:'spitter',n:1,gap:1},{t:13,at:'winR',k:'runner',n:2,gap:7}]},
+      {name:'第 4 波 — 圍上來',events:[{t:1,at:'door',k:'shambler',n:6,gap:4},{t:5,at:'winL',k:'runner',n:2,gap:8},{t:9,at:'door',k:'bloater',n:1,gap:1},{t:16,at:'winR',k:'sniper',n:1,gap:1},{t:20,at:'vent',k:'crawler',n:2,gap:2}]},
+      {name:'第 5 波 — 最後',events:[{t:1,at:'door',k:'shambler',n:6,gap:4},{t:3,at:'vent',k:'crawler',n:3,gap:4},{t:8,at:'winL',k:'runner',n:3,gap:7},{t:14,at:'door',k:'brute',n:1,gap:1},{t:22,at:'winR',k:'spitter',n:1,gap:1}]},
+    ]},
+  /* 槍枝改裝。每把槍三個插槽（slots），每個插槽裝一個插件；插件只對裝上去的那把槍有效。
+     parts：slot 插槽｜for 能裝在哪些槍上｜fx 效果：
+       dmg / mag / reload / rate / spread / poise / knock＝倍率（rate 越小射得越快；spread 是散彈的擴散範圍）
+       （另有 upgrades：每把槍各自的傷害／彈匣／裝填等級，花零件買）
+       pierce＝多貫穿幾個目標｜pellets＝散彈多幾顆彈丸｜burst＝按一下連發幾發｜far＝散彈遠距離的傷害倍率
+     drop＝菁英怪掉插件的機率｜price＝守家工坊的售價 */
+  mods:{
+    slots:{barrel:'槍管',mag:'彈匣',mech:'機構'},
+    /* 每把槍各自花零件升級（在改裝畫面）。step＝每級的變化（reload 是負的＝變快）｜max 最高幾級｜cost＝[第一級的價錢, 每級乘多少]，每把槍每一項分開算 */
+    upgrades:{dmg:{name:'傷害',step:0.15,max:5},mag:{name:'彈匣',step:0.25,max:4},reload:{name:'裝填',step:-0.12,max:4}},
+    cost:[5,1.6],
+    drop:0.25,price:10,sell:4,
+    /* 買子彈：[一次買幾發, 幾個零件]。手槍不用買 */
+    ammo:{shotgun:[6,3],smg:[36,3],magnum:[6,4]},   // sell＝多的插件拆掉換幾個零件
+    parts:{
+      long   :{name:'長槍管',slot:'barrel',for:['pistol','smg','magnum'],desc:'傷害 +25%',fx:{dmg:1.25}},
+      rifled :{name:'穿甲膛線',slot:'barrel',for:['pistol','smg','magnum'],desc:'多貫穿 1 個目標',fx:{pierce:1}},
+      choke  :{name:'收束器',slot:'barrel',for:['shotgun'],desc:'擴散範圍 -40%、遠距離傷害 ×2',fx:{spread:0.6,far:2}},
+      flare  :{name:'喇叭口',slot:'barrel',for:['shotgun'],desc:'擴散範圍 +50%、彈丸 +4',fx:{spread:1.5,pellets:4}},
+      ext    :{name:'加長彈匣',slot:'mag',for:['pistol','smg','magnum','shotgun'],desc:'彈匣 +50%',fx:{mag:1.5}},
+      drum   :{name:'彈鼓',slot:'mag',for:['smg','shotgun'],desc:'彈匣 ×2、裝填慢 30%',fx:{mag:2,reload:1.3}},
+      quick  :{name:'快拆彈匣',slot:'mag',for:['pistol','smg','magnum'],desc:'裝填時間 -40%',fx:{reload:0.6}},
+      burst  :{name:'三連發',slot:'mech',for:['pistol','magnum'],desc:'按一下連射 3 發',fx:{burst:3}},
+      rapid  :{name:'輕扳機',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'射速 +30%',fx:{rate:0.77}},
+      heavy  :{name:'重型復進簧',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'硬直力 +50%、擊退 +50%',fx:{poise:1.5,knock:1.5}},
+    }},
+  /* 波與波之間三選一 */
+  perks:{
+    shotgun:{name:'散彈槍',desc:'貼臉一群怪時最強：範圍傷害，越近越痛，把怪轟飛。',weapon:'shotgun'},
+    smg    :{name:'衝鋒槍',desc:'高射速、每發緩速。對付成群的快怪。',weapon:'smg'},
+    magnum :{name:'麥格農',desc:'高傷害、貫穿排成一線的所有怪。',weapon:'magnum'},
+    heal   :{name:'急救包',desc:'回復 3 心。'},
+    ammo   :{name:'彈藥箱',desc:'所有武器備彈回滿。'},
+    mag    :{name:'擴充彈匣',desc:'所有武器彈匣 +25%。'},
+    reload :{name:'快手',desc:'裝填時間 -20%。'},
+    dmg    :{name:'空尖彈',desc:'所有武器傷害 +10%。'},
+    crit   :{name:'瞄具',desc:'爆頭倍率 +0.4。'},
+    scrap  :{name:'一箱零件',desc:'零件 +12。到「改裝槍枝」升級某一把槍。'},
+    part   :{name:'槍枝插件',desc:'隨機得到一個插件。到「改裝槍枝」裝在某一把槍上。'},
+    molotov:{name:'汽油彈 ×2',desc:'G 投擲：在地上燒 5 秒，走進去的怪持續受傷。'},
+    shove  :{name:'重推',desc:'F 推擊冷卻 -1 秒、擊退更遠。'},
+    turret :{name:'攜帶式砲塔',desc:'C 放在準心指的地上，自己射最近的怪，子彈打完就報廢。'},
+    holster:{name:'快拔槍套',desc:'收在身上的槍會自己慢慢裝填。子彈打完就換槍。'},
+  },
+};

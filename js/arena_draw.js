@@ -800,6 +800,27 @@ function arenaRender() {
     if (pr.t < 0) continue;
     const pp = aProjPos(pr),
       r = pp.r;
+    if (pr.kind === 'bug') {
+      // 飛蟲：黑色的身體、拍動的翅膀、紅眼；俯衝時才有警示圈
+      const fl = Math.sin(A.t * 50 + pr.ph) > 0 ? 1 : 0.35;
+      if (!pr.orbit) {
+        ax.strokeStyle = pp.k > 0.7 && Math.sin(A.t * 30) > 0 ? '#fff' : '#ff3030';
+        ax.lineWidth = 1;
+        ax.beginPath();
+        ax.arc(pp.x, pp.y, r + lerp(16, 2, pp.k), 0, 6.28);
+        ax.stroke();
+      }
+      ax.fillStyle = 'rgba(200,220,255,' + 0.5 * fl + ')';
+      ax.fillRect(pp.x - r * 1.5, pp.y - r * 0.9, r * 1.2, r * 0.7);
+      ax.fillRect(pp.x + r * 0.3, pp.y - r * 0.9, r * 1.2, r * 0.7);
+      ax.fillStyle = '#0b0a10';
+      ax.fillRect(pp.x - r * 0.6, pp.y - r * 0.5, r * 1.2, r);
+      ax.fillStyle = '#5a3a2a';
+      ax.fillRect(pp.x - r * 0.4, pp.y - r * 0.3, r * 0.8, r * 0.6);
+      ax.fillStyle = '#ff3030';
+      ax.fillRect(pp.x - 1, pp.y - 1, 2, 2);
+      continue;
+    }
     {
       const k = pp.k,
         wr = r + lerp(26, 3, k);
@@ -972,6 +993,18 @@ function aDrawStatus() {
 }
 /* BOSS 血條與當下的提示 */
 function aDrawBossBars() {
+  const nest = A.mons.find(m => m.M.nest && m.st !== 'dead');
+  if (nest) {
+    rect(280, 58, 400, 14, '#200');
+    rect(280, 58, (400 * Math.max(0, nest.hp)) / nest.maxHp, 14, '#b08a3a');
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(280, 58, 400, 14);
+    ctx.textAlign = 'center';
+    ctx.font = '12px monospace';
+    ctx.fillStyle = '#fff';
+    ctx.fillText('蟲巢 — 飛蟲會擋子彈：用貫穿（麥格農）、散彈或爆炸', 480, 69);
+  }
   const boss = A.mons.find(m => m.kind === 'boss' && m.st !== 'dead');
   if (A.hive && A.hive.hp > 0) {
     const h = A.hive;

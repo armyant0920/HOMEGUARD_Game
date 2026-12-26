@@ -177,7 +177,10 @@ function enterNode(nd) {
     type = nd.type === 'repair' ? 'guard' : nd.type;
   if (nd.type === 'boss') {
     const B = ROUTE.bosses[M.bossKind];
-    waves = [genWaves(d, 'search', nd.loc)[0], M.bossKind === 'hive' ? AR.hiveWave : AR.waves[AR.waves.length - 1]];
+    waves = [
+      genWaves(d, 'search', nd.loc)[0],
+      { hive: AR.hiveWave, nest: AR.nestWave }[M.bossKind] || AR.waves[AR.waves.length - 1],
+    ];
     waves[0].name = '前哨';
   } else waves = genWaves(d, nd.type, nd.loc);
   if (nd.dark) for (const w of waves) w.fx = w.fx || 'dark';

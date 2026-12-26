@@ -56,6 +56,7 @@ HG_DATA.arena={
     tentacle:{name:'觸手',hp:16,spd:0,dmg:1,kb:0,hw:9, h:64,score:30,scrap:0,part:true},
     spike   :{name:'尖刺',hp:9, spd:0,dmg:1,kb:0,hw:14,h:30,score:20,scrap:0,part:true},
     core    :{name:'巢母之眼',hp:9999,spd:0,dmg:0,kb:0,hw:40,h:84,score:800,scrap:0,part:true},
+    nest    :{name:'蟲巢',  hp:300,spd:0,dmg:0,kb:0,hw:17,h:50,score:600,scrap:10,nest:true},   // 外形借用膨脹者放大；行為見下面的 nest
     boss    :{name:'巨口',  hp:210,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:3},
   },
   /* 波次：events＝{t 秒, at 入口(door/winL/winR/vent), k 怪種, n 數量, gap 間隔}；fx：'shatter' 兩扇窗同時破、'dark' 熄燈 */
@@ -135,6 +136,11 @@ HG_DATA.arena={
     subway   :{name:'地鐵站',wall:['#16201f','#1b2827','#21302f','#283a38','#35504c'],wains:['#20302e','#3a5450','#182422'],floor:['#191c1c','#202424','#282d2d','#303636'],rug:null,curtain:'#2a4440',wallStyle:'tile',floorStyle:'tile',dark:0.3,ents:[{id:'door',type:'door',x:240},{id:'trainL',type:'train',x:100},{id:'trainR',type:'train',x:380},{id:'hatch',type:'hatch',u:0.0,z:0.4},{id:'hatch2',type:'hatch',u:-0.6,z:0.3}],decor:[['mapboard',280],['clock',196]],props:[['pew',0.5,0.36],['pew',-0.5,0.5],['barrel',-0.2,0.6],['ext',0.85,0.3],['lamp',0.3,0.5]]},
     hospital :{name:'醫院',wall:['#1c2226','#232b30','#2a343a','#323e45','#42525a'],wains:['#283238','#46565e','#1e262a'],floor:['#20262a','#283036','#303a40','#3a454c'],rug:null,curtain:'#3a5a6a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'sideL',type:'side',side:-1,z:0.45},{id:'hole',type:'hole',u:0.45,z:0.42},{id:'vent',type:'vent',x:290},{id:'lift',type:'elevator',x:120}],decor:[['medcab',20],['clock',170],['poster',274],['vending',410]],props:[['cover',-0.3,0.36],['sandbag',0.5,0.5],['ext',-0.85,0.34],['lamp',-0.1,0.5]]},
   },
+  /* 蟲巢（BOSS）：本體不會動，躲在一群飛蟲後面。飛蟲會擋單發子彈（還會往你的準心聚過來），要用貫穿、散彈或爆炸才打得到本體。
+     size 體型倍率｜z 牠待的位置｜keep＝維持幾隻飛蟲 [滿血時, 快死時]｜hatch 每幾秒補一隻｜dive＝每幾秒派一隻俯衝 [滿血時, 快死時]
+     diveDur 俯衝飛幾秒｜bugDmg 被咬扣幾心｜guard＝準心離本體多近（畫面像素）飛蟲就聚過來擋 */
+  nest:{size:1.9,z:0.2,keep:[8,13],hatch:0.5,dive:[2.2,0.9],diveDur:1.3,bugDmg:0.5,guard:70},
+  nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
   /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。
      怪少而硬，打哪裡有差：頭＝高傷害｜腳＝變慢，遊蕩者累積到血量的 legBreak 就斷腿（改用爬的，速度 ×crippleSpd）｜手＝打斷牠正要出的那一下，累積到 armBreak 就廢手（之後傷害 ×maimDmg）
@@ -146,7 +152,7 @@ HG_DATA.arena={
      lurk＝潛伏者（這些怪種）：先躲到掩體後面再撲出來；被打到剩 lurkFlee 血以下而且硬直過，就逃出去，lurkBack 秒後從別的入口回來，最多逃 lurkRetreats 次 */
   heavy:{
     scale:[1.05,3.6],maxAlive:5,hpMul:4,dropChance:0.16,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
-    hp:{runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
+    hp:{nest:1.6,runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
     refill:0.1,lootAmmo:0.2,
     // 手槍子彈無限（但最弱）；其他槍的子彈很少，要省著用、或花零件買
     startWeapons:['pistol','shotgun'],

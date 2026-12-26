@@ -278,9 +278,10 @@ registerMode({
 function arenaStart() {
   aNewRun('arena', Object.assign({}, ARENA_HOOKS, { rules: META.heavy === false ? null : AR.heavy }));
   const waves = AR.waves.slice(),
-    hive = Math.random() < 0.5;
-  if (hive) waves[waves.length - 1] = AR.hiveWave;
-  TL.start('arena', { hearts: A.hearts, boss: hive ? 'hive' : 'maw' });
+    bossKind = aPick(['maw', 'hive', 'nest']),
+    bw = { hive: AR.hiveWave, nest: AR.nestWave }[bossKind];
+  if (bw) waves[waves.length - 1] = bw;
+  TL.start('arena', { hearts: A.hearts, boss: bossKind });
   // 一局經過幾個不同的場景
   const pool = Object.keys(AR.stages).filter(id => !AR.stages[id].reserved),
     stageSeq = [];
@@ -413,7 +414,7 @@ function aSpawn(kind, at) {
 /* 造一隻從入口 at 出現的怪（不放進場上）。stage 省略＝目前的場景；守家替不在場的房間造怪時會指定 */
 function aMkMon(kind, at, stage) {
   const M = AR.monsters[kind],
-    big = kind === 'boss',
+    big = kind === 'boss' || !!M.nest,
     E = aStageEnt(stage || A.stage, at),
     T = ENT_TYPES[E.type],
     pos = aEntPos(E),
@@ -503,6 +504,15 @@ function aMkMon(kind, at, stage) {
   ) {
     m.tg = A.obj.gen;
     m.tu = m.tg.u + rand(-0.14, 0.14);
+  }
+  if (M.nest) {
+    // 蟲巢：直接長在定點，不會動
+    m.size = AR.nest.size;
+    m.st = 'walk';
+    m.z = AR.nest.z;
+    m.u = m.tu = clamp(m.u, -0.3, 0.3);
+    m.bugT = 0;
+    m.diveT = 3;
   }
   return m;
 }
@@ -640,6 +650,7 @@ function aKill(m, o) {
     m.cover = null;
   }
   if (m.M.boom) m.boomT = 0.14;
+  if (m.M.nest) for (const p of A.projs) if (p.kind === 'bug') p.dead = true; // 蟲巢死了，飛蟲跟著掉
   if (m.elite && Math.random() < AR.mods.drop) aGivePart(p.x, p.y - m.M.h * p.s - 18); // 菁英怪掉插件
   const drop = A.rules && A.rules.dropChance && !m.M.part && Math.random() < A.rules.dropChance;
   if (drop || m.elite || m.leader || AR.loot.dropKinds.indexOf(m.kind) >= 0) aLoot(p.x, p.y - m.M.h * p.s * 0.6);
@@ -669,7 +680,14 @@ function aFreezeAt(u, z, F) {
   aDebris(p.x, p.y - 12 * p.s, 26, p.y, ['#e8f6ff', '#bfe8ff', '#8ac8f0']);
   sfx.crack();
   for (const m of A.mons)
-    if (m.st !== 'dead' && m.kind !== 'boss' && !m.M.part && Math.abs(m.u - u) <= F.ru && Math.abs(m.z - z) <= F.rz) {
+    if (
+      m.st !== 'dead' &&
+      m.kind !== 'boss' &&
+      !m.M.nest &&
+      !m.M.part &&
+      Math.abs(m.u - u) <= F.ru &&
+      Math.abs(m.z - z) <= F.rz
+    ) {
       m.frozen = F.t;
       if (m.st === 'windup' || m.st === 'lwind' || m.st === 'c_wind' || m.st === 'spit') m.st = 'walk'; // 蓄力被打斷
     }
@@ -1379,7 +1397,7 @@ function aFlash() {
     n++;
     if (m.st === 'ceil' || m.st === 'wallup' || m.st === 'c_wind' || m.st === 'b_wind')
       aHit(m, 0.5, { w: 'flash', stun: 1, knock: 0.4, raw: true });
-    if (m.kind !== 'boss' && !m.M.part) {
+    if (m.kind !== 'boss' && !m.M.nest && !m.M.part) {
       m.frozen = Math.max(m.frozen, AR.flash.t);
       if (m.st === 'windup' || m.st === 'lwind' || m.st === 'spit') m.st = 'walk';
     }
@@ -1436,8 +1454,9 @@ function aThrowGrenade() {
   TL.ev('throw', { k: 'grenade', u: +g.u.toFixed(2), z: +g.z.toFixed(2) });
 }
 function aProjPos(pr) {
+  if (pr.orbit) return { x: pr.x, y: pr.y, r: pr.r, sc: 1, k: 0 }; // 繞著蟲巢飛的飛蟲
   const k = clamp(pr.t / pr.dur, 0, 1),
-    x = lerp(pr.x0, pr.x1, k),
+    x = lerp(pr.x0, pr.x1, k) + (pr.kind === 'bug' ? Math.sin(k * 15 + pr.ph) * 22 * (1 - k) : 0), // 飛蟲俯衝時左右亂晃
     y = lerp(pr.y0, pr.y1, k) - Math.sin(k * Math.PI) * pr.arc,
     sc = lerp(pr.s0, pr.s1, k * k);
   return { x, y, r: pr.r * sc, sc, k };
@@ -2418,6 +2437,7 @@ function aUpdMonsters(dt) {
     }
     if (m.M.part) aPart(m, dt);
     else if (m.kind === 'boss' && m.st !== 'enter') aBoss(m, dt);
+    else if (m.M.nest) aNest(m, dt);
     else if (m.frozen > 0)
       m.frozen -= dt; // 結冰：站在原地
     else if (!aHeavy(m, dt) && !aEat(m, dt)) {
@@ -2480,10 +2500,74 @@ function aUpdCrowd(dt) {
     }
   }
 }
+/* 蟲巢：維持一群繞著牠飛的飛蟲（會往準心聚過來擋子彈），每隔一陣子派一隻俯衝咬人 */
+function aNest(m, dt) {
+  const N = AR.nest,
+    k = 1 - m.hp / m.maxHp,
+    q = aPos(m),
+    cx = q.x,
+    cy = q.y - m.M.h * q.s * 0.55,
+    mo = aMouse(),
+    guard = Math.hypot(mo.x - cx, mo.y - cy) < N.guard,
+    orb = A.projs.filter(p => p.orbit && !p.dead);
+  if (m.st !== 'walk') {
+    m.t -= dt; // 被打到硬直：很快恢復，不會被推走
+    if (m.t <= 0) m.st = 'walk';
+  }
+  for (const b of orb) {
+    b.a += dt * b.w;
+    const ox = cx + Math.cos(b.a * b.fx + b.ph) * b.rx,
+      oy = cy + Math.sin(b.a * b.fy) * b.ry,
+      g = guard && b.guard ? 0.7 : 0; // 準心靠近本體：一部分飛蟲擠到準心前面
+    b.x += (lerp(ox, mo.x + Math.cos(b.ph + b.a * 3) * 9, g) - b.x) * Math.min(1, dt * 9);
+    b.y += (lerp(oy, mo.y + Math.sin(b.ph + b.a * 3) * 7, g) - b.y) * Math.min(1, dt * 9);
+  }
+  m.bugT -= dt;
+  if (m.bugT <= 0 && orb.length < lerp(N.keep[0], N.keep[1], k)) {
+    m.bugT = N.hatch;
+    A.projs.push({
+      kind: 'bug',
+      orbit: true,
+      guard: Math.random() < 0.8,
+      x: cx,
+      y: cy,
+      a: rand(0, 6),
+      w: rand(1.6, 3),
+      fx: rand(0.7, 1.4),
+      fy: rand(0.8, 1.7),
+      ph: rand(0, 6.28),
+      rx: rand(18, 64) * q.s,
+      ry: rand(10, 40) * q.s,
+      r: 5,
+      hp: 1,
+      dmg: N.bugDmg,
+      by: 'bug',
+      t: 0,
+      dur: N.diveDur,
+      arc: 0,
+      s0: 1,
+      s1: 2.6,
+    });
+  }
+  m.diveT -= dt;
+  if (m.diveT <= 0 && orb.length) {
+    m.diveT = lerp(N.dive[0], N.dive[1], k);
+    const b = aPick(orb);
+    b.orbit = false;
+    b.x0 = b.x;
+    b.y0 = b.y;
+    b.x1 = 240 + rand(-50, 50);
+    b.y1 = 232;
+    b.arc = rand(-24, 30);
+    b.t = 0;
+    sfxAtA(m, 'spit');
+  }
+}
 /* 酸液、石塊、骨刺：到達就打中玩家 */
 function aUpdProjectiles(dt) {
   for (let i = A.projs.length - 1; i >= 0; i--) {
     const pr = A.projs[i];
+    if (pr.orbit && !pr.dead) continue; // 還在繞圈的飛蟲由蟲巢管（aNest）
     pr.t += dt;
     if (pr.dead) {
       A.projs.splice(i, 1);

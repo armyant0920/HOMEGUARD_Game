@@ -1340,6 +1340,7 @@ const ASPR = {};
     ASPR.runner = buildHumanoid('runner', 76, 84);
     ASPR.spitter = buildHumanoid('spitter', 76, 84);
     ASPR.bloater = buildHumanoid('bloater', 84, 84);
+    ASPR.nest = ASPR.bloater; // 蟲巢：借用膨脹者的外形放大
     ASPR.brute = buildHumanoid('brute', 132, 112);
     ASPR.crawler = buildCrawler();
     ASPR.boss = buildBoss();

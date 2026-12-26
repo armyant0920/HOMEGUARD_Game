@@ -967,7 +967,7 @@ function aDrawActionBar() {
   ctx.fillText('V 手榴彈 ×' + A.grenade, hx + 112, 524);
   if (!A.ui.actionX) {
     ctx.fillStyle = A.kits > 0 ? '#7fe0c0' : '#566';
-    ctx.fillText('C 砲塔 ×' + A.kits, hx + 112, 504);
+    ctx.fillText('C 砲塔 ×' + A.kits, hx, 484);
   }
   if (!A.ui.actionX) {
     ctx.fillStyle = '#667';

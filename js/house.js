@@ -114,7 +114,7 @@ function houseStart(hooks) {
         locker: false,
         turProp: null, // 今晚房間裡的那座砲塔
         barrels: 0,
-        lamps: [false, i === 1, false], // 開局全暗，只亮正面中間那一盞；之後每晚沿用你上一晚的配置（T 開關）
+        lamps: [i === 1, i === 1, i === 1], // 每個方向一個開關（三盞一起）。開局只亮正面；之後每晚沿用上一晚的配置
         turT: 1,
         store: null,
         ents: AR.stages[r.stage].ents
@@ -763,11 +763,31 @@ function houseDown(button, mx, my) {
   if (button === 0 && my >= 484 && mx >= W - 250) {
     const i = Math.floor((mx - (W - 250)) / 82);
     if (i >= 0 && i < HS.rooms.length) {
+      if (mx - (W - 250) - i * 82 >= 50 && my < 484 + 20) {
+        hToggleLight(HS.rooms[i]); // 點小地圖右上角的燈號：開關那個方向的燈，不用轉過去
+        return true;
+      }
       houseGo(i);
       return true;
     }
   }
   return false;
+}
+/* 開關一個方向的燈（三盞一起） */
+function hToggleLight(r) {
+  if (!hPow(r)) {
+    sfx.empty();
+    A.banner = HS.outT > 0 ? '停電中' : '沒電了';
+    A.bannerT = 1;
+    return;
+  }
+  const on = !r.lamps[0];
+  r.lamps = [on, on, on];
+  sfx.toggle();
+  A.banner = r.name.split(' · ')[1] + (on ? '：開燈' : '：關燈');
+  A.bannerSub = on ? '砲塔會開火、怪變慢、怕光的怪不來（每秒耗電 ' + AR_H.power.light + '）' : '省電，但砲塔看不到、怪比較快';
+  A.bannerT = 1.5;
+  TL.ev('light', { room: r.i, on });
 }
 /* 設備開關、同伴指令：快捷鍵和面板上的按鈕共用 */
 const hHasDev = dk => (dk !== 'flood' || HS.hasFlood) && (dk !== 'fence' || hEnts().some(e => e.elec));
@@ -830,17 +850,7 @@ function houseKey(e, k) {
     return true;
   }
   if (k === 't') {
-    const r = HS.rooms[HS.cur];
-    if (!hPow(r)) {
-      sfx.empty();
-      A.banner = HS.outT > 0 ? '停電中' : '沒電了';
-      A.bannerT = 1;
-    } else {
-      const i = clamp(Math.floor((aMouse().x / LW) * 3), 0, 2); // 準心在畫面的左、中、右哪一段，就開關那一盞
-      r.lamps[i] = !r.lamps[i];
-      sfx.toggle();
-      TL.ev('light', { room: r.i, lamp: i, on: r.lamps[i] });
-    }
+    hToggleLight(HS.rooms[HS.cur]);
     return true;
   }
   return false;
@@ -1098,13 +1108,20 @@ function houseHUD() {
     ctx.textAlign = 'left';
     ctx.fillStyle = hLit(r) ? '#cde' : '#667';
     ctx.fillText(r.name.split(' · ')[1], x + 4, y + 13);
-    for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = hPow(r) && r.lamps[i] ? '#ffe060' : '#333a4a'; // 三盞燈的開關狀態
-      ctx.fillRect(x + 36 + i * 5, y + 4, 4, 4);
+    {
+      // 右上角：這個方向的燈（可以點）
+      const on = hPow(r) && r.lamps[0];
+      ctx.fillStyle = on ? '#3a3410' : '#12151c';
+      ctx.fillRect(x + 52, y + 2, 24, 16);
+      ctx.strokeStyle = on ? '#ffe060' : '#556';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 52.5, y + 2.5, 24, 16);
+      ctx.fillStyle = on ? '#ffe060' : '#667';
+      ctx.fillText(on ? '燈開' : '燈關', x + 53, y + 14);
     }
     if (r.turret) {
       ctx.fillStyle = r.turHp > 0 ? '#7fe0c0' : '#ff5040';
-      ctx.fillText(r.turHp > 0 ? '砲' + r.turret : '砲壞', x + 50, y + 13);
+      ctx.fillText(r.turHp > 0 ? '砲' + r.turret : '砲壞', x + 28, y + 13);
     }
     ctx.fillStyle = r.sv.dead ? '#533' : r.sv.safe ? '#9cff7a' : '#ffb0a0'; // 綠＝躲好了，正在發揮專長
     ctx.fillText(r.sv.dead ? '' : r.sv.K.name[0] + '♥'.repeat(r.sv.hp), x + 4, y + 44);
@@ -1143,7 +1160,7 @@ function houseHUD() {
   if (HS.night === 1) {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#778';
-    ctx.fillText('A/D 轉身 · 按住 E 修補／升級入口 · T 開關準心那一側的燈', W - 20, 78);
+    ctx.fillText('A/D 轉身 · 按住 E 修補／升級入口 · T 開關這個方向的燈（也可以點右下小地圖的燈號）', W - 20, 78);
   }
   ctx.textAlign = 'left';
   // 今晚的同伴在哪、在做什麼

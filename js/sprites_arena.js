@@ -330,6 +330,25 @@ const ASPR = {};
   };
   /* ---------- 姿勢 ---------- */
   const POSE = {
+    /* 斷腿後爬行：身體趴低前傾，兩手輪流往前扒，一條腿只剩一截、另一條拖在後面 */
+    crawl(t, k, S) {
+      const s = Math.sin(t * TAU);
+      return {
+        crouch: S.leg * 0.78,
+        lean: 9,
+        squash: 5,
+        hy: 5,
+        hx: 3 + s,
+        fl: { x: -9, y: 0 },
+        fr: { x: -5, y: 0 },
+        stump: 1,
+        al: { x: 7 + s * 4, y: 9 - s * 2, bend: 1 },
+        ar: { x: 9 - s * 4, y: 9 + s * 2, bend: 1 },
+        jaw: 0.5,
+        pulse: 0.5,
+        arm2: s,
+      };
+    },
     walk(t, k) {
       const s = Math.sin(t * TAU),
         c = Math.cos(t * TAU),
@@ -467,6 +486,7 @@ const ASPR = {};
     out.walk = [];
     for (let i = 0; i < 8; i++) out.walk.push(mk(POSE.walk(i / 8, k)));
     out.attack = [0, 1, 2, 3].map(i => mk(POSE.attack(i, k)));
+    out.crawl = [0, 1, 2, 3].map(i => mk(POSE.crawl(i / 4, k, S))); // 斷腿後用手拖著身體爬
     out.hurt = [0, 1].map(i => mk(POSE.hurt(i, k)));
     out.death = [0, 1, 2].map(i => mk(POSE.fall(i, k, S)));
     for (const u of [0, 1]) {

@@ -46,6 +46,7 @@ const HOUSE_HOOKS = {
     const sv = HS.rooms[HS.cur].sv;
     if (!sv.dead) list.push({ k: sv.z, draw: () => hSvDraw(sv) });
   },
+  autoReload: () => HS.rooms[HS.cur].sv.kind === 'kid', // 小孩在你身邊：收著的槍會自己裝填
   drawEntrances: () => houseDrawEnts(),
   drawWorld: () => houseDrawWorld(),
   drawHud: () => houseHUD(),
@@ -149,10 +150,11 @@ function houseStart(hooks) {
 const hEnts = () => [].concat(...HS.rooms.map(r => r.ents));
 /* 每個方向三盞燈（左、中、右），各照亮自己那一段。hLit＝至少有一盞亮；hLitAll＝三盞全亮（才算完全不暗） */
 const LAMP_X = [80, 240, 400];
-const hLamps = r => (HS.power > 0 ? r.lamps.filter(Boolean).length : 0);
+const hPow = r => HS.power > 0 || hSelfPowered(r); // 這個方向有沒有電（全屋有電，或電工在這裡）
+const hLamps = r => (hPow(r) ? r.lamps.filter(Boolean).length : 0);
 const hLit = r => hLamps(r) > 0;
 const hLitAll = r => hLamps(r) === 3;
-const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && r.lamps[0] && HS.power > 0; // 砲塔會不會動（要它上面那盞左燈亮著）
+const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && r.lamps[0] && hPow(r); // 砲塔會不會動（要它上面那盞左燈亮著）
 const hDev = k => HS.dev[k] && HS.power > 0 && (k !== 'flood' || HS.hasFlood); // 設備有沒有在運作
 const hPerkCost = () => Math.round(AR_H.day.perk * Math.pow(AR_H.day.perkGrow, HS.perksBought)); // 工坊的強化越買越貴
 const hAlive = () => HS.team.filter(c => !c.dead).length;
@@ -449,7 +451,7 @@ function houseUpdate(dt) {
         continue;
       }
     }
-    const fenced = E.elec && hDev('fence');
+    const fenced = E.elec && HS.dev.fence && hPow(HS.rooms[E.room]);
     if (fenced) o.hp -= AR_H.devices.fence.dps * dt;
     if (o.hp <= 0) {
       const M = AR.monsters[o.kind];
@@ -564,15 +566,16 @@ function houseUpdate(dt) {
   const PW = AR_H.power;
   let drain = 0;
   const DV = AR_H.devices;
-  for (const r of HS.rooms) drain += (PW.light * hLamps(r)) / 3 + (hTurOn(r) ? PW.turret[r.turret] : 0);
+  for (const r of HS.rooms) if (!hSelfPowered(r)) drain += (PW.light * hLamps(r)) / 3 + (hTurOn(r) ? PW.turret[r.turret] : 0); // 電工在的方向不吃全屋的電
   if (hDev('sensor')) drain += DV.sensor.drain;
   if (hDev('flood')) drain += DV.flood.drain;
   if (hDev('fence')) drain += DV.fence.drain * hEnts().filter(e => e.elec).length;
   hSvTravel(dt);
   for (const r of HS.rooms) hSvUpdate(r, dt, r.i === HS.cur);
-  HS.drainNow = HS.power > 0 ? drain * PW.genMul[HS.gen] * hSvDrainMul() : 0;
+  HS.drainNow = (HS.power > 0 ? drain * PW.genMul[HS.gen] : 0) - hSvGen();
+  HS.power = Math.min(PW.max, HS.power + hSvGen() * dt); // 電工發的電
   if (drain) {
-    HS.power -= drain * PW.genMul[HS.gen] * hSvDrainMul() * dt;
+    HS.power -= drain * PW.genMul[HS.gen] * dt;
     if (HS.power <= 0) {
       HS.power = 0;
       A.banner = '停電！';
@@ -582,7 +585,7 @@ function houseUpdate(dt) {
   }
   if (!A.hive) A.darkTarget = hLitAll(cur) ? 0 : 1;
   // 只開部分的燈：整體是暗的，亮著的那幾盞各照亮自己那一段
-  if (!hLitAll(cur) && HS.power > 0) cur.lamps.forEach((on, i) => on && A.spots.push({ x: LAMP_X[i], y: 118, r: 118 }));
+  if (!hLitAll(cur) && hPow(cur)) cur.lamps.forEach((on, i) => on && A.spots.push({ x: LAMP_X[i], y: 118, r: 118 }));
   // 砲塔（亮燈才會動）：目前這間
   const T = AR_H.turret;
   if (hTurOn(cur)) {
@@ -856,7 +859,7 @@ function houseBackWarn() {
 function houseDrawWorld() {
   const r = HS.rooms[HS.cur];
   for (let i = 0; i < 3; i++) {
-    const on = HS.power > 0 && r.lamps[i]; // 天花板上的三盞燈
+    const on = hPow(r) && r.lamps[i]; // 天花板上的三盞燈
     ar(ax, LAMP_X[i] - 1, 30, 2, 5, '#2a2e3a');
     ar(ax, LAMP_X[i] - 7, 35, 14, 4, on ? '#fff2a0' : '#2a2e3a');
     ar(ax, LAMP_X[i] - 6, 39, 12, 1, on ? '#ffd24a' : '#14161e');
@@ -925,7 +928,11 @@ function houseHUD() {
   ctx.fillStyle = '#ffd24a';
   ctx.fillText('零件 ' + Math.floor(A.scrap), 180, 56);
   ctx.fillStyle = '#9ab';
-  ctx.fillText('耗電 ' + (HS.drainNow || 0).toFixed(1) + '/秒　按 [ ] 裡的鍵可以關掉設備省電', 270, 56);
+  ctx.fillText(
+    (HS.drainNow < 0 ? '充電 +' + (-HS.drainNow).toFixed(1) : '耗電 ' + (HS.drainNow || 0).toFixed(1)) + '/秒',
+    270,
+    56,
+  );
   if (A.phase === 'wave') {
     if (HS.hov) {
       const E = HS.hov,
@@ -968,7 +975,7 @@ function houseHUD() {
     ctx.fillStyle = hLit(r) ? '#cde' : '#667';
     ctx.fillText(r.name.split(' · ')[1], x + 4, y + 13);
     for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = HS.power > 0 && r.lamps[i] ? '#ffe060' : '#333a4a'; // 三盞燈的開關狀態
+      ctx.fillStyle = hPow(r) && r.lamps[i] ? '#ffe060' : '#333a4a'; // 三盞燈的開關狀態
       ctx.fillRect(x + 36 + i * 5, y + 4, 4, 4);
     }
     if (r.turret) {
@@ -1014,7 +1021,12 @@ function houseHUD() {
     if (dk === 'fence' && !hEnts().some(e => e.elec)) continue;
     const D = AR_H.devices[dk];
     ctx.fillStyle = hDev(dk) ? '#9cff7a' : '#667';
-    ctx.fillText('[' + D.key.toUpperCase() + '] ' + D.name + (hDev(dk) ? ' 開' : ' 關'), dx, 78);
+    ctx.fillText(
+      '[' + D.key.toUpperCase() + '] ' + D.name + (hDev(dk) ? ' 開' : ' 關') + (dk === 'sensor' ? '（按鍵開關）' : ''),
+      dx,
+      78,
+    );
+    if (dk === 'sensor') dx += 84;
     dx += 112;
   }
   // 今晚的同伴在哪、在做什麼
@@ -1047,7 +1059,7 @@ function houseDay() {
   HS.ap = AR_H.day.apBase + hAlive(); // 活著的倖存者越多，白天能做的事越多
   HS.sel = { room: HS.cur, ent: null };
   const pool = ['mag', 'reload', 'dmg', 'crit', 'shove', 'molotov'].concat(
-    A.mod.holster ? [] : ['holster'],
+    [], // 自動裝填改由同伴「小孩」提供，工坊不再賣
     ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
   );
   HS.dayPerks = [];
@@ -1342,14 +1354,14 @@ function houseDayButtons() {
     },
   );
   // 今晚帶誰
-  const SKILL = { fixer: '修入口與沙包', electric: '省電、修砲塔', kid: '手電筒照怪' };
+  const SKILL = { fixer: '修入口與沙包', electric: '他在的方向自己供電', kid: '在身邊幫你裝彈' };
   HS.team.forEach((c, i) => {
     add(
       712 + i * 76,
       384,
       72,
       (HS.comp === i ? '✓' : '') + c.K.name,
-      c.dead ? '已遇害' : HS.comp === i ? '今晚帶他' : { fixer: '修入口', electric: '省電', kid: '照怪' }[c.kind],
+      c.dead ? '已遇害' : HS.comp === i ? '今晚帶他' : { fixer: '修入口', electric: '供電', kid: '裝彈' }[c.kind],
       !c.dead && HS.comp !== i,
       () => {
         HS.comp = i;
@@ -1427,7 +1439,7 @@ function houseDrawDay() {
     34,
   );
   for (let k = 0; k < A.maxHearts; k++) {
-    ctx.fillStyle = k < A.hearts ? '#ff2d3d' : '#3a0d12';
+    ctx.fillStyle = k + 1 <= A.hearts ? '#ff2d3d' : k + 0.5 <= A.hearts ? '#a8202c' : '#3a0d12'; // 整顆｜半顆｜空的
     heart(310 + k * 24, 52, 7);
   }
   ctx.fillStyle = '#8fb';

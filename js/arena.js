@@ -29,6 +29,7 @@ function aWdef(k) {
      pointerDown(b, x, y)  滑鼠按下；回傳 true 表示已處理
      onPropDead(p)         場上的物件被打壞時
      worldItems(list)      往 list 加要跟怪物一起依遠近排序畫的東西 { k: z, draw() }
+     autoReload()          回傳 true 時，收著的槍會自己裝填（守家：小孩在身邊）
      onRetreat(m)          潛伏者逃出這個房間時；回傳 true 表示模式自己安排牠去哪（守家：躲到別的方向）
      keyDown(e, k) / keyUp(k) / release()   按鍵；release＝放開所有按住的東西（暫停、失焦時）
      drawEntrances() / drawWorld()   畫在低解析度場景上（入口上的木板、砲塔…）
@@ -677,17 +678,18 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
   if (zone === 'leg') {
     m.leg += dmg;
     m.slow = Math.min(0.8, m.slow + LB.legSlow);
-    if (!m.crippled && m.leg >= m.maxHp * LB.legBreak) {
+    if (!m.crippled && LB.legKinds.indexOf(m.kind) >= 0 && m.leg >= m.maxHp * LB.legBreak) {
       m.crippled = true;
       m.spd0 *= LB.crippleSpd;
       m.leapt = true; // 斷腿的不會再飛撲
-      aText(hx, hy - 14, '腿斷了', '#7fe0c0', true);
+      aText(hx, hy - 14, '腿斷了 — 牠只能用爬的', '#7fe0c0', true);
+      aBlood(hx, hy, 12, aProj(m.u, m.z).y);
     }
   } else if (zone === 'arm') {
     m.arm += dmg;
     if (!m.maimed && m.arm >= m.maxHp * LB.armBreak) {
       m.maimed = true;
-      aText(hx, hy - 14, '手廢了', '#7fe0c0', true);
+      aText(hx, hy - 14, '手廢了 — 傷害減半', '#7fe0c0', true);
     }
     if (m.st === 'windup') add = 1; // 正要打下來的那隻手被打中：一定打斷
   }
@@ -944,6 +946,7 @@ function aFrame(m) {
     case 'b_throw':
       return S.throw[t > 0.45 ? 0 : 1];
   }
+  if (m.crippled && S.crawl) return S.crawl[Math.floor(m.anim * S.crawl.length) % S.crawl.length]; // 斷腿：用爬的
   return S.walk[Math.floor(m.anim * S.walk.length) % S.walk.length];
 }
 function aCeilPos(m, c) {
@@ -1399,8 +1402,10 @@ function aBehave(m, dt) {
       m.t = AR.elite.grabber.hold + 0.1;
       A.hold = false;
       A.shake = Math.max(A.shake, 0.8);
-    } else if (m.maimed && Math.random() < 0.5) aText(240, 200, '牠的手廢了 — 揮空', '#7fe0c0', true);
-    else aPlayerHurt(M.dmg + ((m.grow || 0) >= AR.elite.eater.dmgAt ? 1 : 0), m.kind);
+    } else {
+      const maim = m.maimed && A.rules && A.rules.limbs ? A.rules.limbs.maimDmg : 1; // 手廢了：打人沒力
+      aPlayerHurt(Math.max(0.5, (M.dmg + ((m.grow || 0) >= AR.elite.eater.dmgAt ? 1 : 0)) * maim), m.kind);
+    }
   };
   switch (m.st) {
     case 'retreat': // 潛伏者逃出去：過一陣子帶著傷從別的入口回來
@@ -2008,7 +2013,7 @@ function aUpdReload(dt) {
     if (A.trickleT >= TR.every) ((A.trickleT = 0), ps.reserve++);
   }
   // 收在身上的槍自己慢慢裝填（要有「快拔槍套」強化）
-  for (const k of A.mod.holster ? A.owned : []) {
+  for (const k of A.mod.holster || aHook('autoReload') ? A.owned : []) {
     const s = A.ws[k],
       w = aWdef(k);
     if (k === A.weapon || s.mag >= w.mag || s.reserve === 0) {

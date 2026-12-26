@@ -288,6 +288,14 @@ const PX = {};
       const kx = (hx + fx) / 2 + d * (1.5 + crouch * 0.35) + (feet[i].y > 0 ? d * 1.2 : 0),
         ky = (hipY + fy) / 2 - (feet[i].y > 0 ? 1.5 : 0);
       const R = i ? 2 : 13; // 左側在背光面
+      if (P.stump === i) {
+        // 斷掉的腿：只剩到膝蓋的一截，斷面是紅的、露出骨頭
+        sCaps(b, hx, hipY, kx, ky, S.legR, S.legR * 0.9, R);
+        ell(b, kx, ky, S.legR * 0.95, S.legR * 0.8, 12);
+        set(b, kx, ky, 9);
+        line(b, kx, ky + 1, kx, ky + 4, 12);
+        continue;
+      }
       PX.limb(b, hx, hipY, kx, ky, fx, fy - 1, S.legR, S.legR * 0.82, S.legR * 0.62, R);
       sEll(b, fx + d * 0.8, fy - 0.6, S.legR * 1.15, 1.6, R);
     } // 腳掌

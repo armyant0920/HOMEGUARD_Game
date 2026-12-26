@@ -2,9 +2,9 @@
 /* 守家的倖存者：每個方向一個，是房間裡真的會走動的人。
    - 有掩體（沙包、翻倒的桌子、躲藏櫃）就躲到後面；沒有的話只能往怪少的那一邊逃。
    - 躲好了、或這個方向沒有怪，才能發揮專長（data/house.js 的 survivors.kinds）：
-     電工 electric：讓全屋耗電變少，並修好這個方向壞掉的砲塔
+     電工 electric：他所在的方向自己供電（停電夜也能用），並替全屋發電；修好這個方向壞掉的砲塔
      維修工 fixer：修這個方向的入口與沙包
-     小孩 kid：躲得進躲藏櫃；拿手電筒照你沒照到的怪，被照到的怪變慢、更容易硬直
+     小孩 kid：躲得進躲藏櫃；在你身邊時幫你裝彈（收著的槍會自己裝填）
    - 有些怪會優先找倖存者（survivors.hunters）。人躲在掩體後面時，怪要先把掩體打爛。
    每晚只有一個同伴上場（HS.team 裡白天選的那個）；room.sv 會回傳「現在在這個方向的人」或 SV_NOBODY。怪把它當目標時用的是戰鬥核心原本的「目標物」機制（m.tg）。 */
 const SVD = AR_H.survivors;
@@ -169,31 +169,13 @@ function hSvWork(r, sv, dt, viewing, mons) {
       }
     }
   } else if (sv.kind === 'kid') {
-    if (!viewing) {
-      for (const m of mons) m.lit = 0.2; // 沒看著時：那個方向的怪被照著，走得慢
-      sv.busy = mons.length > 0;
-      return;
-    }
-    // 照離你準心最遠的那隻
-    const mo = aMouse();
-    let far = null;
-    for (const m of mons) {
-      if (m.st === 'enter') continue;
-      const q = aPos(m),
-        d = Math.hypot(q.x - mo.x, q.y - m.M.h * q.s * 0.5 - mo.y);
-      if (d > AR.dark.torch && (!far || d > far.d)) far = { m, q, d };
-    }
-    if (far) {
-      far.m.lit = 0.2;
-      sv.busy = true;
-      sv.beam = { x: far.q.x, y: far.q.y - far.m.M.h * far.q.s * 0.5 };
-      A.spots.push({ x: far.q.x, y: far.q.y - far.m.M.h * far.q.s * 0.5, r: K.lightR });
-    }
+    sv.busy = viewing; // 在你身邊：幫你把收著的槍裝好子彈（由 autoReload 掛勾生效）
   }
 }
-/* 全屋的耗電倍率：每個躲好的電工都讓它變少 */
-const hSvDrainMul = () =>
-  HS.rooms.reduce((k, r) => k * (!r.sv.dead && r.sv.kind === 'electric' && r.sv.safe ? r.sv.K.drain : 1), 1);
+/* 電工所在而且他能做事的方向：自己供電（不靠全屋的電，停電夜也能用） */
+const hSelfPowered = r => !r.sv.dead && r.sv.kind === 'electric' && r.sv.safe;
+/* 電工每秒替全屋發多少電 */
+const hSvGen = () => HS.rooms.reduce((g, r) => g + (hSelfPowered(r) ? r.sv.K.gen : 0), 0);
 
 /* 畫一個倖存者（跟怪物一起依遠近排序）。造型和怪物用同一套像素引擎與大小比例（js/sprites_arena.js 的 SURVIVOR_LOOKS） */
 function hSvDraw(sv) {
@@ -230,7 +212,7 @@ function hSvStatus(sv) {
   if (sv.dead) return '已遇害';
   if (sv.st === 'flee') return '在逃！沒有掩體';
   if (!sv.safe) return '正在找掩體';
-  if (sv.kind === 'electric') return sv.fixing ? '修砲塔中' : '省電中（耗電 ×' + sv.K.drain + '）';
+  if (sv.kind === 'electric') return sv.fixing ? '修砲塔中' : '這個方向自己供電，並替全屋發電';
   if (sv.kind === 'fixer') return sv.busy ? '修補入口中' : '待命（入口都是好的）';
-  return sv.busy ? '用手電筒照著一隻怪' : '躲好了';
+  return sv.busy ? '在你身邊幫忙裝彈（收著的槍會自己裝填）' : '不在你身邊，幫不上忙';
 }

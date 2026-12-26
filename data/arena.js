@@ -37,12 +37,12 @@ HG_DATA.arena={
   monsters:{
     shambler:{name:'遊蕩者',hp:10,spd:0.09, dmg:1,kb:1,  hw:9, h:52,score:10,scrap:1},
     runner  :{ambush:0.5,name:'衝刺者',hp:5, spd:0.2,  dmg:1,kb:1.3,hw:7, h:54,score:15,scrap:1,leapZ:0.5,zig:0.5,leapWind:0.45,leapTime:0.6},   // leapWind＝起跳前蹲下蓄力的秒數；leapTime＝滯空秒數
-    crawler :{name:'爬行者',hp:3, spd:0.27, dmg:1,kb:1.4,hw:15,h:16,score:8,scrap:0.5},
+    crawler :{name:'爬行者',hp:3, spd:0.27, dmg:0.5,kb:1.4,hw:15,h:16,score:8,scrap:0.5},
     spitter :{name:'吐酸者',hp:9, spd:0.075,dmg:1,kb:1,  hw:9, h:56,score:20,scrap:2,holdZ:0.4,spitEvery:4.2},
     bloater :{name:'膨脹者',hp:12,spd:0.06, dmg:2,kb:0.6,hw:17,h:50,score:20,scrap:2,boom:{ru:0.34,rz:0.2,dmg:9}},
     brute   :{name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
     /* 爬牆者：從窗戶爬上牆、沿天花板倒掛著過來，到頭頂才落下。在天花板上被打中會摔下來。ceilSpd＝天花板上的前進速度；dropAt＝爬到多近才落下 */
-    climber :{name:'爬牆者',hp:7, spd:0.1,  dmg:1,kb:1.2,hw:15,h:16,score:25,scrap:2,ceilSpd:0.21,dropAt:0.74},
+    climber :{name:'爬牆者',hp:7, spd:0.1,  dmg:0.5,kb:1.2,hw:15,h:16,score:25,scrap:2,ceilSpd:0.21,dropAt:0.74},
     /* 掩體射手：躲到掩體後面，探頭射骨刺（很快、很難擊落）。只有探頭時打得到，或用貫穿武器、燒牠、打爛掩體 */
     sniper  :{name:'掩體射手',hp:8,spd:0.13,dmg:1,kb:1,  hw:8, h:54,score:30,scrap:2,holdZ:0.34,hide:[1.6,2.6],peek:1.5},
     /* 巢母的身體部位：打任何一個都扣共同血條（見 hive） */
@@ -128,7 +128,8 @@ HG_DATA.arena={
   },
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
   /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。
-     怪少而硬，打哪裡有差：頭＝高傷害｜腳＝變慢，累積到血量的 legBreak 就斷腿（速度 ×crippleSpd）｜手＝打斷牠正要出的那一下，累積到 armBreak 就廢手（攻擊有一半會落空）
+     怪少而硬，打哪裡有差：頭＝高傷害｜腳＝變慢，遊蕩者累積到血量的 legBreak 就斷腿（改用爬的，速度 ×crippleSpd）｜手＝打斷牠正要出的那一下，累積到 armBreak 就廢手（之後傷害 ×maimDmg）
+     玩家的血以半顆心為單位，所以怪的 dmg 可以是 0.5
      scale＝[遠處, 貼臉] 的大小倍率｜maxAlive 同時最多幾隻｜hpMul / hp[怪種]＝血量倍率｜spdMul / spd[怪種]＝速度倍率
      refill＝每波補多少備彈（比例）｜lootAmmo＝撿到彈藥補多少｜weapons＝覆寫武器數值（手槍子彈有限）
      limbs.poise[武器][部位]＝這一槍累積多少硬直值，滿 1 就硬直 staggerT 秒並打斷動作；每秒消退 decay。散彈槍依距離從 far 到 near
@@ -141,7 +142,8 @@ HG_DATA.arena={
     trickle:{below:16,every:1.6},   // 手槍備彈低於 below 時，每 every 秒從口袋裡摸出 1 發：永遠不會完全沒子彈可打
     startWeapons:['pistol','shotgun'],
     weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,reserve:80,crit:2.2},shotgun:{reserve:24},smg:{reserve:144,dmg:2.2},magnum:{reserve:18}},
-    limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.4,armBreak:0.25,
+    limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.35,armBreak:0.25,maimDmg:0.5,legKinds:['shambler'],   // maimDmg＝手廢了之後的傷害倍率；legKinds＝哪些怪的腿可以打斷（斷了改用爬的，有專屬造型）
+      
       poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.1,near:1.6},turret:{torso:0.3}},
       knock:{pistol:0.2,smg:0.2,magnum:1,shotgun:1}},
     countMul:0.45,   // 套在群戰、撤離路線的波次上時，每一批的數量倍率

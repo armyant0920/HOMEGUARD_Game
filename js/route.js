@@ -407,7 +407,7 @@ function drawStatusBar() {
   rect(0, 0, W, 74, '#141a28');
   ctx.textAlign = 'left';
   for (let k = 0; k < A.maxHearts; k++) {
-    ctx.fillStyle = k < A.hearts ? '#ff2d3d' : '#3a0d12';
+    ctx.fillStyle = k + 1 <= A.hearts ? '#ff2d3d' : k + 0.5 <= A.hearts ? '#a8202c' : '#3a0d12'; // 整顆｜半顆｜空的
     heart(40 + k * 24, 22, 7);
   }
   ctx.fillStyle = '#cde';

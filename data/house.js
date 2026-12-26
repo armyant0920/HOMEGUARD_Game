@@ -34,11 +34,12 @@ HG_DATA.house={
      同伴預設跟著你轉身（travel＝他走到新的方向要幾秒），按 H 可以叫他留在原地，再按一次叫他過來。
      speed＝[左右, 遠近] 的移動速度｜home＝沒事時站的位置 [u, z]
      coverDmg＝人躲在掩體後面挨打時，掩體受的傷害｜hunters＝各怪種把倖存者當目標的機率
-     kinds：hp 挨幾下會死｜electric.drain 躲好時全屋耗電倍率、fixTurret 幾秒修好砲塔｜fixer.repair 每秒修入口多少耐久
+     kinds：hp 挨幾下會死｜electric：他所在的方向自己供電（燈、砲塔、鐵網不靠全屋的電，停電夜也能用），另外每秒替全屋發 gen 的電；fixTurret 幾秒修好砲塔
+            kid：在你身邊時幫你裝彈（收著的槍會自己裝填）｜fixer.repair 每秒修入口多少耐久
             kid.fitsLocker 躲得進躲藏櫃、lightR 手電筒照亮的半徑
      tall＝身高（畫血量與圖示的位置用）。外觀在 js/sprites_arena.js 的 SURVIVOR_LOOKS */
   survivors:{team:['fixer','electric','kid'],travel:1.6,speed:[0.55,0.28],home:[0.7,0.72],coverDmg:6,hunters:{crawler:0.6,runner:0.5,shambler:0.25,climber:0.4},
-    kinds:{electric:{name:'電工',hp:3,tall:54,drain:0.7,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:5},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,lightR:46}},
+    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:5},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,lightR:46}},
   },
   /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */
   forts:{sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},

@@ -9,7 +9,7 @@ HG_DATA.arena={
     pistol :{name:'手槍',  dmg:2.3,rate:0.16, mag:12,reload:0.9, reserve:-1, knock:0.035,stun:0.14,crit:2.2,kick:0.5},
     shotgun:{name:'散彈槍',pellets:8,dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:30,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],   // nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿
       kick:1.6,gib:true},
-    smg    :{name:'衝鋒槍',dmg:1.7,rate:0.085,mag:36,reload:0.95, reserve:216,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
+    smg    :{name:'衝鋒槍',dmg:2.1,rate:0.085,mag:36,reload:0.95, reserve:216,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
     magnum :{name:'麥格農',pierce:3,dmg:10.5,  rate:0.5,  mag:6, reload:1.5, reserve:36, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
        knock:0.15,stun:0.4, crit:2.0,kick:1.25},
   },
@@ -43,7 +43,7 @@ HG_DATA.arena={
     crawler :{name:'爬行者',hp:3, spd:0.27, dmg:0.5,kb:1.4,hw:15,h:16,score:8,scrap:0.5},
     spitter :{name:'吐酸者',hp:9, spd:0.075,dmg:1,kb:1,  hw:9, h:56,score:20,scrap:2,holdZ:0.4,spitEvery:4.2},
     bloater :{name:'膨脹者',hp:12,spd:0.06, dmg:2,kb:0.6,hw:17,h:50,score:20,scrap:2,boom:{ru:0.34,rz:0.2,dmg:9}},
-    brute   :{throwEvery:6,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
+    brute   :{throwEvery:10,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
     /* 爬牆者：從窗戶爬上牆、沿天花板倒掛著過來，到頭頂才落下。在天花板上被打中會摔下來。ceilSpd＝天花板上的前進速度；dropAt＝爬到多近才落下 */
     climber :{name:'爬牆者',hp:7, spd:0.1,  dmg:0.5,kb:1.2,hw:15,h:16,score:25,scrap:2,ceilSpd:0.21,dropAt:0.74},
     /* 掩體射手：躲到掩體後面，探頭射骨刺（很快、很難擊落）。只有探頭時打得到，或用貫穿武器、燒牠、打爛掩體 */
@@ -144,7 +144,7 @@ HG_DATA.arena={
     refill:0.25,lootAmmo:0.35,
     trickle:{below:16,every:1.6},   // 手槍備彈低於 below 時，每 every 秒從口袋裡摸出 1 發：永遠不會完全沒子彈可打
     startWeapons:['pistol','shotgun'],
-    weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,reserve:80,crit:2.2},shotgun:{reserve:30,dmg:4.4,nearZ:[0.18,0.62]},smg:{reserve:144,dmg:2.2},magnum:{reserve:18}},
+    weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,reserve:80,crit:2.2},shotgun:{reserve:30,dmg:4.4,nearZ:[0.18,0.62]},smg:{reserve:144,dmg:2.7},magnum:{reserve:18}},
     limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.35,armBreak:0.25,maimDmg:0.5,legKinds:['shambler'],   // maimDmg＝手廢了之後的傷害倍率；legKinds＝哪些怪的腿可以打斷（斷了改用爬的，有專屬造型）
       
       poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.4,near:1.8},turret:{torso:0.3}},

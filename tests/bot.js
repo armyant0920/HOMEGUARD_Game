@@ -141,7 +141,19 @@ function act(policy, noise) {
   else aimAt(t, noise);
   aFire();
 }
+/* 把背包裡的插件裝上去：找第一把裝得上、那一格還空著的槍（真人會挑，這裡只求有用到） */
+function fitParts() {
+  for (let i = A.partsBag.length - 1; i >= 0; i--) {
+    const id = A.partsBag[i],
+      P = AR.mods.parts[id],
+      w = A.owned.find(k => P.for.indexOf(k) >= 0 && !A.wmods[k][P.slot]);
+    if (!w) continue;
+    A.wmods[w][P.slot] = id;
+    A.partsBag.splice(i, 1);
+  }
+}
 function step(policy, noise, react, st) {
+  if (A.partsBag.length) fitParts();
   if (A.phase === 'perk') {
     const P = A.perks;
     let k =

@@ -386,6 +386,7 @@ function hSurge(n, text) {
     sfx.wave();
   }
   TL.ev('surge', { n });
+  return n;
 }
 function hDark() {
   return A.darkTarget > 0.5;
@@ -422,7 +423,7 @@ function houseUpdate(dt) {
     const SG = AR_H.surge;
     if (HS.surgeI < SG.at.length && 1 - HS.clock / N.dur >= SG.at[HS.surgeI]) {
       HS.surgeI++;
-      hSurge(SG.size[0] + SG.size[1] * (HS.night - 1), '牠們一起衝上來了！');
+      HS.spawnT += hSurge(SG.size[0] + SG.size[1] * (HS.night - 1), '牠們一起衝上來了！') * SG.lull; // 猛攻之後安靜一陣子
     }
     if (N.boss && !HS.bossDone && HS.clock <= N.dur * 0.55) {
       HS.bossDone = true;

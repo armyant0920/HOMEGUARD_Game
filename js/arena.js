@@ -1124,7 +1124,7 @@ function aPellets(m, px, py, w) {
     out.n++;
     out[ht.crit ? 'head' : ht.zone || 'torso']++;
   }
-  out.frac = clamp((out.n / 8) * 1.6, 0, 1.5); // 以 8 顆為基準，中一半以上就接近全額；彈丸多的話可以超過
+  out.frac = clamp(0.55 + (out.n / 8) * 1.3, 0.55, 1.4); // 在範圍內至少吃到 55%（擦到），每多中一顆越痛；整把吃滿（貼臉、或彈丸多）最多 1.4 倍
   out.per = w.dmg / 8;
   out.zone = out.leg > out.torso && out.leg >= out.arm ? 'leg' : out.arm > out.torso ? 'arm' : out.head ? 'head' : 'torso';
   return out;
@@ -1255,7 +1255,6 @@ function aFire(burstShot) {
         ht = aHitTest(m, px, py, w.radius * 0.35) || { crit: false };
       // 彈丸是隨機散開的：數一數有幾顆打在這隻身上、各打在哪個部位
       const PL = aPellets(m, px, py, w);
-      if (!PL.n) continue;
       if (PL.head) ht.crit = true;
       ht.zone = PL.zone;
       if (A.rules && A.rules.limbs) ((m.leg += PL.leg * PL.per), (m.arm += PL.arm * PL.per));

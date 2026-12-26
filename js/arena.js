@@ -101,6 +101,7 @@ function aNewRun(mode, hooks) {
     wup: Object.fromEntries(AR.weaponOrder.map(k => [k, { dmg: 0, mag: 0, reload: 0 }])), // 每把槍各自買的升級等級
     partsBag: [], // 還沒裝上去的插件
     burstLeft: 0,
+    drag: null, // 正在從面板拖出來的道具 { k }
     burstT: 0,
     kits: AR.deploy.start, // 攜帶式砲塔
     trickleT: 0,
@@ -152,6 +153,7 @@ function aHook(name, a, b, c) {
 function aRelease() {
   if (!A) return;
   A.hold = false;
+  A.drag = null;
   aHook('release');
 }
 
@@ -2735,6 +2737,41 @@ function aTakePerk(k) {
 function aPerkRects() {
   return (A.perks || []).map((k, i) => ({ x: 150 + i * 230, y: 170, w: 200, h: 220, k }));
 }
+/* 畫面最下面的面板：武器格、可以拖出去的道具、推擊，以及模式自己加的開關（hooks.panelChips）。
+   回傳每一格的位置；畫（aDrawActionBar）和點（arenaDown）共用。 */
+const PANEL_Y = 478;
+function aPanel() {
+  const R = [];
+  let x = 8;
+  for (const k of A.owned) {
+    R.push({ t: 'weapon', k, x, y: 484, w: 80, h: 50 });
+    x += 84;
+  }
+  x += 6;
+  const items = [
+    ['molotov', 'G', A.molotov],
+    ['grenade', 'V', A.grenade],
+  ];
+  if (!A.ui.noKits) items.push(['turret', 'C', A.kits]);
+  for (const [k, key, n] of items) {
+    R.push({ t: 'item', k, key, n, x, y: 484, w: 40, h: 50 });
+    x += 44;
+  }
+  x += 6;
+  R.push({ t: 'shove', x, y: 484, w: 50, h: 50 });
+  x += 54;
+  for (const c of aHook('panelChips') || []) {
+    R.push(Object.assign({ t: 'chip', x, y: 484, w: 44, h: 50 }, c));
+    x += 48;
+  }
+  return R;
+}
+/* 用掉一個道具，丟／放在準心的位置（快捷鍵和拖曳放開都走這裡） */
+function aUseItem(k) {
+  if (k === 'molotov') aThrow();
+  else if (k === 'grenade') aThrowGrenade();
+  else if (k === 'turret') aDeployTurret();
+}
 function arenaDown(button, mx, my) {
   if (A.phase === 'perk') {
     if (A.benchBtn && hitBtn(mx, my, A.benchBtn)) {
@@ -2763,8 +2800,12 @@ function arenaDown(button, mx, my) {
     return;
   }
   if (button === 0) {
-    if (my > 478 && mx < 10 + A.owned.length * 120) {
-      aSwitch(A.owned[Math.floor((mx - 10) / 120)]);
+    if (my > PANEL_Y) {
+      // 點在面板上：換槍、開關，或抓起一個道具開始拖
+      const c = A.phase === 'wave' && aPanel().find(r => inBox(mx, my, r));
+      if (c && c.t === 'weapon') aSwitch(c.k);
+      else if (c && c.t === 'item' && c.n > 0) A.drag = { k: c.k };
+      else if (c && c.t === 'chip' && c.act) c.act();
       return;
     }
     A.hold = true;
@@ -2772,6 +2813,10 @@ function arenaDown(button, mx, my) {
   }
 }
 function arenaUp(button) {
+  if (A && button === 0 && A.drag) {
+    if (G.mouse.y < PANEL_Y) aUseItem(A.drag.k); // 拖到場上放開＝丟在那裡；放回面板上＝取消
+    A.drag = null;
+  }
   if (A && button === 0) A.hold = false;
 }
 function arenaKey(e) {
@@ -2801,9 +2846,9 @@ function arenaKey(e) {
   else if (k === 'f' || e.key === ' ') {
     e.preventDefault();
     aShove();
-  } else if (k === 'g') aThrow();
-  else if (k === 'v') aThrowGrenade();
-  else if (k === 'c') aDeployTurret();
+  } else if (k === 'g') aUseItem('molotov');
+  else if (k === 'v') aUseItem('grenade');
+  else if (k === 'c') aUseItem('turret');
   else if (k === 'q') {
     const i = A.owned.indexOf(A.weapon);
     aSwitch(A.owned[(i + 1) % A.owned.length]);

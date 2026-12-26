@@ -878,6 +878,8 @@ function aDrawStatus() {
     ctx.fillStyle = k + 1 <= A.hearts ? '#ff2d3d' : k + 0.5 <= A.hearts ? '#a8202c' : '#3a0d12'; // 整顆｜半顆｜空的
     heart(26 + k * 26, 20, 8);
   }
+  rect(0, PANEL_Y, W, H - PANEL_Y, 'rgba(8,10,16,0.88)'); // 底部面板的底（模式自己的東西，例如小地圖，畫在它上面）
+  rect(0, PANEL_Y, W, 2, '#2a3246');
   aHook('drawHud');
   const W0 = A.enc.waves[A.wave],
     left = A.queue.length + aFoes().length,
@@ -981,51 +983,124 @@ function aDrawBossBars() {
   }
 }
 /* 下方：武器格、推擊冷卻、汽油彈 */
-function aDrawActionBar() {
-  // 武器格
-  ctx.textAlign = 'left';
-  A.owned.forEach((k, i) => {
-    const x = 10 + i * 120,
-      cur = k === A.weapon,
-      w = aWdef(k),
-      s = A.ws[k];
-    ctx.fillStyle = cur ? 'rgba(28,32,48,0.92)' : 'rgba(10,13,20,0.8)';
-    ctx.fillRect(x, 486, 116, 46);
-    ctx.strokeStyle = cur ? '#ffd24a' : '#556';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x, 486, 116, 46);
-    ctx.fillStyle = cur ? '#fff' : '#99a';
-    ctx.font = '13px monospace';
-    ctx.fillText(i + 1 + ' ' + w.name, x + 8, 504);
-    ctx.fillStyle = s.mag === 0 ? '#ff5040' : cur ? '#ffd24a' : '#99a';
-    ctx.font = 'bold 15px monospace';
-    ctx.fillText(s.mag + '/' + (s.reserve < 0 ? '∞' : s.reserve), x + 8, 524);
-    if (s.hol > 0) {
-      const need = (w.shell ? w.reload * (w.mag - s.mag) : w.reload) * AR.holster; // 收著的槍自己裝填的進度
-      ctx.fillStyle = '#1a1e2a';
-      ctx.fillRect(x + 70, 516, 38, 5);
-      ctx.fillStyle = '#7fe0c0';
-      ctx.fillRect(x + 70, 516, 38 * clamp(s.hol / need, 0, 1), 5);
-    }
-  });
-  ctx.font = '13px monospace';
-  const sk = 1 - A.shoveCd / A.shoveCdMax,
-    hx = A.ui.actionX || W - 250;
-  ctx.fillStyle = sk >= 1 ? '#cfe' : '#667';
-  ctx.fillText('F/右鍵 推擊', hx, 504);
-  rect(hx + 100, 497, 60, 6, '#1a1e2a');
-  rect(hx + 100, 497, 60 * sk, 6, sk >= 1 ? '#7fe0c0' : '#4a6a80');
-  ctx.fillStyle = A.molotov > 0 ? '#ff9040' : '#566';
-  ctx.fillText('G 汽油彈 ×' + A.molotov, hx, 524);
-  ctx.fillStyle = A.grenade > 0 ? '#9ad070' : '#566';
-  ctx.fillText('V 手榴彈 ×' + A.grenade, hx + 112, 524);
-  if (!A.ui.actionX) {
-    ctx.fillStyle = A.kits > 0 ? '#7fe0c0' : '#566';
-    ctx.fillText('C 砲塔 ×' + A.kits, hx, 484);
+/* 道具的小圖示（面板上、拖曳時跟著滑鼠） */
+function aItemIcon(k, cx, cy) {
+  const R = (x, y, w, h, c) => rect(cx + x, cy + y, w, h, c);
+  if (k === 'molotov') {
+    R(-6, -2, 12, 14, '#0b0a10');
+    R(-5, -1, 10, 12, '#7a4e2e');
+    R(-5, 3, 10, 3, '#c8a060');
+    R(-2, -8, 4, 7, '#3a3e4c');
+    R(-1, -13, 3, 5, '#ff9040');
+    R(0, -15, 2, 3, '#fff0a0');
+  } else if (k === 'grenade') {
+    ctx.fillStyle = '#0b0a10';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 3, 9, 0, 6.28);
+    ctx.fill();
+    ctx.fillStyle = '#5a8a40';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 3, 7.5, 0, 6.28);
+    ctx.fill();
+    R(-3, -9, 6, 5, '#a8aec0');
+    R(3, -10, 6, 2, '#d8b050');
+    R(-4, 0, 3, 3, '#9ad070');
+  } else {
+    R(-9, 2, 18, 10, '#0b0a10');
+    R(-8, 3, 16, 8, '#3a3e4c');
+    R(-5, -6, 10, 9, '#6a7084');
+    R(-2, -14, 4, 9, '#a8aec0');
+    R(-8, 12, 3, 3, '#7fe0c0');
+    R(5, 12, 3, 3, '#7fe0c0');
   }
-  if (!A.ui.actionX) {
-    ctx.fillStyle = '#667';
-    ctx.fillText('R 裝填', W - 70, 504);
+}
+function aDrawActionBar() {
+  const m = G.mouse;
+  ctx.textAlign = 'left';
+  for (const c of aPanel()) {
+    const hov = inBox(m.x, m.y, c);
+    if (c.t === 'weapon') {
+      const cur = c.k === A.weapon,
+        w = aWdef(c.k),
+        s = A.ws[c.k];
+      rect(c.x, c.y, c.w, c.h, cur ? '#1c2030' : hov ? '#161a26' : '#0c0f18');
+      ctx.strokeStyle = cur ? '#ffd24a' : '#556';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(c.x, c.y, c.w, c.h);
+      ctx.fillStyle = cur ? '#fff' : '#99a';
+      ctx.font = '13px monospace';
+      ctx.fillText(A.owned.indexOf(c.k) + 1 + ' ' + w.name, c.x + 6, c.y + 18);
+      ctx.fillStyle = s.mag === 0 ? '#ff5040' : cur ? '#ffd24a' : '#99a';
+      ctx.font = 'bold 15px monospace';
+      ctx.fillText(s.mag + '/' + (s.reserve < 0 ? '∞' : s.reserve), c.x + 6, c.y + 38);
+      if (s.hol > 0) {
+        const need = (w.shell ? w.reload * (w.mag - s.mag) : w.reload) * AR.holster; // 收著的槍自己裝填的進度
+        rect(c.x + 4, c.y + 43, c.w - 8, 4, '#1a1e2a');
+        rect(c.x + 4, c.y + 43, (c.w - 8) * clamp(s.hol / need, 0, 1), 4, '#7fe0c0');
+      }
+    } else if (c.t === 'item') {
+      const has = c.n > 0,
+        held = A.drag && A.drag.k === c.k;
+      rect(c.x, c.y, c.w, c.h, hov && has ? '#222a3e' : '#0c0f18');
+      ctx.strokeStyle = held ? '#ffd24a' : has ? '#778' : '#334';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(c.x, c.y, c.w, c.h);
+      ctx.globalAlpha = has && !held ? 1 : 0.3;
+      aItemIcon(c.k, c.x + c.w / 2, c.y + 24);
+      ctx.globalAlpha = 1;
+      ctx.font = '11px monospace';
+      ctx.fillStyle = '#9ab';
+      ctx.fillText(c.key, c.x + 3, c.y + 12);
+      ctx.fillStyle = has ? '#fff' : '#566';
+      ctx.textAlign = 'right';
+      ctx.fillText('×' + c.n, c.x + c.w - 3, c.y + 46);
+      ctx.textAlign = 'left';
+    } else if (c.t === 'shove') {
+      const sk = 1 - A.shoveCd / A.shoveCdMax;
+      rect(c.x, c.y, c.w, c.h, '#0c0f18');
+      ctx.strokeStyle = sk >= 1 ? '#7fe0c0' : '#334';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(c.x, c.y, c.w, c.h);
+      ctx.font = '11px monospace';
+      ctx.fillStyle = '#9ab';
+      ctx.fillText('F/右鍵', c.x + 4, c.y + 13);
+      ctx.fillStyle = sk >= 1 ? '#cfe' : '#667';
+      ctx.font = '14px monospace';
+      ctx.fillText('推擊', c.x + 8, c.y + 32);
+      rect(c.x + 4, c.y + 40, c.w - 8, 5, '#1a1e2a');
+      rect(c.x + 4, c.y + 40, (c.w - 8) * sk, 5, sk >= 1 ? '#7fe0c0' : '#4a6a80');
+    } else {
+      rect(c.x, c.y, c.w, c.h, c.on ? '#16281c' : hov ? '#161a26' : '#0c0f18');
+      ctx.strokeStyle = c.on ? '#9cff7a' : '#445';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(c.x, c.y, c.w, c.h);
+      ctx.font = '11px monospace';
+      ctx.fillStyle = '#9ab';
+      ctx.fillText(c.key, c.x + 4, c.y + 13);
+      ctx.fillStyle = c.on ? '#9cff7a' : '#889';
+      ctx.font = '13px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(c.label, c.x + c.w / 2, c.y + 30);
+      ctx.font = '11px monospace';
+      ctx.fillStyle = c.on ? '#cfe' : '#667';
+      ctx.fillText(c.sub || (c.on ? '開' : '關'), c.x + c.w / 2, c.y + 45);
+      ctx.textAlign = 'left';
+    }
+  }
+  // 正在拖的道具：跟著滑鼠，並標出會落在哪裡
+  if (A.drag) {
+    if (m.y < PANEL_Y) {
+      const rr = A.drag.k === 'turret' ? 22 : A.drag.k === 'grenade' ? 56 : 44,
+        gy = Math.max(m.y, FLOOR0 * 2 + 8);
+      ctx.strokeStyle = '#ffd24a';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.ellipse(m.x, gy, rr, rr * 0.4, 0, 0, 6.28);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    aItemIcon(A.drag.k, m.x, m.y - 18);
   }
 }
 /* 新一波開始時的橫幅 */

@@ -46,6 +46,7 @@ const HOUSE_HOOKS = {
     const sv = HS.rooms[HS.cur].sv;
     if (!sv.dead) list.push({ k: sv.z, draw: () => hSvDraw(sv) });
   },
+  panelChips: () => housePanelChips(),
   autoReload: () => HS.rooms[HS.cur].sv.kind === 'kid', // 小孩在你身邊：收著的槍會自己裝填
   drawEntrances: () => houseDrawEnts(),
   drawWorld: () => houseDrawWorld(),
@@ -315,6 +316,7 @@ function hEntFor(kind, not) {
 }
 function hEnter(o) {
   const E = o.E;
+  E.came = (E.came || 0) + 1; // 今晚從這個入口進來幾隻（白天畫面會顯示）
   TL.ev('enter', { k: o.kind, room: E.room, at: E.at });
   if (E.room === HS.cur) {
     const m = aSpawn(o.kind, E.at);
@@ -721,6 +723,41 @@ function houseDown(button, mx, my) {
   }
   return false;
 }
+/* 設備開關、同伴指令：快捷鍵和面板上的按鈕共用 */
+const hHasDev = dk => (dk !== 'flood' || HS.hasFlood) && (dk !== 'fence' || hEnts().some(e => e.elec));
+function hToggleDev(dk) {
+  if (!hHasDev(dk)) return;
+  HS.dev[dk] = !HS.dev[dk];
+  sfx.toggle();
+  TL.ev('device', { k: dk, on: HS.dev[dk] });
+}
+function hToggleFollow() {
+  const c = hComp();
+  if (c.dead) return;
+  c.follow = !c.follow; // 留在原地 ⇄ 跟著我
+  if (c.follow) hSvSend(HS.cur);
+  sfx.toggle();
+  TL.ev('comp', { follow: c.follow, room: c.room });
+}
+/* 面板上的開關：要電的設備、同伴跟隨 */
+function housePanelChips() {
+  const out = [];
+  for (const dk in AR_H.devices) {
+    if (!hHasDev(dk)) continue;
+    const D = AR_H.devices[dk];
+    out.push({ key: D.key.toUpperCase(), label: D.name.slice(0, 2), on: hDev(dk), act: () => hToggleDev(dk) });
+  }
+  const c = hComp();
+  if (!c.dead)
+    out.push({
+      key: 'H',
+      label: c.K.name[0] + (c.K.name[1] || ''),
+      on: c.follow,
+      sub: c.follow ? '跟著' : '留守',
+      act: hToggleFollow,
+    });
+  return out;
+}
 function houseKey(e, k) {
   if (k === 'a' || e.key === 'ArrowLeft') {
     houseGo(HS.cur - 1);
@@ -736,19 +773,11 @@ function houseKey(e, k) {
   }
   for (const dk in AR_H.devices)
     if (k === AR_H.devices[dk].key) {
-      if (dk === 'flood' && !HS.hasFlood) return true;
-      HS.dev[dk] = !HS.dev[dk];
-      sfx.toggle();
-      TL.ev('device', { k: dk, on: HS.dev[dk] });
+      hToggleDev(dk);
       return true;
     }
   if (k === 'h') {
-    const c = hComp();
-    if (c.dead) return true;
-    c.follow = !c.follow; // 留在原地 ⇄ 跟著我
-    if (c.follow) hSvSend(HS.cur);
-    sfx.toggle();
-    TL.ev('comp', { follow: c.follow, room: c.room });
+    hToggleFollow();
     return true;
   }
   if (k === 't') {
@@ -1001,7 +1030,8 @@ function houseHUD() {
     const x = W - 250 + r.i * 82,
       y = 484,
       cur = r.i === HS.cur,
-      ins = r.i === HS.cur ? aFoes().length : r.store.mons.filter(m => m.st !== 'dead').length;
+      see = cur || hDev('sensor'), // 沒看著的方向要開感應器才看得到狀況
+      ins = !see ? 0 : cur ? aFoes().length : r.store.mons.filter(m => m.st !== 'dead').length;
     ctx.fillStyle = hLit(r) ? '#182238' : '#07090e';
     ctx.fillRect(x, y, 78, 48);
     ctx.strokeStyle = cur ? '#ffd24a' : ins ? (Math.sin(A.t * 12) > 0 ? '#ff2020' : '#600') : '#445';
@@ -1020,7 +1050,11 @@ function houseHUD() {
     }
     ctx.fillStyle = r.sv.dead ? '#533' : r.sv.safe ? '#9cff7a' : '#ffb0a0'; // 綠＝躲好了，正在發揮專長
     ctx.fillText(r.sv.dead ? '' : r.sv.K.name[0] + '♥'.repeat(r.sv.hp), x + 4, y + 44);
-    r.ents.forEach((E, j) => {
+    if (!see) {
+      ctx.fillStyle = '#556';
+      ctx.fillText('？沒有感應', x + 4, y + 29);
+    }
+    (see ? r.ents : []).forEach((E, j) => {
       const ex = x + 5 + j * 24,
         kk = E.hp / E.maxHp;
       ctx.fillStyle = E.open
@@ -1036,8 +1070,10 @@ function houseHUD() {
       ctx.fillStyle = '#000';
       ctx.fillRect(ex + 20 * kk, y + 19, 20 * (1 - kk), E.type === 'vent' ? 5 : 9);
       if (E.n) {
-        ctx.fillStyle = '#ff5040';
-        ctx.fillText('▲' + E.n, ex, y + 41);
+        // 門外有幾隻、最難纏的是哪一種（取名字的第一個字）
+        const top = HS.out.filter(o => o.E === E).sort((a, b) => AR.monsters[b.kind].hp - AR.monsters[a.kind].hp)[0];
+        ctx.fillStyle = Math.sin(A.t * 8) > 0 ? '#ff5040' : '#ffb0a0';
+        ctx.fillText((top ? AR.monsters[top.kind].name[0] : '▲') + E.n, ex, y + 41);
       }
     });
     if (ins) {
@@ -1046,25 +1082,12 @@ function houseHUD() {
       ctx.fillText('●' + ins, x + 74, y + 41);
     }
   }
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#778';
-  ctx.fillText('A/D 轉身 · 按住 E 修補／升級入口 · T 開關準心那一側的燈', W - 20, 78);
-  // 要電的設備：亮綠色＝運作中
-  ctx.textAlign = 'left';
-  let dx = 20;
-  for (const dk in AR_H.devices) {
-    if (dk === 'flood' && !HS.hasFlood) continue;
-    if (dk === 'fence' && !hEnts().some(e => e.elec)) continue;
-    const D = AR_H.devices[dk];
-    ctx.fillStyle = hDev(dk) ? '#9cff7a' : '#667';
-    ctx.fillText(
-      '[' + D.key.toUpperCase() + '] ' + D.name + (hDev(dk) ? ' 開' : ' 關') + (dk === 'sensor' ? '（按鍵開關）' : ''),
-      dx,
-      78,
-    );
-    if (dk === 'sensor') dx += 84;
-    dx += 112;
+  if (HS.night === 1) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#778';
+    ctx.fillText('A/D 轉身 · 按住 E 修補／升級入口 · T 開關準心那一側的燈', W - 20, 78);
   }
+  ctx.textAlign = 'left';
   // 今晚的同伴在哪、在做什麼
   const comp = hComp(),
     where =
@@ -1081,12 +1104,8 @@ function houseHUD() {
   ctx.fillText(
     '同伴 ' + comp.K.name + '：' + (comp.dead ? '已遇害' : where + ' · ' + (comp.travelT > 0 ? '路上' : hSvStatus(comp))),
     20,
-    98,
+    78,
   );
-  if (!comp.dead) {
-    ctx.fillStyle = '#9ab';
-    ctx.fillText('[H] ' + (comp.follow ? '現在：跟著你（按 H 叫他留在原地）' : '現在：留在原地（按 H 叫他過來）'), 20, 115);
-  }
   ctx.textAlign = 'left';
 }
 /* ================= 白天 ================= */
@@ -1099,6 +1118,7 @@ function houseDay() {
     ['part', 'part'], // 槍枝插件（自動裝填改由同伴「小孩」提供，工坊不再賣）
     ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
   );
+  for (const E of hEnts()) ((E.cameLast = E.came || 0), (E.came = 0));
   HS.dayPerks = [];
   while (HS.dayPerks.length < 3 && pool.length)
     HS.dayPerks.push({ k: pool.splice((Math.random() * pool.length) | 0, 1)[0], sold: false });
@@ -1114,7 +1134,7 @@ function hLog(s) {
   if (HS.log.length > 3) HS.log.length = 3;
 }
 function hRoomRect(i) {
-  return { x: 300 + i * 132, y: 96, w: 124, h: 170 };
+  return { x: 300 + i * 132, y: 96, w: 124, h: 236 };
 }
 function hEntRect(E) {
   const b = hRoomRect(E.room),
@@ -1122,7 +1142,7 @@ function hEntRect(E) {
     k = b.w / LW;
   return {
     x: b.x + R.x * k - 6,
-    y: b.y + (E.type === 'vent' ? 128 : 56),
+    y: b.y + (E.type === 'vent' ? 116 : 62),
     w: Math.max(26, R.w * k + 12),
     h: E.type === 'vent' ? 18 : 44,
   };
@@ -1209,7 +1229,7 @@ function houseDayButtons() {
       c = D.upgrade[E.lvl];
     add(
       300,
-      318,
+      384,
       190,
       c === undefined ? '已是最高級' : '加固成' + AR_H.ent.names[E.lvl + 1],
       c === undefined
@@ -1229,7 +1249,7 @@ function houseDayButtons() {
     );
     add(
       498,
-      318,
+      384,
       190,
       E.elec ? '已通電' : '裝通電鐵網',
       E.elec ? '夜裡按 C 開關' : D.fence + ' 零件 · 打它的怪被電、破門變慢',
@@ -1241,48 +1261,85 @@ function houseDayButtons() {
         hLog('這個入口裝了通電鐵網（耗電，夜裡按 C 開關）。');
       },
     );
-  } else if (HS.rooms[sel.room].turret && HS.rooms[sel.room].turHp <= 0) {
-    const r = HS.rooms[sel.room];
-    add(300, 318, 190, '修理砲塔', D.turretFix + ' 零件', sc >= D.turretFix, () => {
-      A.scrap -= D.turretFix;
-      r.turHp = AR_H.turretHp;
-      sfx.build();
-      hLog(r.name + '的砲塔修好了。');
+  }
+  // 工事：直接點房間圖地上的格子（每個方向各自擺）
+  for (const r of HS.rooms) {
+    const b = hRoomRect(r.i),
+      side = r.name.split(' · ')[1],
+      spot = (x, y, icon, built, tip, on, act) =>
+        bs.push({
+          x: b.x + x,
+          y: b.y + y,
+          w: 36,
+          h: 30,
+          spot: true,
+          icon,
+          built,
+          tip,
+          on,
+          act,
+          label: side + '：' + tip.split('（')[0],
+        });
+    [0, 1, 2].forEach(l => {
+      const has = r.sandbags.indexOf(l) >= 0;
+      spot(
+        4 + l * 40,
+        150,
+        'sandbag',
+        has,
+        has ? '沙包（已堆）：怪走到它前面要停下來拆或繞路' : '堆沙包（' + D.sandbag + ' 零件）：擋住這一路，怪要拆或繞路',
+        !has && sc >= D.sandbag,
+        () => {
+          A.scrap -= D.sandbag;
+          r.sandbags.push(l);
+          sfx.build();
+          hLog(r.name + '堆了沙包。');
+        },
+      );
     });
-  } else {
-    const r = HS.rooms[sel.room],
+    const broken = r.turret && r.turHp <= 0,
       c = D.turret[r.turret];
-    add(
-      300,
-      318,
-      190,
-      c === undefined ? '砲塔（已滿級）' : r.turret ? '砲塔升到 Lv' + (r.turret + 1) : '架設自動砲塔',
-      c === undefined ? '' : '1 行動 · ' + c + ' 零件',
-      ap && c !== undefined && sc >= c,
-      () => {
-        HS.ap--;
-        A.scrap -= c;
-        r.turret++;
+    if (broken)
+      spot(4, 196, 'turret', r.turret, '修理砲塔（' + D.turretFix + ' 零件）', sc >= D.turretFix, () => {
+        A.scrap -= D.turretFix;
         r.turHp = AR_H.turretHp;
         sfx.build();
-        hLog(
-          r.name +
-            '的砲塔 Lv' +
-            r.turret +
-            '：每 ' +
-            AR_H.turret[r.turret][1] +
-            ' 秒打 ' +
-            AR_H.turret[r.turret][0] +
-            '（要亮燈才會動）。',
-        );
-      },
-    );
-    add(
-      498,
-      318,
-      190,
-      '擺兩個油桶' + (r.barrels ? '（已擺 ' + r.barrels + '）' : ''),
-      D.barrels + ' 零件 · 只用一晚',
+        hLog(r.name + '的砲塔修好了。');
+      });
+    else
+      spot(
+        4,
+        196,
+        'turret',
+        r.turret,
+        c === undefined
+          ? '砲塔 Lv' + r.turret + '（已滿級）'
+          : (r.turret ? '砲塔升到 Lv' + (r.turret + 1) : '架設自動砲塔') + '（1 行動 · ' + c + ' 零件）：要亮燈才會動',
+        ap && c !== undefined && sc >= c,
+        () => {
+          HS.ap--;
+          A.scrap -= c;
+          r.turret++;
+          r.turHp = AR_H.turretHp;
+          sfx.build();
+          hLog(
+            r.name +
+              '的砲塔 Lv' +
+              r.turret +
+              '：每 ' +
+              AR_H.turret[r.turret][1] +
+              ' 秒打 ' +
+              AR_H.turret[r.turret][0] +
+              '（要亮燈才會動）。',
+          );
+        },
+      );
+    spot(
+      44,
+      196,
+      'barrel',
+      r.barrels,
+      '擺兩個油桶（' + D.barrels + ' 零件 · 只用一晚）' + (r.barrels ? '：已擺 ' + r.barrels : ''),
       sc >= D.barrels && r.barrels < 4,
       () => {
         A.scrap -= D.barrels;
@@ -1291,30 +1348,12 @@ function houseDayButtons() {
         hLog(r.name + '今晚多兩個油桶。');
       },
     );
-  }
-  if (!sel.ent) {
-    const r = HS.rooms[sel.room],
-      free = [0, 1, 2].find(l => r.sandbags.indexOf(l) < 0);
-    add(
-      300,
-      366,
-      190,
-      free === undefined ? '沙包（三格都有了）' : '堆沙包：' + ['左', '中', '右'][free] + '邊',
-      D.sandbag + ' 零件 · 怪要拆或繞路',
-      free !== undefined && sc >= D.sandbag,
-      () => {
-        A.scrap -= D.sandbag;
-        r.sandbags.push(free);
-        sfx.build();
-        hLog(r.name + '堆了沙包。走到它前面的怪要嘛停下來拆，要嘛繞到沒擋的那一側。');
-      },
-    );
-    add(
-      498,
-      366,
-      190,
-      r.locker ? '躲藏櫃（已有）' : '擺躲藏櫃',
-      D.locker + ' 零件 · 同伴可以躲',
+    spot(
+      84,
+      196,
+      'locker',
+      r.locker ? 1 : 0,
+      r.locker ? '躲藏櫃（已有）：同伴可以躲進去' : '擺躲藏櫃（' + D.locker + ' 零件）：同伴可以躲進去',
       !r.locker && sc >= D.locker,
       () => {
         A.scrap -= D.locker;
@@ -1448,9 +1487,49 @@ function houseDayClick(mx, my) {
       return;
     }
 }
+/* 房間圖地上的一格工事：空的是虛線框加「＋」，擺了的是實心圖示 */
+function hSpotDraw(b, hov) {
+  const cx = b.x + b.w / 2,
+    cy = b.y + b.h / 2,
+    R = (x, y, w, h, c) => rect(cx + x, cy + y, w, h, c);
+  ctx.strokeStyle = hov && b.on ? '#ffd24a' : b.built ? '#7fe0c0' : b.on ? '#8090a8' : '#3a4458';
+  ctx.lineWidth = hov && b.on ? 2 : 1;
+  ctx.setLineDash(b.built ? [] : [3, 3]);
+  ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+  ctx.setLineDash([]);
+  ctx.globalAlpha = b.built ? 1 : 0.3;
+  if (b.icon === 'sandbag') {
+    R(-13, 2, 12, 7, '#8a7a5a');
+    R(1, 2, 12, 7, '#8a7a5a');
+    R(-7, -6, 13, 7, '#a8946a');
+  } else if (b.icon === 'turret') {
+    R(-8, 2, 16, 8, '#3a3e4c');
+    R(-5, -6, 10, 8, '#6a7084');
+    R(-1, -12, 3, 7, '#a8aec0');
+  } else if (b.icon === 'barrel') {
+    R(-6, -9, 12, 18, '#a03828');
+    R(-6, -3, 12, 2, '#d8b050');
+  } else {
+    R(-7, -11, 14, 22, '#4a5a70');
+    R(-1, -11, 1, 22, '#1a2030');
+    R(2, -1, 2, 3, '#d8b050');
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = '10px monospace';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = b.built ? '#7fe0c0' : b.on ? '#ffd24a' : '#556';
+  ctx.fillText(
+    b.built ? (b.icon === 'turret' ? 'Lv' + b.built : b.icon === 'barrel' ? '×' + b.built : '✓') : '＋',
+    b.x + b.w - 2,
+    b.y + 10,
+  );
+  ctx.textAlign = 'left';
+}
 function houseDrawDay() {
   const N = AR_H.nights[HS.night],
-    m = G.mouse;
+    m = G.mouse,
+    hovSpot = houseDayButtons().find(b => b.spot && inBox(m.x, m.y, b)),
+    spotTip = hovSpot ? hovSpot.label.split('：')[0] + '：' + hovSpot.tip : '';
   rect(0, 0, W, 540, '#0b0e16');
   rect(0, 0, W, 74, '#141a28');
   ctx.textAlign = 'left';
@@ -1491,7 +1570,7 @@ function houseDrawDay() {
       S = AR.stages[r.stage],
       cur = HS.sel.room === r.i && !HS.sel.ent;
     rect(b.x, b.y, b.w, b.h, S.wall[2]);
-    rect(b.x, b.y + b.h - 40, b.w, 40, S.floor[2]);
+    rect(b.x, b.y + 140, b.w, b.h - 140, S.floor[2]);
     ctx.strokeStyle = cur ? '#ffd24a' : '#3a4458';
     ctx.lineWidth = cur ? 3 : 2;
     ctx.strokeRect(b.x, b.y, b.w, b.h);
@@ -1501,8 +1580,7 @@ function houseDrawDay() {
     ctx.fillText(r.name.split(' · ')[1], b.x + b.w / 2, b.y + 20);
     ctx.font = '11px monospace';
     ctx.fillStyle = '#7fe0c0';
-    ctx.fillText((r.turret ? '砲塔 Lv' + r.turret : '') + (r.barrels ? ' 油桶×' + r.barrels : ''), b.x + b.w / 2, b.y + 38);
-    rect(b.x + b.w / 2 - 9, b.y + b.h - 66, 18, 26, '#0c0e18'); // 室內門
+    if (AR_H.rooms[r.i].door !== 'outer') rect(b.x + b.w / 2 - 9, b.y + 110, 18, 30, '#0c0e18'); // 室內門
     for (const E of r.ents) {
       const q = hEntRect(E),
         sel = HS.sel.ent === E,
@@ -1515,10 +1593,14 @@ function houseDrawDay() {
       rect(q.x, q.y - 7, q.w * k, 4, k < 1 ? '#e0a030' : '#60c060');
       ctx.fillStyle = '#fff';
       ctx.fillText('Lv' + E.lvl, q.x + q.w / 2, q.y + q.h / 2 + 4);
+      if (E.cameLast) {
+        ctx.fillStyle = '#ff8070';
+        ctx.fillText(E.cameLast + '隻', q.x + q.w / 2, q.y - 11);
+      }
     }
     ctx.textAlign = 'left';
   }
-  rect(300, 274, 388, 36, '#101522');
+  rect(300, 340, 388, 36, '#101522');
   ctx.font = '13px monospace';
   ctx.fillStyle = '#dde';
   if (HS.sel.ent) {
@@ -1535,9 +1617,9 @@ function houseDrawDay() {
         E.maxHp +
         (E.open ? ' · 已被打穿' : ''),
       308,
-      297,
+      363,
     );
-  } else ctx.fillText(HS.rooms[HS.sel.room].name + '：點入口可加固。怪會挑最弱的入口。', 308, 297);
+  } else ctx.fillText(spotTip || '點入口可加固；點地上的格子擺工事。紅字＝昨晚從那裡進來的數量。', 308, 363);
   // 今晚預告
   rect(24, 292, 256, 112, '#15101c');
   ctx.strokeStyle = '#4a2a4a';
@@ -1565,6 +1647,10 @@ function houseDrawDay() {
   let tip = '';
   for (const b of houseDayButtons()) {
     const hov = inBox(m.x, m.y, b);
+    if (b.spot) {
+      hSpotDraw(b, hov);
+      continue;
+    }
     if (hov && b.tip) tip = b.tip;
     ctx.fillStyle = b.go ? (hov ? '#7a2030' : '#5a1826') : hov && b.on ? '#222a3e' : '#161a26';
     ctx.fillRect(b.x, b.y, b.w, b.h);
@@ -1586,6 +1672,6 @@ function houseDrawDay() {
   ctx.font = '13px monospace';
   for (let i = 0; i < HS.log.length; i++) {
     ctx.fillStyle = i ? '#667' : '#cde';
-    ctx.fillText(HS.log[i], 24, 440 + i * 20);
+    ctx.fillText(HS.log[i], 24, 448 + i * 20);
   }
 }

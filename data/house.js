@@ -1,7 +1,7 @@
 /* 守家模式的資料表。
    你站在屋子中央，背靠一面牆，要顧三個方向（rooms，由左到右）。A/D 轉身，一次只看得到一個方向。
    每個方向各有自己的怪、物件、血跡。沒看著的方向，怪照樣往你走，走到身邊就從背後打你。
-   rooms：name 方向與房間名｜stage 用的場景（AR.stages 的 id）
+   rooms：name 方向與房間名｜stage 用的場景（AR.stages 的 id）｜door：'outer'＝這扇門對外（正門、後門），是一個比窗硬的入口；'inner'＝通往屋內的房門，平常關著，只有 BOSS 會從那裡撞進來
    startScrap：開局的零件（加固入口要花零件）
    ent：對外入口（窗、通風口）。
         hp[等級]＝耐久｜names＝各級的名稱｜thorns[等級]＝倒刺：正在打這個入口的每隻怪每秒受到的傷害
@@ -22,8 +22,10 @@
    day：白天行動點與各項價格（零件）。升級類的價格逐級倍增；perkGrow＝工坊的強化每買一個，之後的價格乘上這個倍率 */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
-  rooms:[{name:'左 · 臥室',stage:'h_bed'},{name:'前 · 客廳',stage:'h_living'},{name:'右 · 廚房',stage:'h_kitchen'}],
+  rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner'},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門'},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門'}],
   startScrap:8,
+  /* surge＝猛攻：夜晚進行到這些比例時，一群怪同時衝上來；size＝[基本數量, 每夜多幾隻]；天快亮時還有最後一波 dawn 隻 */
+  surge:{at:[0.38,0.72],size:[3,1],dawn:[3,1]},
   nightHp:0.18,   // 每過一夜，怪的血量多這麼多（比例）
   nightAmmo:0.3,   // 每晚開始補多少備彈（比例）
   hive:{fleeDmg:0.1,backEvery:7},   // 巢母夜：眼睛睜開時受到血量上限 fleeDmg 的傷害就閉眼逃到別的方向；沒看著的方向每 backEvery 秒被觸手打一下
@@ -35,17 +37,19 @@ HG_DATA.house={
      speed＝[左右, 遠近] 的移動速度｜home＝沒事時站的位置 [u, z]
      coverDmg＝人躲在掩體後面挨打時，掩體受的傷害｜hunters＝各怪種把倖存者當目標的機率
      kinds：hp 挨幾下會死｜electric：他所在的方向自己供電（燈、砲塔、鐵網不靠全屋的電，停電夜也能用），另外每秒替全屋發 gen 的電；fixTurret 幾秒修好砲塔
+            fixer.bags / bagTime：沒東西可修、這邊也沒有怪時，花 bagTime 秒堆一格沙包，每晚最多 bags 格
             kid：在你身邊時幫你裝彈（收著的槍會自己裝填）｜fixer.repair 每秒修入口多少耐久
             kid.fitsLocker 躲得進躲藏櫃、lightR 手電筒照亮的半徑
      tall＝身高（畫血量與圖示的位置用）。外觀在 js/sprites_arena.js 的 SURVIVOR_LOOKS */
   survivors:{team:['fixer','electric','kid'],travel:1.6,speed:[0.55,0.28],home:[0.7,0.72],coverDmg:6,hunters:{crawler:0.6,runner:0.5,shambler:0.25,climber:0.4},
-    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:14},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,lightR:46}},
+    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:14,bags:1,bagTime:8},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,lightR:46}},
   },
   /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */
   forts:{sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
   turretHp:4,
   devices:{sensor:{name:'感應器',key:'z',drain:0.25},flood:{name:'探照燈',key:'x',drain:0.5,breakMul:0.6,spawnMul:1.25},fence:{name:'鐵網',key:'c',drain:0.2,dps:2.2,breakMul:0.5}},
-  ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:0,brace:[3,0.4],nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5},bored:9},
+  ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:0,brace:[3,0.4],doorMul:2,doorPrefer:{brute:4,bloater:3,shambler:1.5,runner:0.4,climber:0.2},   // doorMul＝對外的門耐久是窗的幾倍；doorPrefer＝各怪種選門的偏好倍率
+    nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5},bored:9},
   nights:[
     {name:'第一夜',  dur:60, rate:1.7},
     {name:'騷動',    dur:70, rate:1.4},

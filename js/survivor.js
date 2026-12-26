@@ -167,6 +167,27 @@ function hSvWork(r, sv, dt, viewing, mons) {
     }
     const props = viewing ? A.props : r.store.props;
     for (const p of props) if (!p.dead && p.kind === 'sandbag') p.hp = Math.min(p.maxHp, p.hp + K.repair * 0.5 * dt);
+    // 沒東西可修、這邊也沒有怪：動手堆一格沙包
+    const lane = [0, 1, 2].find(l => r.sandbags.indexOf(l) < 0);
+    if (!E && !mons.length && lane !== undefined && (sv.bagsBuilt || 0) < K.bags) {
+      sv.busy = true;
+      sv.building = true;
+      sv.workT += dt;
+      if (sv.workT >= K.bagTime) {
+        sv.workT = 0;
+        sv.bagsBuilt = (sv.bagsBuilt || 0) + 1;
+        r.sandbags.push(lane);
+        const F = AR_H.forts,
+          p = aMkProp('sandbag', F.sandbagLanes[lane], F.sandbagZ);
+        p.lane = lane;
+        props.push(p);
+        A.banner = r.name.split(' · ')[1] + '：維修工堆好了一格沙包';
+        A.bannerSub = '';
+        A.bannerT = 1.4;
+        sfx.build();
+        TL.ev('fix', { room: r.i, what: 'sandbag' });
+      }
+    } else sv.building = false;
   } else if (sv.kind === 'electric') {
     sv.busy = true;
     if (r.turret > 0 && r.turHp <= 0) {
@@ -224,6 +245,6 @@ function hSvStatus(sv) {
   if (sv.st === 'flee') return '在逃！沒有掩體';
   if (!sv.safe) return '正在找掩體';
   if (sv.kind === 'electric') return sv.fixing ? '修砲塔中' : '這個方向自己供電，並替全屋發電';
-  if (sv.kind === 'fixer') return sv.busy ? '修補入口中' : '待命（入口都是好的）';
+  if (sv.kind === 'fixer') return sv.building ? '正在堆沙包' : sv.busy ? '修補入口中' : '待命（入口都是好的）';
   return sv.busy ? '在你身邊幫忙裝彈（收著的槍會自己裝填）' : '不在你身邊，幫不上忙';
 }

@@ -268,7 +268,7 @@ function runHouse(noise, react, mode) {
           HS.ap--;
           A.scrap -= D.upgrade[weak.lvl];
           weak.lvl++;
-          weak.maxHp = AR_H.ent.hp[weak.lvl];
+          weak.maxHp = hEntMax(weak);
           weak.hp = weak.maxHp;
         } else {
           HS.ap--;

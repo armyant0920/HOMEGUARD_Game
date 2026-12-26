@@ -110,14 +110,15 @@ function houseStart(hooks) {
         turT: 1,
         store: null,
         ents: AR.stages[r.stage].ents
-          .filter(e => e.type !== 'door') // 門通往走廊，不是對外的入口
+          .filter(e => e.type !== 'door' || r.door === 'outer') // 對外的門（正門、後門）也是入口；房門不是
           .map(e => ({
             room: i,
             at: e.id,
             type: e.type,
             lvl: 0,
-            hp: AR_H.ent.hp[0],
-            maxHp: AR_H.ent.hp[0],
+            hp: AR_H.ent.hp[0] * (e.type === 'door' ? AR_H.ent.doorMul : 1),
+            maxHp: AR_H.ent.hp[0] * (e.type === 'door' ? AR_H.ent.doorMul : 1),
+            name: e.type === 'door' ? r.doorName : e.type === 'vent' ? '通風口' : '窗',
             open: false,
             shake: 0,
             thudT: 0,
@@ -148,6 +149,7 @@ function houseStart(hooks) {
   houseNight();
 }
 const hEnts = () => [].concat(...HS.rooms.map(r => r.ents));
+const hEntMax = E => AR_H.ent.hp[E.lvl] * (E.type === 'door' ? AR_H.ent.doorMul : 1); // 這個入口目前等級的耐久上限
 /* 每個方向三盞燈（左、中、右），各照亮自己那一段。hLit＝至少有一盞亮；hLitAll＝三盞全亮（才算完全不暗） */
 const LAMP_X = [80, 240, 400];
 const hPow = r => HS.power > 0 || hSelfPowered(r); // 這個方向有沒有電（全屋有電，或電工在這裡）
@@ -163,7 +165,7 @@ function hMkStore(room) {
   const store = aRoomNew(room.stage);
   for (let k = 0; k < room.barrels; k++) store.props.push(aMkProp('barrel', rand(-0.65, 0.65), rand(0.38, 0.62)));
   room.barrels = 0;
-  for (const e of AR.stages[room.stage].ents) if (e.type === 'door') store.ent[e.id].open = 1;
+  // 門一律先關著：對外的門跟著它的耐久開關，房門只有 BOSS 會撞開
   // 室內工事：沙包、躲藏櫃、砲塔
   const F = AR_H.forts;
   for (const lane of room.sandbags) {
@@ -235,6 +237,8 @@ function houseNight() {
     room: HS.cur,
     travelT: 0,
     follow: true,
+    bagsBuilt: 0,
+    workT: 0,
     cover: null,
     u: AR_H.survivors.home[0],
     z: AR_H.survivors.home[1],
@@ -246,6 +250,7 @@ function houseNight() {
   HS.dawn = false;
   HS.spawnT = 3;
   HS.bossDone = false;
+  HS.surgeI = 0;
   HS.nail = false;
   HS.nailT = 0;
   A.enc = {
@@ -296,7 +301,7 @@ function hEntFor(kind, not) {
   if (!c.length) return hEnts()[0];
   let tot = 0;
   const w = c.map(e => {
-    const v = 1 / ((e.open ? 0 : e.hp) + 8);
+    const v = (1 / ((e.open ? 0 : e.hp) + 8)) * (e.type === 'door' ? AR_H.ent.doorPrefer[kind] || 1 : 1); // 越弱越容易被選；門另外看怪種的偏好
     tot += v;
     return v;
   });
@@ -364,6 +369,24 @@ function hHiveUpdate(dt, cur) {
     for (const r of HS.rooms) if (r.i !== HS.cur) hBackHit(r); // 沒看著的方向：觸手在破壞
   }
 }
+/* 猛攻：n 隻怪在幾秒內同時抵達各個入口（厚血規則下數量少一些） */
+function hSurge(n, text) {
+  const WG = ROUTE.waveGen,
+    d = HS.night + 1,
+    pool = Object.keys(WG.cost).filter(k => d >= WG.from[k] && !(k === 'brute' && HS.night < 4));
+  n = Math.max(2, Math.round(n * (A.rules ? 0.7 : 1)));
+  for (let i = 0; i < n; i++) {
+    const k = Math.random() < 0.5 ? 'shambler' : aPick(pool);
+    HS.out.push({ kind: k, E: hEntFor(k), t: 0, arr: rand(0.4, 3.5) });
+  }
+  if (text) {
+    A.banner = text;
+    A.bannerSub = '';
+    A.bannerT = 2;
+    sfx.wave();
+  }
+  TL.ev('surge', { n });
+}
 function hDark() {
   return A.darkTarget > 0.5;
 }
@@ -395,6 +418,12 @@ function houseUpdate(dt) {
         (hDev('flood') ? AR_H.devices.flood.spawnMul : 1) *
         ((A.rules && A.rules.houseRate) || 1);
     }
+    // 猛攻：一群怪同時衝上來
+    const SG = AR_H.surge;
+    if (HS.surgeI < SG.at.length && 1 - HS.clock / N.dur >= SG.at[HS.surgeI]) {
+      HS.surgeI++;
+      hSurge(SG.size[0] + SG.size[1] * (HS.night - 1), '牠們一起衝上來了！');
+    }
     if (N.boss && !HS.bossDone && HS.clock <= N.dur * 0.55) {
       HS.bossDone = true;
       A.enc.waves[0].boss = true;
@@ -405,6 +434,8 @@ function houseUpdate(dt) {
         for (const r of HS.rooms) r.store.hive = A.hive;
         HS.hiveOpen = { room: HS.cur, hp0: A.hive.hp, backT: AR_H.hive.backEvery, wasOpen: false };
       } else {
+        const gate = cur.ents.find(e => e.type === 'door'); // BOSS 從門進來：對外的門會被撞開
+        if (gate) ((gate.open = true), (gate.hp = 0));
         const bm = aSpawn('boss', 'door');
         bm.hp = bm.maxHp = bm.maxHp * (N.bossHp || 1);
       }
@@ -414,6 +445,7 @@ function houseUpdate(dt) {
     if (HS.clock <= 0) {
       HS.clock = 0;
       HS.dawn = true; // 不再有新的怪，但門外的不會消失：牠們發狂猛攻，一定要打完
+      hSurge(AR_H.surge.dawn[0] + AR_H.surge.dawn[1] * (HS.night - 1), ''); // 天亮前的最後一波
       A.banner = HS.out.length ? '天快亮了 — 門外的怪發狂了！' : '天快亮了 — 清掉屋裡的怪';
       A.bannerT = 2.2;
     }
@@ -506,6 +538,7 @@ function houseUpdate(dt) {
   }
   // 入口與群戰引擎的入口狀態同步
   for (const E of cur.ents) {
+    if (E.type === 'door' && A.hive) continue; // 巢母的眼睛長在門裡，門要開著
     A.ent[E.at].broken = E.open;
     A.ent[E.at].open = E.open ? 1 : 0;
   }
@@ -549,7 +582,7 @@ function houseUpdate(dt) {
     if (HS.nailT >= EN.nailTime) {
       A.scrap -= AR_H.day.upgrade[hov.lvl];
       hov.lvl++;
-      hov.maxHp = hov.hp = EN.hp[hov.lvl];
+      hov.maxHp = hov.hp = hEntMax(hov);
       HS.nailT = 0;
       HS.nail = false;
       sfx.build();
@@ -1167,26 +1200,19 @@ function houseDayButtons() {
       318,
       190,
       c === undefined ? '已是最高級' : '加固成' + AR_H.ent.names[E.lvl + 1],
-      c === undefined ? '' : '1 行動 · ' + c + ' 零件 · 耐久 ' + AR_H.ent.hp[E.lvl + 1],
+      c === undefined
+        ? ''
+        : '1 行動 · ' + c + ' 零件 · 耐久 ' + AR_H.ent.hp[E.lvl + 1] * (E.type === 'door' ? AR_H.ent.doorMul : 1),
       ap && c !== undefined && sc >= c,
       () => {
         HS.ap--;
         A.scrap -= c;
         E.lvl++;
-        E.maxHp = AR_H.ent.hp[E.lvl];
+        E.maxHp = hEntMax(E);
         E.hp = E.maxHp;
         E.open = false;
         sfx.build();
-        hLog(
-          HS.rooms[E.room].name +
-            '的' +
-            (E.type === 'vent' ? '通風口' : '窗') +
-            '加固成' +
-            AR_H.ent.names[E.lvl] +
-            '（耐久 ' +
-            E.maxHp +
-            '）。',
-        );
+        hLog(HS.rooms[E.room].name + '的' + E.name + '加固成' + AR_H.ent.names[E.lvl] + '（耐久 ' + E.maxHp + '）。');
       },
     );
     add(
@@ -1485,7 +1511,7 @@ function houseDrawDay() {
     ctx.fillText(
       HS.rooms[E.room].name +
         '的' +
-        (E.type === 'vent' ? '通風口' : '窗') +
+        E.name +
         ' · ' +
         AR_H.ent.names[E.lvl] +
         ' · 耐久 ' +

@@ -66,6 +66,7 @@ const HOUSE_HOOKS = {
   summary: () => '守家 · 第 ' + HS.night + ' 夜 · 擊殺 ' + A.kills,
   ui: {
     lights: true,
+    spikeMul: AR_H.power.hiveSpike,
     noKits: true,
     scrapMul: AR_H.scrapMul,
     actionX: W - 470,
@@ -620,7 +621,15 @@ function houseUpdate(dt) {
   const PW = AR_H.power;
   let drain = 0;
   const DV = AR_H.devices;
-  for (const r of HS.rooms) if (!hSelfPowered(r)) drain += (PW.light * hLamps(r)) / 3 + (hTurOn(r) ? PW.turret[r.turret] : 0); // 電工在的方向不吃全屋的電
+  let dLamp = 0,
+    dTur = 0;
+  for (const r of HS.rooms)
+    if (!hSelfPowered(r)) {
+      dLamp += (PW.light * hLamps(r)) / 3;
+      dTur += hTurOn(r) ? PW.turret[r.turret] : 0;
+    }
+  drain += dLamp + dTur;
+  HS.drainParts = [dLamp, dTur]; // 電工在的方向不吃全屋的電
   if (hDev('sensor')) drain += DV.sensor.drain;
   if (hDev('flood')) drain += DV.flood.drain;
   if (hDev('fence')) drain += DV.fence.drain * hEnts().filter(e => e.elec).length;
@@ -669,7 +678,16 @@ function houseUpdate(dt) {
         aHit(m, T[cur.turret][0], { w: 'turret', knock: 0.03, stun: 0.12, hx: q.x, hy });
         sfx.turret();
         cur.turT = T[cur.turret][1];
-      } else cur.turT = 0.2;
+      } else {
+        cur.turT = 0.2;
+        // 有怪但都在暗處：提醒一下砲塔為什麼不開火
+        cur.darkNote = (cur.darkNote || 0) - 0.2;
+        if (cur.darkNote <= 0 && aFoes().some(m => m.st !== 'enter' && !hLitAt(cur, m.u))) {
+          cur.darkNote = 4;
+          const tp = aProj(cur.turProp.u, cur.turProp.z);
+          aText(tp.x, tp.y - 40, '太暗，砲塔看不到', '#ffb0a0');
+        }
+      }
     }
   }
   // 沒看著的方向：怪照樣往你走，走到身邊就從背後打你；那個方向有砲塔且亮燈的話會被打
@@ -1027,7 +1045,14 @@ function houseHUD() {
   ctx.fillText(
     HS.outT > 0
       ? '停電中，還有 ' + Math.ceil(HS.outT) + ' 秒'
-      : (HS.drainNow < 0 ? '充電 +' + (-HS.drainNow).toFixed(1) : '耗電 ' + (HS.drainNow || 0).toFixed(1)) + '/秒',
+      : (HS.drainNow < 0 ? '充電 +' + (-HS.drainNow).toFixed(1) : '耗電 ' + (HS.drainNow || 0).toFixed(1)) +
+          '/秒（燈 ' +
+          HS.drainParts[0].toFixed(1) +
+          ' 砲塔 ' +
+          HS.drainParts[1].toFixed(1) +
+          ' 設備 ' +
+          Math.max(0, (HS.drainNow || 0) + hSvGen() - HS.drainParts[0] - HS.drainParts[1]).toFixed(1) +
+          '）',
     270,
     56,
   );
@@ -1503,7 +1528,7 @@ function houseDayButtons() {
       384,
       72,
       (HS.comp === i ? '✓' : '') + c.K.name,
-      c.dead ? '已遇害' : HS.comp === i ? '今晚帶他' : { fixer: '修入口', electric: '供電', kid: '裝彈' }[c.kind],
+      c.dead ? '已遇害' : HS.comp === i ? '今晚帶他' : { fixer: '修入口', electric: '供電', kid: '遞子彈' }[c.kind],
       !c.dead && HS.comp !== i,
       () => {
         HS.comp = i;
@@ -1611,14 +1636,7 @@ function houseDrawDay() {
   ctx.fillStyle = '#cde';
   ctx.font = '15px monospace';
   ctx.fillText(
-    '零件 ' +
-      Math.floor(A.scrap) +
-      '　電力 ' +
-      Math.round(HS.power) +
-      '（今晚 +' +
-      AR_H.power.nightly +
-      '）　汽油彈 ' +
-      A.molotov,
+    '零件 ' + Math.floor(A.scrap) + '　電力 ' + Math.round(HS.power) + '/' + hCap() + '（入夜充飽）　汽油彈 ' + A.molotov,
     300,
     34,
   );

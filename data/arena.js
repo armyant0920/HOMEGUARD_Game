@@ -10,7 +10,7 @@ HG_DATA.arena={
     shotgun:{name:'散彈槍',pellets:8,dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:30,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],   // nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿
       kick:1.6,gib:true},
     smg    :{name:'衝鋒槍',dmg:2.1,rate:0.085,mag:36,reload:0.95, reserve:216,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
-    magnum :{name:'麥格農',pierce:3,dmg:10.5,  rate:0.5,  mag:6, reload:1.5, reserve:36, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
+    magnum :{name:'麥格農',pierce:3,dmg:13,  rate:0.5,  mag:6, reload:1.5, reserve:36, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
        knock:0.15,stun:0.4, crit:2.0,kick:1.25},
   },
   weaponOrder:['pistol','shotgun','smg','magnum'],
@@ -56,7 +56,7 @@ HG_DATA.arena={
     tentacle:{name:'觸手',hp:16,spd:0,dmg:1,kb:0,hw:9, h:64,score:30,scrap:0,part:true},
     spike   :{name:'尖刺',hp:9, spd:0,dmg:1,kb:0,hw:14,h:30,score:20,scrap:0,part:true},
     core    :{name:'巢母之眼',hp:9999,spd:0,dmg:0,kb:0,hw:40,h:84,score:800,scrap:0,part:true},
-    nest    :{name:'蟲巢',  hp:300,spd:0,dmg:0,kb:0,hw:17,h:50,score:600,scrap:10,nest:true},   // 外形借用膨脹者放大；行為見下面的 nest
+    nest    :{name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
     boss    :{name:'巨口',  hp:210,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:3},
   },
   /* 波次：events＝{t 秒, at 入口(door/winL/winR/vent), k 怪種, n 數量, gap 間隔}；fx：'shatter' 兩扇窗同時破、'dark' 熄燈 */
@@ -139,7 +139,7 @@ HG_DATA.arena={
   /* 蟲巢（BOSS）：本體不會動，躲在一群飛蟲後面。飛蟲會擋單發子彈（還會往你的準心聚過來），要用貫穿、散彈或爆炸才打得到本體。
      size 體型倍率｜z 牠待的位置｜keep＝維持幾隻飛蟲 [滿血時, 快死時]｜hatch 每幾秒補一隻｜dive＝每幾秒派一隻俯衝 [滿血時, 快死時]
      diveDur 俯衝飛幾秒｜bugDmg 被咬扣幾心｜guard＝準心離本體多近（畫面像素）飛蟲就聚過來擋 */
-  nest:{size:1.9,z:0.2,keep:[8,13],hatch:0.5,dive:[2.2,0.9],diveDur:1.3,bugDmg:0.5,guard:70},
+  nest:{size:0.8,z:0.2,keep:[8,13],hatch:0.5,dive:[2.2,0.9],diveDur:1.3,bugDmg:0.5,guard:70},
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
   /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。
@@ -156,7 +156,7 @@ HG_DATA.arena={
     refill:0.1,lootAmmo:0.2,
     // 手槍子彈無限（但最弱）；其他槍的子彈很少，要省著用、或花零件買
     startWeapons:['pistol','shotgun'],
-    weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,crit:2.2},shotgun:{reserve:30,dmg:4.4,nearZ:[0.18,0.62]},smg:{reserve:144,dmg:2.7},magnum:{reserve:18}},
+    weapons:{pistol:{rate:0.34,dmg:3.4,mag:12,crit:2.2},shotgun:{reserve:30,dmg:4.4,nearZ:[0.18,0.62]},smg:{reserve:144,dmg:2.1},magnum:{reserve:24,dmg:15}},
     limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.35,armBreak:0.25,maimDmg:0.5,legKinds:['shambler'],   // maimDmg＝手廢了之後的傷害倍率；legKinds＝哪些怪的腿可以打斷（斷了改用爬的，有專屬造型）
       
       poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.4,near:1.8},turret:{torso:0.3}},

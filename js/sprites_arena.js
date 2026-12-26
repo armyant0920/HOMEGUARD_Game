@@ -536,6 +536,117 @@ const ASPR = {};
     tri(b, hx + 6, hy + 2, hx + 3.5, hy + 3, hx + 6.5, hy + 7 + j * 2, 9);
     return { head: { x: hx, y: hy, r: 7 } };
   }
+  /* 蟲巢：一大團蠟質的巢，長在地上，表面是一格一格的蜂房（有的探出蟲頭）、發光的卵囊，中間一道裂口是弱點。
+     P：pulse 卵囊脹縮 0–1｜open 裂口張開 0–1｜sag 垮下去 0–1（死亡）｜peek 哪幾格探出蟲頭 */
+  function nest(b, P) {
+    const ox = b.w / 2,
+      gy = b.h - 3,
+      p = P.pulse || 0,
+      op = P.open || 0,
+      k = 1 - (P.sag || 0) * 0.72, // 垮掉時整體壓扁
+      Y = y => gy - (gy - y) * k,
+      lean = (P.lean || 0) * 3;
+    ell(b, ox, gy - 0.5, 50, 3, 12); // 地上的影子／黏液
+    for (const d of [-1, 1])
+      for (let i = 0; i < 3; i++) sCaps(b, ox + d * (20 + i * 9), Y(gy - 14), ox + d * (30 + i * 11), gy - 1, 3.2, 1.6, 13); // 扎進地板的根
+    sEll(b, ox, Y(gy - 26), 44, 26 * k, 2); // 底座
+    sEll(b, ox - 8 + lean, Y(gy - 56), 31, 25 * k, 2);
+    sEll(b, ox + 14 + lean, Y(gy - 50), 22, 20 * k, 2);
+    sEll(b, ox + 4 + lean * 1.5, Y(gy - 82), 19, 16 * k, 2); // 頂
+    // 甲殼片
+    for (const [x, y, r] of [
+      [-30, 20, 9],
+      [30, 18, 8],
+      [-22, 70, 7],
+      [22, 76, 6],
+    ])
+      sEll(b, ox + x + lean, Y(gy - y), r, r * 0.6 * k, 13);
+    // 蜂房：深色的洞，有的探出蟲頭
+    const cells = [
+      [-26, 40],
+      [-12, 30],
+      [4, 24],
+      [20, 34],
+      [30, 52],
+      [-32, 58],
+      [-16, 72],
+      [14, 66],
+      [-2, 92],
+      [12, 86],
+      [-18, 14],
+      [24, 12],
+    ];
+    cells.forEach(([x, y], i) => {
+      const cx = ox + x + lean * (y / 60),
+        cy = Y(gy - y);
+      ell(b, cx, cy, 4.6, 4.2 * k, 13);
+      ell(b, cx, cy, 3.6, 3.2 * k, 8);
+      if (P.peek && P.peek.indexOf(i) >= 0) {
+        ell(b, cx, cy + 0.5, 2.4, 2.2 * k, 1);
+        set(b, cx - 1, cy, 10);
+        set(b, cx + 1, cy, 10);
+      }
+    });
+    // 發光的卵囊（會脹縮）
+    for (const [x, y, r] of [
+      [-38, 26, 5],
+      [38, 30, 4.5],
+      [-4, 50, 0],
+      [26, 70, 4],
+      [-30, 84, 3.5],
+    ])
+      if (r) sEll(b, ox + x + lean * (y / 60), Y(gy - y), r + p * 1.6, (r + p * 1.6) * k, 5);
+    // 中間的裂口（弱點）：張開時露出發亮的內部
+    const wx = ox + lean * 0.8,
+      wy = Y(gy - 50),
+      wr = 4 + op * 4;
+    ell(b, wx, wy, wr + 2.5, (11 + op * 2) * k + 1, 1);
+    ell(b, wx, wy, wr + 1, (10 + op * 2) * k, 8);
+    if (op > 0.1) {
+      ell(b, wx, wy, wr * 0.8, 8 * k, 10);
+      ell(b, wx, wy - 1, wr * 0.45, 5 * k, 11);
+      ell(b, wx, wy - 2, 1.2, 2 * k, 9);
+    } else line(b, wx, wy - 8 * k, wx, wy + 8 * k, 10);
+    for (let i = -2; i <= 2; i++) (set(b, wx - wr - 1, wy + i * 3.5 * k, 9), set(b, wx + wr + 1, wy + i * 3.5 * k + 1.5, 9)); // 裂口邊的小牙
+    // 往下滴的黏液
+    for (const [x, y, l] of [
+      [-34, 44, 6],
+      [33, 40, 8],
+      [-10, 16, 5],
+    ])
+      line(b, ox + x, Y(gy - y), ox + x, Y(gy - y) + l * (0.5 + p * 0.5), 6);
+    return { head: { x: wx, y: wy, r: wr + 5 }, weak: { x: wx, y: wy, r: wr + 5 } };
+  }
+  function buildNest() {
+    const w = 124,
+      h = 112,
+      pal = PAL.nest,
+      out = {},
+      mk = P => {
+        const b = buf(w, h);
+        return frameOf(b, pal, nest(b, P));
+      };
+    out.walk = [];
+    for (let i = 0; i < 8; i++) {
+      const s = Math.sin((i / 8) * TAU);
+      out.walk.push(mk({ pulse: 0.5 + s * 0.5, open: Math.max(0, s) * 0.5, peek: [i % 12, (i * 5 + 3) % 12, (i * 7 + 6) % 12] }));
+    }
+    out.attack = [
+      mk({ pulse: 1, open: 0.6, peek: [1, 4, 7] }),
+      mk({ pulse: 1, open: 1, peek: [0, 2, 5, 8, 10] }),
+      mk({ pulse: 0.6, open: 1 }),
+      mk({ pulse: 0.3, open: 0.4 }),
+    ];
+    out.hurt = [mk({ pulse: 0.2, open: 1, lean: -1 }), mk({ pulse: 0.2, open: 1, lean: 1 })];
+    out.death = [
+      mk({ open: 1, sag: 0.15, lean: 1 }),
+      mk({ open: 1, sag: 0.4, lean: -1 }),
+      mk({ open: 0.6, sag: 0.65 }),
+      mk({ sag: 0.85 }),
+      mk({ sag: 1 }),
+    ];
+    return out;
+  }
   function buildCrawler(pal) {
     pal = pal || PAL.crawler;
     const w = 84,
@@ -1340,7 +1451,7 @@ const ASPR = {};
     ASPR.runner = buildHumanoid('runner', 76, 84);
     ASPR.spitter = buildHumanoid('spitter', 76, 84);
     ASPR.bloater = buildHumanoid('bloater', 84, 84);
-    ASPR.nest = ASPR.bloater; // 蟲巢：借用膨脹者的外形放大
+    ASPR.nest = buildNest();
     ASPR.brute = buildHumanoid('brute', 132, 112);
     ASPR.crawler = buildCrawler();
     ASPR.boss = buildBoss();

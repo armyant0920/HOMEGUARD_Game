@@ -42,7 +42,7 @@ HG_DATA.house={
             kid.fitsLocker 躲得進躲藏櫃、lightR 手電筒照亮的半徑
      tall＝身高（畫血量與圖示的位置用）。外觀在 js/sprites_arena.js 的 SURVIVOR_LOOKS */
   survivors:{team:['fixer','electric','kid'],travel:1.6,speed:[0.55,0.28],home:[0.7,0.72],coverDmg:6,hunters:{crawler:0.6,runner:0.5,shambler:0.25,climber:0.4},
-    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:14,bags:1,bagTime:8},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,lightR:46}},
+    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:14,bags:1,bagTime:8},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,ammoEvery:12,lightR:46}},
   },
   /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */
   forts:{sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
@@ -61,7 +61,8 @@ HG_DATA.house={
   ],
   /* cap＝發電機各等級的電容量上限｜outage＝停電夜開場有多久（佔整夜的比例）完全沒電，只有電工所在的方向有電
      shy＝怕光的怪種：亮著燈的入口被牠們選中的機率 ×shyMul */
-  power:{max:100,cap:[100,150,210],outage:0.4,shy:['crawler','climber'],shyMul:0.08,light:0.42,turret:[0,0.4,0.6,0.85],genMul:[1,1,1],fuse:30,nightly:50},
+  power:{max:100,cap:[100,150,210],outage:0.4,shy:['crawler','climber'],shyMul:0.08,light:0.42,turret:[0,0.15,0.22,0.3],genMul:[1,1,1],fuse:30,nightly:999,   // nightly 很大＝每天白天充飽
+    hiveSpike:1.6},   // 守家的巢母夜要顧三個方向：牠射尖刺的間隔乘上這個倍率
   turret:[[0,0],[3,0.8],[4.5,0.6],[6,0.45]],
   back:{slow:1.25,firstHit:1.0,hitEvery:2.2},
   day:{apBase:2,rest:2,turretFix:5,flood:12,fence:8,sandbag:6,locker:8,scavenge:{again:0.65,scrap:[5,9],hurt:0.15,weapon:0.35},upgrade:[8,20,48],turret:[14,30,60],generator:[12,32],barrels:4,perk:8,perkGrow:1.45,nailUp:[7,10],lootUp:[7,10]},

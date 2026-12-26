@@ -4,7 +4,7 @@
    - 躲好了、或這個方向沒有怪，才能發揮專長（data/house.js 的 survivors.kinds）：
      電工 electric：他所在的方向自己供電（停電夜也能用），並替全屋發電；修好這個方向壞掉的砲塔
      維修工 fixer：修這個方向的入口與沙包
-     小孩 kid：躲得進躲藏櫃；在你身邊時幫你裝彈（收著的槍會自己裝填）
+     小孩 kid：躲得進躲藏櫃；在你身邊時幫你裝彈、遞子彈（收著的槍會自己裝填）
    - 有些怪會優先找倖存者（survivors.hunters）。人躲在掩體後面時，怪要先把掩體打爛。
    每晚只有一個同伴上場（HS.team 裡白天選的那個）；room.sv 會回傳「現在在這個方向的人」或 SV_NOBODY。怪把它當目標時用的是戰鬥核心原本的「目標物」機制（m.tg）。 */
 const SVD = AR_H.survivors;
@@ -201,7 +201,19 @@ function hSvWork(r, sv, dt, viewing, mons) {
       }
     }
   } else if (sv.kind === 'kid') {
-    sv.busy = viewing; // 在你身邊：幫你把收著的槍裝好子彈（由 autoReload 掛勾生效）
+    sv.busy = viewing; // 在你身邊：幫你把收著的槍裝好子彈（由 autoReload 掛勾生效），並且每隔一陣子遞一份子彈
+    if (viewing) {
+      sv.ammoT = (sv.ammoT || 0) + dt;
+      if (sv.ammoT >= K.ammoEvery) {
+        sv.ammoT = 0;
+        const msg = aGiveAmmo();
+        if (msg) {
+          aText(aProj(sv.u, sv.z).x, aProj(sv.u, sv.z).y - 70, '小孩遞來：' + msg, '#9cff7a', true);
+          sfx.pickup();
+          TL.ev('kidammo', {});
+        }
+      }
+    }
   }
 }
 /* 電工所在而且他能做事的方向：自己供電（不靠全屋的電，停電夜也能用） */

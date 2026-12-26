@@ -601,6 +601,15 @@ function aPlayerHurt(n, by) {
   A.combo = 0;
   sfx.hurt();
   TL.ev('hurt', { n, by });
+  if (A.hearts <= 0 && A.herb > 0) {
+    // 身上有草藥：倒下的那一刻自動吃掉，撿回一條命
+    A.herb--;
+    A.hearts = AR.herb.heal;
+    A.hitstop = 0.3;
+    aText(240, 140, '草藥救了你一命', '#9cff7a', true);
+    sfx.pickup();
+    TL.ev('herb', { auto: 1 });
+  }
   if (A.hearts <= 0) {
     A.hearts = 0;
     A.phase = 'dead';
@@ -1936,7 +1945,7 @@ function aHiveUpdate(dt) {
   if (h.sT <= 0) {
     aSpawnPart('spike', rand(-0.55, 0.55), 0.87);
     sfx.alert();
-    h.sT = lerp(H.spikeEvery[0], H.spikeEvery[1], k);
+    h.sT = lerp(H.spikeEvery[0], H.spikeEvery[1], k) * (A.ui.spikeMul || 1);
   }
   h.aT -= dt;
   if (h.aT <= 0) {
@@ -2651,12 +2660,7 @@ function aLoot(x, y) {
     A.molotov++;
     msg = '汽油彈 +1';
   } else if (k === 'ammo') {
-    const part = A.rules && A.rules.lootAmmo;
-    for (const w of AR.weaponOrder) {
-      const max = aWbase(w).reserve;
-      if (max > 0) A.ws[w].reserve = part ? Math.min(max, A.ws[w].reserve + Math.ceil(max * part)) : max;
-    }
-    msg = part ? '撿到彈藥' : '備彈回滿';
+    msg = aGiveAmmo() || '子彈都是滿的';
   } else if (k === 'heal') {
     A.hearts++;
     msg = '回 1 心';
@@ -2846,6 +2850,15 @@ function aApplyPerk(k) {
     const d = aWdef(w);
     A.ws[w].mag = d.mag;
   }
+}
+/* 給一份子彈：帶著的槍裡備彈比例最低的那一把，補一次「買子彈」的量。回傳訊息；都滿了回傳 null */
+function aGiveAmmo() {
+  const c = A.owned
+    .filter(k => AR.mods.ammo[k] && A.ws[k].reserve < aWbase(k).reserve)
+    .sort((x, y) => A.ws[x].reserve / aWbase(x).reserve - A.ws[y].reserve / aWbase(y).reserve)[0];
+  if (!c) return null;
+  A.ws[c].reserve = Math.min(aWbase(c).reserve, A.ws[c].reserve + AR.mods.ammo[c][0]);
+  return aWbase(c).name + '子彈 +' + AR.mods.ammo[c][0];
 }
 /* 給一個隨機插件（優先給手上的槍裝得上的），放進背包 */
 function aGivePart(x, y) {

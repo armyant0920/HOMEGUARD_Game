@@ -200,7 +200,7 @@ $('cntCopy').onclick=()=>{const id=cntCur,cur={};for(const p of cntLeaves(id))cu
   copy('這是一款 2D 射擊遊戲的數值。請依我的要求調整，並**只回傳一個 JSON**：內容是「路徑 → 新的值」，只列出你要改的欄位（路徑必須和下面的一模一樣，型別不能變）。\n\n我的要求：（請在這裡描述，例如讓這把槍更像狙擊槍、讓這隻怪更快但更脆）\n\n欄位說明：'+Object.keys(cur).map(p=>p.split('.').pop()).filter((k,i,a)=>a.indexOf(k)===i&&DESC[k]).map(k=>k+'＝'+DESC[k]).join('；')+'\n\n目前的值：\n'+JSON.stringify(cur,null,1),$('cntMsg'));};
 
 /* ================= 造型 ================= */
-const LOOK_KINDS=[['shambler','遊蕩者'],['runner','衝刺者'],['spitter','吐酸者'],['bloater','膨脹者'],['brute','巨怪'],['sniper','掩體射手'],['crawler','爬行者'],['climber','爬牆者'],['boss','巨口'],['hive','巢母（觸手/尖刺/眼睛）']];
+const LOOK_KINDS=[['shambler','遊蕩者'],['runner','衝刺者'],['spitter','吐酸者'],['bloater','膨脹者'],['brute','巨怪'],['sniper','掩體射手'],['crawler','爬行者'],['climber','爬牆者'],['boss','巨口'],['nest','蟲巢'],['hive','巢母（觸手/尖刺/眼睛）']];
 const SPEC_DESC={leg:'腿長',torso:'軀幹高',hipW:'髖寬',stance:'站距',shW:'肩寬',chest:'胸寬',belly:'腹寬',legR:'腿粗',armR:'手臂粗',hand:'手掌大小',claws:'爪長',head:'頭的大小',headW:'頭的寬度比例',neck:'脖子長',neckR:'脖子粗',hunch:'駝背程度',headX:'頭往前伸',jaw:'嘴張開的幅度'};
 let lookKind='shambler',look=PX.loadLook()||{pal:{},spec:{}},lookT=0;look.pal=look.pal||{};look.spec=look.spec||{};
 const hexOf=c=>c?'#'+c.map(v=>('0'+v.toString(16)).slice(-2)).join(''):null;

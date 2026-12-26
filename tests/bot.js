@@ -294,7 +294,11 @@ function runHouse(noise, react, mode) {
         danger = HS.rooms
           .filter(r => r.i !== HS.cur && (r.near || 0) > 0.55 && r.near > hereNear)
           .sort((a, b) => b.near - a.near)[0];
-      if (danger)
+      const eye =
+        HS.hiveOpen && A.hive && A.hive.hp > 0 && A.hive.stun > 0 && HS.hiveOpen.room !== HS.cur ? HS.hiveOpen.room : -1;
+      if (eye >= 0)
+        houseGo(eye); // 巢母睜眼了但不在這個方向：追過去
+      else if (danger)
         houseGo(danger.i); // 背後的怪比眼前的更近：轉身
       else if (!here && !A.hive) {
         const other = HS.rooms

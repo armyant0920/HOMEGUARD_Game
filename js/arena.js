@@ -2111,6 +2111,7 @@ function aHeavy(m, dt) {
     return true;
   }
   if (!(m.elite || m.kind === 'brute') || m.st !== 'walk' || m.z < HV.minZ || m.elite === 'screamer') return false;
+  if (A.mons.some(o => o.hv)) return false; // 同時只會有一隻在蓄力，才看得清楚要打誰
   m.hvT -= dt;
   if (m.hvT > 0) return false;
   m.hv = { t: HV.wind, zone: aPick(['head', 'arm', 'leg']), got: 0, need: m.maxHp * HV.need };

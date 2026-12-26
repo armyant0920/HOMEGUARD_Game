@@ -23,6 +23,29 @@ const ASPR = {};
     ell(b, x, y, r, r, 10);
     if (glow !== false) set(b, x - 0.6, y - 0.6, 11);
   }
+  /* 共用的生化恐怖特徵：每隻怪至少帶一樣，風格才一致（都是遊蕩者那種「撕裂的屍體」）。
+     wound＝撕開的傷口，裡面是暗紅的肉，可以露出肋骨｜veins＝皮下發黑的血管｜drip＝往下滴的血或膿 */
+  function wound(b, x, y, rx, ry, ribs) {
+    ell(b, x, y, rx + 0.8, ry + 0.8, 1);
+    ell(b, x, y, rx, ry, 8);
+    ell(b, x - rx * 0.2, y - ry * 0.2, rx * 0.5, ry * 0.45, 12);
+    for (let k = 0; k < (ribs || 0); k++) line(b, x - rx + 0.6, y - ry * 0.6 + k * 2.2, x + rx - 0.8, y - ry * 0.5 + k * 2.2, 9);
+  }
+  function veins(b, x, y, pts, c) {
+    for (const [dx, dy, ex, ey] of pts) line(b, x + dx, y + dy, x + ex, y + ey, c || 13);
+  }
+  function drip(b, x, y, n, c) {
+    for (let k = 0; k < n; k++) line(b, x + k * 2, y, x + k * 2, y + 2 + ((k * 5 + 3) % 4), c || 12);
+  }
+  function fangs(b, x, y, w, open) {
+    ell(b, x, y + open * 0.5, w + 0.8, 1.2 + open, 1);
+    ell(b, x, y + open * 0.5, w, 0.6 + open, 8);
+    for (let k = 0; k < 4; k++) {
+      const fx = x - w + 1 + (k * (w * 2 - 2)) / 3;
+      line(b, fx, y - 0.6, fx, y + 0.8, 9);
+      if (open > 0.6) line(b, fx + 0.6, y + open + 0.6, fx + 0.6, y + open - 0.6, 9);
+    }
+  }
   const FACE = {
     shambler(b, x, y, S, P) {
       const j = P.jaw || 0;
@@ -35,7 +58,9 @@ const ASPR = {};
     },
     runner(b, x, y, S, P) {
       const j = P.jaw || 0;
-      for (let k = 0; k < 4; k++) eye(b, x - 4.2 + k * 2.8, y - 1.2 + (k % 2 ? -0.6 : 0.4), 0.8, false);
+      for (let k = 0; k < 3; k++) eye(b, x - 3.2 + k * 3, y - 2.2 + (k === 1 ? -1.2 : 0.2), 1, k === 1); // 和遊蕩者一樣的三隻紅眼
+      line(b, x - 5.4, y - 5, x - 2, y - 6.4, 12); // 頭皮裂開
+      line(b, x - 2, y - 6.4, x + 1, y - 5.2, 12);
       ell(b, x, y + 2.6, 1.2 + j, 1.2 + j * 3.2, 1);
       ell(b, x, y + 2.6, 0.7 + j, 0.8 + j * 2.8, 8);
       if (j > 0.4) {
@@ -46,8 +71,9 @@ const ASPR = {};
     },
     spitter(b, x, y, S, P) {
       const j = P.jaw || 0;
-      eye(b, x - 2.6, y - 1.5, 1.2);
-      eye(b, x + 2.6, y - 1.5, 1.2);
+      eye(b, x - 3, y - 2, 1.2);
+      eye(b, x + 2.6, y - 2.2, 1.3);
+      eye(b, x - 0.2, y - 4.8, 0.9);
       tri(b, x - 4, y + 2, x - 1, y + 2.5, x - 3, y + 5.5 + j * 3, 9);
       tri(b, x + 4, y + 2, x + 1, y + 2.5, x + 3, y + 5.5 + j * 3, 9);
       ell(b, x, y + 3 + j, 1.6, 1 + j * 1.8, 8);
@@ -57,13 +83,16 @@ const ASPR = {};
       }
     },
     bloater(b, x, y, S, P) {
-      eye(b, x - 2, y - 0.8, 1);
-      eye(b, x + 2, y - 0.8, 1);
-      rectf(b, x - 2, y + 2, 4, 1, 8);
+      eye(b, x - 2.4, y - 1.2, 1);
+      eye(b, x + 2.2, y - 1.4, 1.1);
+      eye(b, x, y - 3.6, 0.8);
+      fangs(b, x, y + 2.4, 3, P.jaw || 0);
     },
     brute(b, x, y, S, P) {
-      eye(b, x - 2.2, y, 1.1);
-      eye(b, x + 2.2, y, 1.1);
+      eye(b, x - 2.4, y - 0.4, 1.1);
+      eye(b, x + 2.2, y - 0.6, 1.2);
+      eye(b, x, y - 3, 0.8);
+      line(b, x - 2.4, y + 3, x + 2.4, y + 3, 8);
     },
   };
   /* ---------- 造型規格 ---------- */
@@ -107,14 +136,22 @@ const ASPR = {};
       armR: 1.7,
       hand: 1.9,
       claws: 3,
-      head: 5.8,
-      headW: 1,
+      head: 7,
+      headW: 0.88,
       neck: 3,
-      neckR: 1.6,
-      hunch: 2.5,
-      jaw: 3,
+      neckR: 1.5,
+      hunch: 3.4,
+      headX: 1.5,
+      jaw: 4,
       torsoFx(b, cx, cy, hx, hy, P) {
-        const s = P.arm2 || 0; // 第二對細手臂
+        // 瘦到只剩骨架：整排肋骨外露，腹部凹陷處一道撕裂傷
+        for (let k = 0; k < 5; k++) {
+          line(b, cx - 4.6, cy + 3.4 + k * 2, cx + 3.6, cy + 4 + k * 2, 13);
+          line(b, cx - 4.2, cy + 2.6 + k * 2, cx + 3.2, cy + 3.2 + k * 2, 9);
+        }
+        wound(b, cx - 0.5, cy + 15, 2.6, 2, 0);
+        drip(b, cx - 2, cy + 17, 2);
+        const s = P.arm2 || 0; // 第二對細手臂（剝了皮的紅肉）
         for (const d of [-1, 1]) {
           const sx = cx + d * 5,
             sy = cy + 7,
@@ -140,8 +177,8 @@ const ASPR = {};
       armR: 2,
       hand: 2.2,
       claws: 2,
-      head: 5.6,
-      headW: 1.12,
+      head: 6.8,
+      headW: 1.05,
       neck: 7,
       neckR: 2.1,
       hunch: 1,
@@ -151,6 +188,31 @@ const ASPR = {};
           r = 5 + p * 2.2;
         sEll(b, cx + 0.5, cy - 1.5 - p, r, r * 0.92, 5);
         set(b, cx - 1.5, cy - 3.5 - p, 7);
+        veins(
+          b,
+          cx + 0.5,
+          cy - 1.5 - p,
+          [
+            [-r, 0, -1, -1],
+            [r - 1, -1, 1, 1],
+            [-1, r - 1, 0, 1],
+            [-2, -r + 1, 1, -1],
+          ],
+          13,
+        ); // 酸囊上的血管
+        wound(b, cx - 3.4, cy + 11, 2.8, 3.4, 2); // 側腹的撕裂傷，滲出酸液
+        drip(b, cx - 5, cy + 14, 3, 6);
+        veins(
+          b,
+          cx,
+          cy,
+          [
+            [3, 7, 6, 11],
+            [6, 11, 4, 15],
+            [2, 16, 5, 19],
+          ],
+          13,
+        );
       },
     }, // 發亮的酸囊
     bloater: {
@@ -179,6 +241,27 @@ const ASPR = {};
           [2, 12, 1.8],
         ])
           sEll(b, cx + px * (1 + p * 0.06), cy + py, pr + p * 0.9, pr + p * 0.9, 5);
+        // 肚皮中間一道快撐破的裂縫，裡面透出紅肉；皮下佈滿發黑的血管
+        const g = 1 + p * 1.6;
+        ell(b, cx + 1, cy + 15, g + 1, 9.6, 1);
+        ell(b, cx + 1, cy + 15, g, 9, 8);
+        ell(b, cx + 1, cy + 13, g * 0.5, 5, 12);
+        for (let k = 0; k < 5; k++) line(b, cx - 2 - g, cy + 8 + k * 3.4, cx + 4 + g, cy + 8.6 + k * 3.4, 9); // 被撐開的肋骨
+        veins(
+          b,
+          cx,
+          cy,
+          [
+            [-12, 6, -7, 12],
+            [-7, 12, -10, 18],
+            [9, 4, 13, 10],
+            [13, 10, 8, 16],
+            [-4, 24, -8, 27],
+            [6, 23, 11, 26],
+          ],
+          13,
+        );
+        drip(b, cx - 1, cy + 24, 3);
       },
     },
     brute: {
@@ -219,6 +302,29 @@ const ASPR = {};
           ell(b, cx + ex, cy + ey, 1.1, 1.1, 10);
         }
         for (const dx of [-7, 3, 9]) line(b, cx + dx, my + h + 2, cx + dx, my + h + 5 + ((dx * 7) & 3), 12);
+        // 幾具屍體長在一起：肩上穿出骨刺、剝掉皮的肌肉、胸口還嵌著半張臉
+        for (const d of [-1, 1]) {
+          tri(b, cx + d * 22, cy + 3, cx + d * 16, cy + 4, cx + d * 23, cy - 8, 9);
+          tri(b, cx + d * 17, cy + 2, cx + d * 13, cy + 3, cx + d * 16, cy - 5, 9);
+          ell(b, cx + d * 18, cy + 9, 4.2, 5.4, 5);
+          ell(b, cx + d * 18, cy + 8, 2.6, 3.6, 6);
+          for (let k = 0; k < 3; k++) line(b, cx + d * 15, cy + 6 + k * 3, cx + d * 21, cy + 7 + k * 3, 1);
+        }
+        ell(b, cx - 8, cy + 11, 4.4, 5, 3);
+        ell(b, cx - 9.4, cy + 10, 1, 1, 1);
+        ell(b, cx - 6.6, cy + 10, 1, 1, 1);
+        line(b, cx - 10, cy + 13.4, cx - 6, cy + 13.4, 8);
+        veins(
+          b,
+          cx,
+          cy,
+          [
+            [8, 2, 12, 6],
+            [12, 6, 9, 10],
+            [-2, 4, -4, 8],
+          ],
+          13,
+        );
       },
     },
   };
@@ -672,9 +778,9 @@ const ASPR = {};
   PAL.climber = PX.hexs([
     null,
     '#0a1014',
-    '#7a4648',
-    '#b4746e',
-    '#e6aa9c',
+    '#807478',
+    '#baaeb2',
+    '#e6dcde',
     '#5c2a48',
     '#8e4470',
     '#c0749c',
@@ -683,27 +789,27 @@ const ASPR = {};
     '#ffd23a',
     '#fff2a0',
     '#8e1018',
-    '#4c2a2c',
-    '#6e4040',
-    '#925a56',
+    '#4e464a',
+    '#6c6266',
+    '#928688',
   ]);
   PAL.sniper = PX.hexs([
     null,
     '#120c1a',
-    '#4c3a5c',
-    '#7c5a8c',
-    '#b48cc0',
-    '#5a6a2a',
-    '#8a9a3a',
-    '#c0cc66',
+    '#787080',
+    '#b0a6b6',
+    '#ded6e2',
+    '#6e1c1c',
+    '#a83230',
+    '#dc6454',
     '#2a0620',
     '#f6f0ff',
-    '#40e0ff',
-    '#c8f8ff',
+    '#d01828',
+    '#ff7a7a',
     '#8e1038',
-    '#2e2238',
-    '#463456',
-    '#644a78',
+    '#4a4450',
+    '#66606e',
+    '#8a8292',
   ]);
   PAL.hive = PX.hexs([
     null,
@@ -760,18 +866,19 @@ const ASPR = {};
     hunch: 1,
     jaw: 2,
     torsoFx(b, cx, cy, hx, hy, P) {
+      wound(b, cx + 1, cy + 9, 2.6, 3.6, 2); // 胸口的撕裂傷
+      drip(b, cx, cy + 12, 2);
       for (let k = 0; k < 4; k++)
         tri(b, cx - 5 + k * 3.2, cy + 1, cx - 3 + k * 3.2, cy + 1, cx - 4 + k * 3.2, cy - 5 - (k % 2) * 2, 9);
     },
   }; // 背上一排骨刺（牠射的就是這個）
   FACE.sniper = function (b, x, y, S, P) {
+    // 臉皮被扯掉：兩個凹陷的紅眼、沒有嘴唇的一排牙
     const j = P.jaw || 0;
-    ell(b, x, y - 0.5, 4.2, 3.6, 13);
-    ell(b, x, y - 0.5, 3.2, 2.8, 1);
-    ell(b, x, y - 0.5, 2.4, 2.1, 10);
-    ell(b, x - 0.6, y - 1.1, 1, 1, 11);
-    rectf(b, x - 0.5, y - 2.4, 1, 4, 1); // 獨眼
-    ell(b, x, y + 4, 1.4, 0.8 + j * 1.6, 8);
+    eye(b, x - 2.4, y - 1.4, 1.1);
+    eye(b, x + 2.2, y - 1.6, 1.2);
+    fangs(b, x, y + 3, 2.6, j);
+    line(b, x - 4, y - 5, x - 1, y - 6, 12);
   };
   KIT.sniper = { armY: 13, lift: 2.6, sway: 1.4 };
   /* 巢母的部位 */

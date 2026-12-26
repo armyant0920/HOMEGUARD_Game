@@ -1265,7 +1265,7 @@ function houseDayButtons() {
       366,
       190,
       r.locker ? '躲藏櫃（已有）' : '擺躲藏櫃',
-      D.locker + ' 零件 · 小孩躲得進去，其他人躲後面',
+      D.locker + ' 零件 · 同伴可以躲',
       !r.locker && sc >= D.locker,
       () => {
         A.scrap -= D.locker;
@@ -1349,7 +1349,7 @@ function houseDayButtons() {
       384,
       72,
       (HS.comp === i ? '✓' : '') + c.K.name,
-      c.dead ? '已遇害' : SKILL[c.kind],
+      c.dead ? '已遇害' : HS.comp === i ? '今晚帶他' : { fixer: '修入口', electric: '省電', kid: '照怪' }[c.kind],
       !c.dead && HS.comp !== i,
       () => {
         HS.comp = i;

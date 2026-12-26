@@ -2718,7 +2718,9 @@ function aGivePart(x, y) {
   const P = AR.mods.parts,
     ids = Object.keys(P),
     fit = ids.filter(id => P[id].for.some(w => A.owned.indexOf(w) >= 0)),
-    id = aPick(fit.length ? fit : ids);
+    have = id => A.partsBag.indexOf(id) >= 0 || AR.weaponOrder.some(w => A.wmods[w][P[id].slot] === id),
+    fresh = fit.filter(id => !have(id)), // 先給還沒有的，都有了才會重複
+    id = aPick(fresh.length ? fresh : fit.length ? fit : ids);
   A.partsBag.push(id);
   TL.ev('part', { id });
   if (x !== undefined) aText(x, y, '插件：' + P[id].name, '#7ad0ff', true);

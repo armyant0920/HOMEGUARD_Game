@@ -27,9 +27,10 @@ function genMap() {
       else if (r === R - 2)
         type = c === 0 ? 'camp' : Math.random() < 0.5 ? 'shop' : 'camp'; // BOSS 前一排一定有補給
       else {
-        const ok = Object.keys(RT).filter(
-          k => RT[k].w > 0 && r + 1 >= RT[k].fromRow && !row.some(q => q.type === k && (k === 'camp' || k === 'shop')),
-        );
+        // 營地與商店不連著出現：上一排有、或下一排是 BOSS 前的補給排，這一排就不出；同一排最多一個
+        const rest = k => k === 'camp' || k === 'shop',
+          noRest = r === R - 3 || rows[r - 1].some(q => rest(q.type)) || row.some(q => rest(q.type));
+        const ok = Object.keys(RT).filter(k => RT[k].w > 0 && r + 1 >= RT[k].fromRow && !(rest(k) && noRest));
         type = pickWeighted(ok, k => RT[k].w);
       }
       const combat = type !== 'camp' && type !== 'shop';

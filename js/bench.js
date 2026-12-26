@@ -23,7 +23,11 @@ function benchRects() {
   Object.keys(AR.mods.upgrades).forEach((u, i) => R.ups.push({ x: 250 + i * 142, y: 482, w: 136, h: 44, u }));
   A.owned.forEach((k, i) => R.weapons.push({ x: 24, y: 96 + i * 56, w: 200, h: 48, k }));
   Object.keys(AR.mods.slots).forEach((slot, i) => R.slots.push({ x: 250, y: 326 + i * 48, w: 420, h: 42, slot }));
-  benchBag().forEach((b, i) => R.bag.push({ x: 700, y: 96 + i * 50, w: 236, h: 42, b }));
+  A.partsBag
+    .map((id, i) => ({ id, i, P: benchParts()[id], fits: benchParts()[id].for.indexOf(BENCH.weapon) >= 0 }))
+    .sort((a, b) => b.fits - a.fits)
+    .slice(0, 7)
+    .forEach((b, i) => R.bag.push({ x: 700, y: 96 + i * 50, w: 236, h: 42, b }));
   return R;
 }
 function benchClick(mx, my) {
@@ -59,6 +63,14 @@ function benchClick(mx, my) {
     }
   for (const r of R.bag)
     if (inBox(mx, my, r)) {
+      if (mx <= r.x + r.w - 46 && !r.b.fits) return; // 這把槍裝不上
+      if (mx > r.x + r.w - 46) {
+        A.partsBag.splice(r.b.i, 1); // 右邊那一小格：拆掉換零件
+        A.scrap += AR.mods.sell;
+        sfx.build();
+        TL.ev('sell', { id: r.b.id });
+        return;
+      }
       const slot = r.b.P.slot;
       A.partsBag.splice(r.b.i, 1);
       if (M[slot]) A.partsBag.push(M[slot]); // 原本那格的退回背包
@@ -178,9 +190,10 @@ function benchDraw() {
   // 右：背包
   ctx.fillStyle = '#9ab';
   ctx.font = '14px monospace';
-  ctx.fillText('裝得上這把槍的插件 ' + R.bag.length + '（背包共 ' + A.partsBag.length + '）', 700, 90);
+  ctx.fillText('背包（' + A.partsBag.length + '）點左邊裝上，點右邊拆掉換零件', 700, 90);
   for (const r of R.bag) {
-    rect(r.x, r.y, r.w, r.h, '#161c2a');
+    rect(r.x, r.y, r.w, r.h, r.b.fits ? '#161c2a' : '#0e1118');
+    ctx.globalAlpha = r.b.fits ? 1 : 0.55; // 暗的＝這把槍裝不上，但可以拆
     ctx.strokeStyle = '#667';
     ctx.strokeRect(r.x, r.y, r.w, r.h);
     ctx.fillStyle = '#fff';
@@ -189,10 +202,14 @@ function benchDraw() {
     ctx.fillStyle = '#9cff7a';
     ctx.font = '12px monospace';
     ctx.fillText(r.b.P.desc, r.x + 8, r.y + 35);
+    ctx.globalAlpha = 1;
+    rect(r.x + r.w - 46, r.y, 46, r.h, '#2a1c1c');
+    ctx.fillStyle = '#ffb0a0';
+    ctx.fillText('拆 +' + AR.mods.sell, r.x + r.w - 42, r.y + 26);
   }
   if (!R.bag.length) {
     ctx.fillStyle = '#556';
-    ctx.fillText('沒有裝得上這把槍的插件', 700, 120);
+    ctx.fillText('背包是空的', 700, 120);
   }
   btn([R.back.x, R.back.y, R.back.w, R.back.h], '返回', true);
 }

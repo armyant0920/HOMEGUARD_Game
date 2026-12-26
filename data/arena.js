@@ -68,7 +68,7 @@ HG_DATA.arena={
      眼睛平常閉著（傷害 ×closedMul）；每打斷 stunEvery 根觸手，牠會痛得睜眼 stun 秒（傷害 ×openMul）。 */
   hive:{hp:420,closedMul:0.12,openMul:1.6,stunEvery:4,stun:5,tentacles:[3,5],tentacleEvery:[3.2,2.0],spikeEvery:[6.5,4],addEvery:9},
   /* 場景物件：cover 掩體（可打爛）｜barrel 油桶（打爆：範圍傷害＋留下火）｜crate 物資箱（搜索目標）｜gen 發電機（護衛目標，怪會去打它） */
-  props:{exit:{hp:160,hw:25,h:88},cover:{hp:40,hw:27,h:24,cover:true},pew:{hp:55,hw:34,h:30,cover:true},rack:{hp:30,hw:22,h:50,cover:true},ext:{hp:1,hw:5,h:26,freeze:{ru:0.36,rz:0.28,t:3.5}},
+  props:{exit:{hp:420,hw:25,h:88},cover:{hp:40,hw:27,h:24,cover:true},pew:{hp:55,hw:34,h:30,cover:true},rack:{hp:30,hw:22,h:50,cover:true},ext:{hp:1,hw:5,h:26,freeze:{ru:0.36,rz:0.28,t:3.5}},
     sandbag:{hp:70,hw:30,h:13,block:0.22},turret:{hp:16,hw:9,h:24,block:0.1},locker:{hp:45,hw:12,h:42,shelter:true},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30},lamp:{hp:1,hw:8,h:14,hang:true,light:95,boom:{ru:0.3,rz:0.22,dmg:12,fire:4}}},
   /* 室內工事（守家白天佈置）：block＝擋路的半寬（u）。走到它前面的怪要嘛拆它（blockDmg 每下的傷害），要嘛繞到旁邊
      sandbag 沙包｜turret 室內砲塔（會被打壞）｜locker 躲藏櫃（shelter：倖存者可以躲進去，怪要先打爛櫃子）
@@ -170,7 +170,7 @@ HG_DATA.arena={
     /* 每把槍各自花零件升級（在改裝畫面）。step＝每級的變化（reload 是負的＝變快）｜max 最高幾級｜cost＝[第一級的價錢, 每級乘多少]，每把槍每一項分開算 */
     upgrades:{dmg:{name:'傷害',step:0.15,max:5},mag:{name:'彈匣',step:0.25,max:4},reload:{name:'裝填',step:-0.12,max:4}},
     cost:[5,1.6],
-    drop:0.4,price:10,
+    drop:0.4,price:10,sell:4,   // sell＝多的插件拆掉換幾個零件
     parts:{
       long   :{name:'長槍管',slot:'barrel',for:['pistol','smg','magnum'],desc:'傷害 +25%',fx:{dmg:1.25}},
       rifled :{name:'穿甲膛線',slot:'barrel',for:['pistol','smg','magnum'],desc:'多貫穿 1 個目標',fx:{pierce:1}},

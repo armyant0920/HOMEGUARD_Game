@@ -17,7 +17,7 @@ HG_DATA.arena={
   /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
      dark＝黑暗（場景本來就暗、停電、熄燈）時：spd 怪的速度倍率；blind＝準心不再變色提示打不打得到 */
   holster:1.8,
-  dark:{spd:1.3,blind:true,black:0.97,torch:50,litSpd:0.7,litPoise:1.5},   // litSpd / litPoise＝被別人的手電筒照到的怪：速度倍率、硬直累積倍率   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
+  dark:{spd:1.3,blind:true,black:0.97,torch:50,litSpd:0.8,litPoise:1.5},   // litSpd / litPoise＝被別人的手電筒照到的怪：速度倍率、硬直累積倍率   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
   crashRush:{n:5,gap:0.5,kinds:['shambler','shambler','runner','crawler']},   // 車撞破牆之後，從破口湧進來的那一群
   shove:{cd:3,minZ:0.68,knock:0.3,stun:0.75,dmg:1},
   /* 怪隨進度變硬：waveHp＝群戰每過一波血量多這麼多（比例）；守家與路線各自在開場時給倍率（enc.hpMul）
@@ -100,13 +100,15 @@ HG_DATA.arena={
   pulse:{surge:9,lull:6},
   goals:{survive:{time:[40,6]},hunt:{appear:5,hpMul:5,deep:{from:4,kind:'brute',hpMul:2.2},kind:'spitter'},endlessRate:[1.5,0.11]},   // endlessRate＝每 1 成本隔幾秒＝[0]-[1]×排數
   /* 菁英詞綴（路線的菁英節點）：血量 ×hpMul、零件 ×scrapMul */
-  elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫',eater:'啃屍'},
+  elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫',eater:'啃屍',shade:'暗影'},
     /* 新詞綴的數值。commander：ru/rz 範圍內的其他怪速度 ×spd、受到的傷害 ×dmg
        shield：正面傷害 ×block（貫穿、爆炸、火焰、牠出手的瞬間不受影響）
        grabber：抓住玩家 hold 秒，這段時間不能開槍，推擊(F)可以掙脫；沒掙脫就扣 dmg 心
        screamer：停在 holdZ 不靠近，每 every 秒叫來 n 隻 kind
        eater 啃屍者：一開始只是血多、走得慢（spd）。牠會去吃地上的屍體，每吃一具（time 秒）就長大：血量上限 ×hp、體型 +size、速度 ×grow；
              吃到第 dmgAt 具起攻擊多扣 1 心，最多長 max 次。火可以把屍體燒掉 */
+    /* shade 暗影：只在有燈光系統的模式出現。在黑暗裡受到的傷害 ×dark；被燈或閃光彈照到時每秒燒掉 burn 比例的血 */
+    shade:{dark:0.2,burn:0.12,hpMul:1.5},
     commander:{ru:0.5,rz:0.3,spd:1.3,dmg:0.6},shield:{block:0.1},grabber:{hold:2.2,dmg:2},screamer:{holdZ:0.3,every:4.5,n:2,kind:'crawler'},eater:{spd:0.8,time:2.4,hp:1.5,size:0.22,grow:1.12,dmgAt:2,max:4}},
   /* 場景主題：各地點的配色、入口、有沒有燈、擺哪些物件。props＝[種類,u,z] */
   /* 場景。可以用 editor.html 的「場景」分頁用拖的編輯。

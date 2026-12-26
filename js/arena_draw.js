@@ -379,7 +379,34 @@ function aDrawFog() {
   ax.globalAlpha = 1;
   return true;
 }
+/* 在地上畫出一個物件的作用範圍（吊燈掉下來燒到哪、油桶炸到哪、滅火器噴到哪）。strong＝準心正指著它 */
+function aDrawReach(p, R, strong) {
+  const c = aProj(p.u, p.z),
+    rx = Math.abs(aProj(p.u + R.ru, p.z).x - c.x),
+    ry = Math.abs(aProj(p.u, Math.min(1, p.z + R.rz)).y - aProj(p.u, Math.max(0, p.z - R.rz)).y) / 2;
+  ax.save();
+  ax.strokeStyle = strong ? 'rgba(255,210,74,0.95)' : 'rgba(255,210,74,0.28)';
+  ax.lineWidth = 1;
+  ax.setLineDash([3, 3]);
+  ax.beginPath();
+  ax.ellipse(c.x, c.y, rx, Math.max(3, ry), 0, 0, 6.28);
+  ax.stroke();
+  if (p.P.hang) {
+    const h = aHangPos(p); // 吊著的東西：一條虛線連到它會掉下來的地方
+    ax.beginPath();
+    ax.moveTo(h.x, h.y);
+    ax.lineTo(c.x, c.y);
+    ax.stroke();
+  }
+  ax.restore();
+}
 function aDrawProp(p) {
+  const reach = p.P.boom || p.P.freeze;
+  if (reach && !p.dead && A.phase === 'wave') {
+    const mo = aMouse(),
+      aim = aPropHit(p, mo.x, mo.y, 8);
+    if (aim || p.P.hang) aDrawReach(p, reach, aim);
+  }
   if (p.P.hang) {
     if (p.dead && p.boomT <= 0) return;
     const h = aHangPos(p),

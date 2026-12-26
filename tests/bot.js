@@ -331,6 +331,7 @@ function runHouse(noise, react, mode) {
       continue;
     }
     if (state !== 'arena') break;
+    for (const r of HS.rooms) r.lamps = HS.power > hCap() * 0.15 ? [true, true, true] : [false, true, false]; // 有電就全開，快沒電只留中間
     if (A.phase === 'wave') {
       nailCd -= DT;
       const here = aFoes().filter(m => m.st !== 'enter').length,

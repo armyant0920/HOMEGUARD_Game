@@ -7,7 +7,8 @@ let state = 'title',
   menuView = 'main';
 /* G：跨模式共用的少量狀態。mouse＝滑鼠在 960×540 畫布上的位置；map / menu / mapLog 由路線模式使用 */
 const G = { mouse: { x: 480, y: 300 }, mode: 'house', map: null, menu: null, mapLog: '' };
-const CONTROLS = '左鍵射擊（按住連發）· 右鍵或 F 閃光彈 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈 · V 手榴彈 · B 冰霜彈 · N 草藥 · C 砲塔 · ESC 選單';
+const CONTROLS =
+  '左鍵射擊（按住連發）· 右鍵或 F 閃光彈 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈 · V 手榴彈 · B 冰霜彈 · N 草藥 · C 砲塔 · ESC 選單';
 function newGame(mode) {
   mode = mode || META.mode;
   (GAME_MODES.find(m => m.id === mode) || GAME_MODES[0]).start();
@@ -117,7 +118,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v35', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v36', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';

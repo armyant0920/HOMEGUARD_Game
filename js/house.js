@@ -53,10 +53,10 @@ const HOUSE_HOOKS = {
   drawHud: () => houseHUD(),
   lootOptions(opts) {
     opts.push(['scrap', AR.loot.scrap + 14]);
-    if (HS.power < AR_H.power.max - 10) opts.push(['fuse', 12]);
+    if (HS.power < hCap() - 10) opts.push(['fuse', 12]);
   },
   lootTake(kind) {
-    HS.power = Math.min(AR_H.power.max, HS.power + AR_H.power.fuse);
+    HS.power = Math.min(hCap(), HS.power + AR_H.power.fuse);
     return '保險絲：電力 +' + AR_H.power.fuse;
   },
   onEnd(win) {
@@ -64,7 +64,13 @@ const HOUSE_HOOKS = {
     if (win) META.wins++;
   },
   summary: () => '守家 · 第 ' + HS.night + ' 夜 · 擊殺 ' + A.kills,
-  ui: { noKits: true, scrapMul: AR_H.scrapMul, actionX: W - 470, best: () => '最佳：撐過 ' + (META.bestNight || 0) + ' 夜' },
+  ui: {
+    lights: true,
+    noKits: true,
+    scrapMul: AR_H.scrapMul,
+    actionX: W - 470,
+    best: () => '最佳：撐過 ' + (META.bestNight || 0) + ' 夜',
+  },
 };
 registerMode({
   id: 'house',
@@ -107,7 +113,7 @@ function houseStart(hooks) {
         locker: false,
         turProp: null, // 今晚房間裡的那座砲塔
         barrels: 0,
-        lamps: [true, true, true],
+        lamps: [false, i === 1, false], // 開局全暗，只亮正面中間那一盞；之後每晚沿用你上一晚的配置（T 開關）
         turT: 1,
         store: null,
         ents: AR.stages[r.stage].ents
@@ -156,12 +162,17 @@ const hEnts = () => [].concat(...HS.rooms.map(r => r.ents));
 const hEntMax = E => AR_H.ent.hp[E.lvl] * (E.type === 'door' ? AR_H.ent.doorMul : 1); // 這個入口目前等級的耐久上限
 /* 每個方向三盞燈（左、中、右），各照亮自己那一段。hLit＝至少有一盞亮；hLitAll＝三盞全亮（才算完全不暗） */
 const LAMP_X = [80, 240, 400];
-const hPow = r => HS.power > 0 || hSelfPowered(r); // 這個方向有沒有電（全屋有電，或電工在這裡）
+const hCap = () => AR_H.power.cap[HS.gen]; // 電容量上限（發電機等級決定）
+const hGrid = () => HS.power > 0 && !(HS.outT > 0); // 全屋的電有沒有在供應
+const hZone = u => (u < -0.33 ? 0 : u > 0.33 ? 2 : 1); // 橫向位置屬於哪一盞燈（左中右）
+const hLitAt = (r, u) => hPow(r) && r.lamps[hZone(u)]; // 這個方向的這個位置亮不亮
+const hEntLit = E => hLitAt(HS.rooms[E.room], aEntPos(aStageEnt(AR.stages[HS.rooms[E.room].stage], E.at)).u);
+const hPow = r => hGrid() || hSelfPowered(r); // 這個方向有沒有電（全屋有電，或電工在這裡）
 const hLamps = r => (hPow(r) ? r.lamps.filter(Boolean).length : 0);
 const hLit = r => hLamps(r) > 0;
 const hLitAll = r => hLamps(r) === 3;
-const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && r.lamps[0] && hPow(r); // 砲塔會不會動（要它上面那盞左燈亮著）
-const hDev = k => HS.dev[k] && HS.power > 0 && (k !== 'flood' || HS.hasFlood); // 設備有沒有在運作
+const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && hPow(r); // 砲塔會不會動（要它上面那盞左燈亮著）
+const hDev = k => HS.dev[k] && hGrid() && (k !== 'flood' || HS.hasFlood); // 設備有沒有在運作
 const hPerkCost = () => Math.round(AR_H.day.perk * Math.pow(AR_H.day.perkGrow, HS.perksBought)); // 工坊的強化越買越貴
 const hAlive = () => HS.team.filter(c => !c.dead).length;
 /* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
@@ -223,11 +234,11 @@ function houseGo(i) {
 function houseNight() {
   const N = AR_H.nights[HS.night - 1],
     P = AR_H.power;
-  HS.power = HS.night === 1 ? P.max : Math.min(P.max, HS.power + P.nightly);
-  if (N.dark) HS.power = 0;
+  HS.power = HS.night === 1 ? hCap() : Math.min(hCap(), HS.power + P.nightly);
+  HS.power = Math.min(hCap(), HS.power);
+  HS.outT = N.dark ? N.dur * P.outage : 0; // 停電夜：開場這段時間全屋沒電（電工所在的方向除外）
   for (const r of HS.rooms) {
     r.store = hMkStore(r);
-    r.lamps = [true, true, true];
     r.turT = 1;
   }
   // 今晚的同伴：選的那個死了就換下一個還活著的；從你面對的方向開始，預設跟著你
@@ -305,7 +316,10 @@ function hEntFor(kind, not) {
   if (!c.length) return hEnts()[0];
   let tot = 0;
   const w = c.map(e => {
-    const v = (1 / ((e.open ? 0 : e.hp) + 8)) * (e.type === 'door' ? AR_H.ent.doorPrefer[kind] || 1 : 1); // 越弱越容易被選；門另外看怪種的偏好
+    const v =
+      (1 / ((e.open ? 0 : e.hp) + 8)) *
+      (e.type === 'door' ? AR_H.ent.doorPrefer[kind] || 1 : 1) *
+      (AR_H.power.shy.indexOf(kind) >= 0 && hEntLit(e) ? AR_H.power.shyMul : 1); // 怕光的怪避開亮著燈的入口 // 越弱越容易被選；門另外看怪種的偏好
     tot += v;
     return v;
   });
@@ -612,10 +626,22 @@ function houseUpdate(dt) {
   if (hDev('fence')) drain += DV.fence.drain * hEnts().filter(e => e.elec).length;
   hSvTravel(dt);
   for (const r of HS.rooms) hSvUpdate(r, dt, r.i === HS.cur);
-  HS.drainNow = (HS.power > 0 ? drain * PW.genMul[HS.gen] : 0) - hSvGen();
-  HS.power = Math.min(PW.max, HS.power + hSvGen() * dt); // 電工發的電
+  if (HS.outT > 0) {
+    HS.outT -= dt;
+    drain = 0; // 停電中：全屋的設備都停，也不耗電
+    if (HS.outT <= 0) {
+      A.banner = '電來了！';
+      A.bannerSub = '';
+      A.bannerT = 1.6;
+      sfx.build();
+    }
+  }
+  HS.drainNow = (HS.power > 0 ? drain : 0) - hSvGen();
+  HS.power = Math.min(hCap(), HS.power + hSvGen() * dt); // 電工發的電
+  // 亮處的怪：變慢、容易硬直；暗影在亮處會被燒
+  for (const m of A.mons) if (m.st !== 'dead' && hLitAt(cur, m.u)) m.lit = Math.max(m.lit || 0, 0.12);
   if (drain) {
-    HS.power -= drain * PW.genMul[HS.gen] * dt;
+    HS.power -= drain * dt;
     if (HS.power <= 0) {
       HS.power = 0;
       A.banner = '停電！';
@@ -632,7 +658,7 @@ function houseUpdate(dt) {
     cur.turT -= dt;
     if (cur.turT <= 0) {
       const L = aFoes()
-          .filter(m => m.st !== 'enter' && m.st !== 'hide' && m.st !== 'ceil')
+          .filter(m => m.st !== 'enter' && m.st !== 'hide' && m.st !== 'ceil' && hLitAt(cur, m.u)) // 砲塔只看得到亮處的怪
           .sort((a, b) => b.z - a.z),
         m = L[0];
       if (m) {
@@ -676,7 +702,7 @@ function houseUpdate(dt) {
     if (hTurOn(r)) {
       r.turT -= dt;
       if (r.turT <= 0) {
-        const m = L.filter(m => m.st !== 'dead' && !m.M.part).sort((a, b) => b.z - a.z)[0];
+        const m = L.filter(m => m.st !== 'dead' && !m.M.part && hLitAt(r, m.u)).sort((a, b) => b.z - a.z)[0];
         if (m) {
           m.hp -= T[r.turret][0];
           r.turT = T[r.turret][1];
@@ -731,6 +757,9 @@ function hToggleDev(dk) {
   if (!hHasDev(dk)) return;
   HS.dev[dk] = !HS.dev[dk];
   sfx.toggle();
+  A.banner = AR_H.devices[dk].name + (HS.dev[dk] ? '：開' : '：關');
+  A.bannerSub = AR_H.devices[dk].tip + '（每秒耗電 ' + AR_H.devices[dk].drain + '）';
+  A.bannerT = 1.8;
   TL.ev('device', { k: dk, on: HS.dev[dk] });
 }
 function hToggleFollow() {
@@ -784,9 +813,9 @@ function houseKey(e, k) {
   }
   if (k === 't') {
     const r = HS.rooms[HS.cur];
-    if (HS.power <= 0) {
+    if (!hPow(r)) {
       sfx.empty();
-      A.banner = '沒電了';
+      A.banner = HS.outT > 0 ? '停電中' : '沒電了';
       A.bannerT = 1;
     } else {
       const i = clamp(Math.floor((aMouse().x / LW) * 3), 0, 2); // 準心在畫面的左、中、右哪一段，就開關那一盞
@@ -986,7 +1015,7 @@ function houseHUD() {
   rect(400, 54, 160 * k, 4, HS.dawn ? '#ffd24a' : '#5a7ab0');
   ctx.textAlign = 'left';
   ctx.font = '13px monospace';
-  const pk = HS.power / AR_H.power.max,
+  const pk = HS.power / hCap(),
     low = pk < 0.25;
   ctx.fillStyle = low ? (Math.sin(A.t * 10) > 0 ? '#ff5040' : '#933') : '#9cff7a';
   ctx.fillText('電力', 20, 56);
@@ -996,7 +1025,9 @@ function houseHUD() {
   ctx.fillText('零件 ' + Math.floor(A.scrap), 180, 56);
   ctx.fillStyle = '#9ab';
   ctx.fillText(
-    (HS.drainNow < 0 ? '充電 +' + (-HS.drainNow).toFixed(1) : '耗電 ' + (HS.drainNow || 0).toFixed(1)) + '/秒',
+    HS.outT > 0
+      ? '停電中，還有 ' + Math.ceil(HS.outT) + ' 秒'
+      : (HS.drainNow < 0 ? '充電 +' + (-HS.drainNow).toFixed(1) : '耗電 ' + (HS.drainNow || 0).toFixed(1)) + '/秒',
     270,
     56,
   );
@@ -1246,14 +1277,15 @@ function houseDayButtons() {
     240,
     256,
     gc === undefined ? '發電機（已滿級）' : '發電機 Lv' + (HS.gen + 1),
-    gc === undefined ? '' : '1 行動 · ' + gc + ' 零件 · 耗電 ×' + AR_H.power.genMul[HS.gen + 1],
+    gc === undefined ? '' : '1 行動 · ' + gc + ' 零件 · 電容量 ' + AR_H.power.cap[HS.gen + 1],
     ap && gc !== undefined && sc >= gc,
     () => {
       HS.ap--;
       A.scrap -= gc;
       HS.gen++;
       sfx.build();
-      hLog('發電機升級：耗電變成 ×' + AR_H.power.genMul[HS.gen] + '。');
+      HS.power = hCap(); // 換上新的發電機順便充飽
+      hLog('發電機升級：電容量變成 ' + hCap() + '，並且充飽了。');
     },
   );
   // 選取的入口 / 房間
@@ -1662,7 +1694,7 @@ function houseDrawDay() {
   ctx.font = '12px monospace';
   wrapText(
     (N.boss ? 'BOSS「' + (N.boss === 'hive' ? '巢母' : '巨口') + '」會在你當時面對的方向現身。' : '') +
-      (N.dark ? '開局全屋沒電，只能靠手電筒和撿到的保險絲。' : '') +
+      (N.dark ? '停電夜：開場有一段時間全屋沒電（燈、砲塔、設備都停），只有電工所在的方向有電。' : '') +
       '夜晚 ' +
       N.dur +
       ' 秒。怪會找最弱的入口；沒看著的方向，怪會走到你身邊從背後打你。',

@@ -464,10 +464,11 @@ function aMkMon(kind, at, stage) {
   // 菁英：菁英節點機率高；其他場合從第 3 波起偶爾出現
   const eliteChance = A.enc.elite ? AR.elite.chance : A.wave >= 2 || A.enc.eliteBase ? AR.elite.base : 0; // eliteBase：沒有波次的模式（守家）用它開啟
   if (!M.part && !big && Math.random() < eliteChance) {
-    const ks = Object.keys(AR.elite.affixes);
+    const ks = Object.keys(AR.elite.affixes).filter(k => k !== 'shade' || A.ui.lights); // 暗影只在有燈光系統的模式出現
     m.elite = ks[(Math.random() * ks.length) | 0];
     m.hp = m.maxHp = M.hp * AR.elite.hpMul;
     if (m.elite === 'frenzy') m.spdMul = 1.5;
+    if (m.elite === 'shade') m.hp = m.maxHp = m.maxHp * AR.elite.shade.hpMul;
     if (m.elite === 'eater') m.spdMul = AR.elite.eater.spd;
     m.scrT = 2.5; // 尖叫者：多久後叫第一次
   }
@@ -781,6 +782,10 @@ function aHit(m, dmg, o) {
     dmg *= EL.shield.block;
     if (Math.random() < 0.4) aText(hx, hy - 14, '盾：等牠出手，或用貫穿、火、爆炸', '#6ab0ff');
     sfx.clang();
+  }
+  if (m.elite === 'shade' && !(m.lit > 0 || A.lightT > 0)) {
+    dmg *= AR.elite.shade.dark;
+    if (Math.random() < 0.35) aText(hx, hy - 16, '暗影 — 用光照牠', '#b0a0ff');
   }
   if (m.elite === 'armored' && !o.crit && !o.raw) {
     dmg *= 0.25;
@@ -2365,7 +2370,13 @@ function aUpdMonsters(dt) {
   }
   for (const m of A.mons) {
     m.cmd = cmds.some(c => c !== m && Math.abs(c.u - m.u) <= EL.commander.ru && Math.abs(c.z - m.z) <= EL.commander.rz);
-    m.lit = Math.max(0, (m.lit || 0) - dt); // 被倖存者的手電筒照著：變慢、更容易硬直
+    m.lit = Math.max(0, (m.lit || 0) - dt); // 在亮處（模式每幀設定）：變慢、更容易硬直
+    if (m.elite === 'shade' && m.st !== 'dead' && m.st !== 'enter' && (m.lit > 0 || A.lightT > 0)) {
+      m.hp -= m.maxHp * EL.shade.burn * dt; // 暗影被光燒
+      m.flash = 0.05;
+      if (Math.random() < dt * 6) aBlood(aPos(m).x + rand(-8, 8), aPos(m).y - m.M.h * aPos(m).s * rand(0.2, 0.9), 2, aPos(m).y);
+      if (m.hp <= 0) aKill(m, { w: 'light' });
+    }
     if (m.spd0 && !m.M.part && m.kind !== 'boss')
       m.spdMul = m.spd0 * dark * (m.cmd ? EL.commander.spd : 1) * (m.lit > 0 ? AR.dark.litSpd : 1);
     if (A.rules && A.rules.limbs) {

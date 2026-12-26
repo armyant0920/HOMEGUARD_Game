@@ -22,7 +22,7 @@
    day：白天行動點與各項價格（零件）。升級類的價格逐級倍增；perkGrow＝工坊的強化每買一個，之後的價格乘上這個倍率 */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
-  rooms:[{name:'左 · 臥室',stage:'h_bed',survivor:'kid'},{name:'前 · 客廳',stage:'h_living',survivor:'electric'},{name:'右 · 廚房',stage:'h_kitchen',survivor:'fixer'}],
+  rooms:[{name:'左 · 臥室',stage:'h_bed'},{name:'前 · 客廳',stage:'h_living'},{name:'右 · 廚房',stage:'h_kitchen'}],
   startScrap:8,
   nightHp:0.18,   // 每過一夜，怪的血量多這麼多（比例）
   nightAmmo:0.3,   // 每晚開始補多少備彈（比例）
@@ -30,12 +30,14 @@ HG_DATA.house={
   dawnRage:4,   // 天快亮時還在門外的怪不會消失，而是發狂：打入口的力道 ×這個倍率（不能靠拖時間過關）
   scrapMul:0.5,   // 殺怪拿到的零件倍率（守家一局很長，不打折會多到花不完）
   nightUpgradeTime:1.6,   // 夜裡對著滿耐久的入口按住 E 幾秒可以直接升級（價格同白天的 day.upgrade）
-  /* 倖存者：每個方向一個（rooms 的 survivor）。speed＝[左右, 遠近] 的移動速度｜home＝沒事時站的位置 [u, z]
+  /* 倖存者：team＝隊上有哪些人。每晚只帶一個同伴上場（白天選），其他人躲在地下室。
+     同伴預設跟著你轉身（travel＝他走到新的方向要幾秒），按 H 可以叫他留在原地，再按一次叫他過來。
+     speed＝[左右, 遠近] 的移動速度｜home＝沒事時站的位置 [u, z]
      coverDmg＝人躲在掩體後面挨打時，掩體受的傷害｜hunters＝各怪種把倖存者當目標的機率
      kinds：hp 挨幾下會死｜electric.drain 躲好時全屋耗電倍率、fixTurret 幾秒修好砲塔｜fixer.repair 每秒修入口多少耐久
             kid.fitsLocker 躲得進躲藏櫃、lightR 手電筒照亮的半徑
      tall＝身高（畫血量與圖示的位置用）。外觀在 js/sprites_arena.js 的 SURVIVOR_LOOKS */
-  survivors:{speed:[0.55,0.28],home:[0.7,0.72],coverDmg:6,hunters:{crawler:0.6,runner:0.5,shambler:0.25,climber:0.4},
+  survivors:{team:['fixer','electric','kid'],travel:1.6,speed:[0.55,0.28],home:[0.7,0.72],coverDmg:6,hunters:{crawler:0.6,runner:0.5,shambler:0.25,climber:0.4},
     kinds:{electric:{name:'電工',hp:3,tall:54,drain:0.7,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:5},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,lightR:46}},
   },
   /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */

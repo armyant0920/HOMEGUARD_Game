@@ -6,7 +6,7 @@
      維修工 fixer：修這個方向的入口與沙包
      小孩 kid：躲得進躲藏櫃；拿手電筒照你沒照到的怪，被照到的怪變慢、更容易硬直
    - 有些怪會優先找倖存者（survivors.hunters）。人躲在掩體後面時，怪要先把掩體打爛。
-   資料存在 room.sv。怪把它當目標時用的是戰鬥核心原本的「目標物」機制（m.tg）。 */
+   每晚只有一個同伴上場（HS.team 裡白天選的那個）；room.sv 會回傳「現在在這個方向的人」或 SV_NOBODY。怪把它當目標時用的是戰鬥核心原本的「目標物」機制（m.tg）。 */
 const SVD = AR_H.survivors;
 function hSvNew(kind, room) {
   const K = SVD.kinds[kind];
@@ -29,6 +29,46 @@ function hSvNew(kind, room) {
   };
   sv.onHit = () => hSvHit(sv);
   return sv;
+}
+/* 沒有人在的方向用這個代替，其他程式就不用到處判斷「這裡有沒有人」 */
+const SV_NOBODY = {
+  dead: true,
+  nobody: true,
+  hp: 0,
+  maxHp: 0,
+  safe: false,
+  beam: null,
+  inside: false,
+  st: 'idle',
+  K: { name: '', fitsLocker: false },
+};
+/* 今晚上場的同伴（可能已經陣亡）；hSvIn(i)＝現在在第 i 個方向的人，沒有就回傳 SV_NOBODY */
+const hComp = () => HS.team[HS.comp];
+function hSvIn(i) {
+  const c = hComp();
+  return c && !c.dead && c.room === i && !(c.travelT > 0) ? c : SV_NOBODY;
+}
+/* 叫同伴去第 i 個方向：路上的幾秒他不在任何一邊（不會挨打，也不做事） */
+function hSvSend(i) {
+  const c = hComp();
+  if (!c || c.dead || (c.room === i && !(c.travelT > 0))) return;
+  for (const r of HS.rooms) for (const m of r.i === HS.cur ? A.mons : r.store.mons) if (m.tg === c) m.tg = null; // 追他的怪失去目標
+  c.travelT = SVD.travel;
+  c.dest = i;
+  c.cover = null;
+  c.busy = false;
+  c.beam = null;
+}
+function hSvTravel(dt) {
+  const c = hComp();
+  if (!c || c.dead || !(c.travelT > 0)) return;
+  c.travelT -= dt;
+  if (c.travelT <= 0) {
+    c.room = c.dest;
+    c.u = SVD.home[0];
+    c.z = SVD.home[1];
+    c.st = 'idle';
+  }
 }
 /* 被打了一下：躲在掩體後面的話，挨打的是掩體 */
 function hSvHit(sv) {

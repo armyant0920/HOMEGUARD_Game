@@ -70,7 +70,7 @@ registerMode({
   label: '守家 · 七夜',
   lines: [
     '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
-    '每個方向有一個倖存者，各有專長（電工、維修工、小孩），躲好了才能發揮。沒看著的方向，怪會先拆工事、再找他們。',
+    '每晚帶一個同伴（白天選：維修工、電工或小孩）。他跟著你轉身；按 H 叫他留在原地做事。躲好了才能發揮專長。',
     'A/D 轉身 · 按住 E 修補或升級入口 · T 開關燈（每個方向左中右三盞）· Z 感應器 · X 探照燈 · C 鐵網',
   ],
   start: () => houseStart(),
@@ -98,7 +98,9 @@ function houseStart(hooks) {
         stage: r.stage,
         turret: 0,
         turHp: AR_H.turretHp, // 砲塔還能挨幾下；0＝壞了
-        sv: hSvNew(r.survivor, i), // 這個方向的倖存者（js/survivor.js）
+        get sv() {
+          return hSvIn(i); // 現在在這個方向的同伴，沒有就是 SV_NOBODY（js/survivor.js）
+        },
         sandbags: [], // 堆了沙包的格子（0 左、1 中、2 右）
         locker: false,
         turProp: null, // 今晚房間裡的那座砲塔
@@ -134,6 +136,8 @@ function houseStart(hooks) {
     dayPerks: [],
     dev: { sensor: true, flood: false, fence: true }, // 設備的開關
     hasFlood: false, // 買了屋外探照燈沒有
+    team: AR_H.survivors.team.map(k => hSvNew(k, 1)), // 隊上的倖存者；每晚帶一個上場
+    comp: 0, // 今晚帶誰（team 的索引）
     perksBought: 0,
     hiveOpen: null, // 巢母夜：{ room 眼睛在哪個方向, hp0 睜眼時的血量, backT }
     backT: 0, // 剛被背後打到：畫面那一側閃紅
@@ -151,7 +155,7 @@ const hLitAll = r => hLamps(r) === 3;
 const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && r.lamps[0] && HS.power > 0; // 砲塔會不會動（要它上面那盞左燈亮著）
 const hDev = k => HS.dev[k] && HS.power > 0 && (k !== 'flood' || HS.hasFlood); // 設備有沒有在運作
 const hPerkCost = () => Math.round(AR_H.day.perk * Math.pow(AR_H.day.perkGrow, HS.perksBought)); // 工坊的強化越買越貴
-const hAlive = () => HS.rooms.filter(r => !r.sv.dead).length;
+const hAlive = () => HS.team.filter(c => !c.dead).length;
 /* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
 function hMkStore(room) {
   const store = aRoomNew(room.stage);
@@ -168,7 +172,6 @@ function hMkStore(room) {
   if (room.locker) store.props.push(aMkProp('locker', F.lockerAt[0], F.lockerAt[1]));
   room.turProp = null;
   if (room.turret > 0 && room.turHp > 0) hPlaceTurret(room, store.props);
-  if (!room.sv.dead) ((room.sv.u = AR_H.survivors.home[0]), (room.sv.z = AR_H.survivors.home[1]), (room.sv.cover = null));
   return store;
 }
 function hPlaceTurret(room, props) {
@@ -205,6 +208,7 @@ function houseGo(i) {
   HS.switchT = 0.3;
   A.hold = false;
   HS.nail = false;
+  if (hComp().follow) hSvSend(i); // 同伴跟著你過來
   sfx.toggle();
   TL.ev('room', { to: i });
 }
@@ -218,6 +222,22 @@ function houseNight() {
     r.lamps = [true, true, true];
     r.turT = 1;
   }
+  // 今晚的同伴：選的那個死了就換下一個還活著的；從你面對的方向開始，預設跟著你
+  if (hComp().dead)
+    HS.comp = Math.max(
+      0,
+      HS.team.findIndex(c => !c.dead),
+    );
+  const comp = hComp();
+  Object.assign(comp, {
+    room: HS.cur,
+    travelT: 0,
+    follow: true,
+    cover: null,
+    u: AR_H.survivors.home[0],
+    z: AR_H.survivors.home[1],
+    st: 'idle',
+  });
   HS.out = [];
   HS.tracers = [];
   HS.clock = N.dur;
@@ -548,6 +568,7 @@ function houseUpdate(dt) {
   if (hDev('sensor')) drain += DV.sensor.drain;
   if (hDev('flood')) drain += DV.flood.drain;
   if (hDev('fence')) drain += DV.fence.drain * hEnts().filter(e => e.elec).length;
+  hSvTravel(dt);
   for (const r of HS.rooms) hSvUpdate(r, dt, r.i === HS.cur);
   HS.drainNow = HS.power > 0 ? drain * PW.genMul[HS.gen] * hSvDrainMul() : 0;
   if (drain) {
@@ -682,6 +703,15 @@ function houseKey(e, k) {
       TL.ev('device', { k: dk, on: HS.dev[dk] });
       return true;
     }
+  if (k === 'h') {
+    const c = hComp();
+    if (c.dead) return true;
+    c.follow = !c.follow; // 留在原地 ⇄ 跟著我
+    if (c.follow) hSvSend(HS.cur);
+    sfx.toggle();
+    TL.ev('comp', { follow: c.follow, room: c.room });
+    return true;
+  }
   if (k === 't') {
     const r = HS.rooms[HS.cur];
     if (HS.power <= 0) {
@@ -946,7 +976,7 @@ function houseHUD() {
       ctx.fillText(r.turHp > 0 ? '砲' + r.turret : '砲壞', x + 50, y + 13);
     }
     ctx.fillStyle = r.sv.dead ? '#533' : r.sv.safe ? '#9cff7a' : '#ffb0a0'; // 綠＝躲好了，正在發揮專長
-    ctx.fillText(r.sv.dead ? '✕' : r.sv.K.name[0] + '♥'.repeat(r.sv.hp), x + 4, y + 44);
+    ctx.fillText(r.sv.dead ? '' : r.sv.K.name[0] + '♥'.repeat(r.sv.hp), x + 4, y + 44);
     r.ents.forEach((E, j) => {
       const ex = x + 5 + j * 24,
         kk = E.hp / E.maxHp;
@@ -987,20 +1017,28 @@ function houseHUD() {
     ctx.fillText('[' + D.key.toUpperCase() + '] ' + D.name + (hDev(dk) ? ' 開' : ' 關'), dx, 78);
     dx += 112;
   }
-  // 三個倖存者現在在做什麼
-  HS.rooms.forEach((r, i) => {
-    const sv = r.sv;
-    ctx.fillStyle = sv.dead
-      ? '#644'
-      : sv.st === 'flee'
-        ? Math.sin(A.t * 12) > 0
-          ? '#ff5040'
-          : '#933'
-        : sv.safe && sv.busy
-          ? '#9cff7a'
-          : '#9ab';
-    ctx.fillText(r.name.split(' · ')[0] + ' ' + sv.K.name + '：' + hSvStatus(sv), 20, 98 + i * 17);
-  });
+  // 今晚的同伴在哪、在做什麼
+  const comp = hComp(),
+    where =
+      comp.travelT > 0 ? '正在趕去' + HS.rooms[comp.dest].name.split(' · ')[1] : '在' + HS.rooms[comp.room].name.split(' · ')[1];
+  ctx.fillStyle = comp.dead
+    ? '#644'
+    : comp.st === 'flee'
+      ? Math.sin(A.t * 12) > 0
+        ? '#ff5040'
+        : '#933'
+      : comp.safe && comp.busy
+        ? '#9cff7a'
+        : '#9ab';
+  ctx.fillText(
+    '同伴 ' + comp.K.name + '：' + (comp.dead ? '已遇害' : where + ' · ' + (comp.travelT > 0 ? '路上' : hSvStatus(comp))),
+    20,
+    98,
+  );
+  if (!comp.dead) {
+    ctx.fillStyle = '#9ab';
+    ctx.fillText('[H] ' + (comp.follow ? '現在：跟著你（按 H 叫他留在原地）' : '現在：留在原地（按 H 叫他過來）'), 20, 115);
+  }
   ctx.textAlign = 'left';
 }
 /* ================= 白天 ================= */
@@ -1015,15 +1053,7 @@ function houseDay() {
   HS.dayPerks = [];
   while (HS.dayPerks.length < 3 && pool.length)
     HS.dayPerks.push({ k: pool.splice((Math.random() * pool.length) | 0, 1)[0], sold: false });
-  HS.log = [
-    '撐過第 ' +
-      HS.night +
-      ' 夜。分配今天的行動，然後準備入夜。倖存者 ' +
-      hAlive() +
-      '/' +
-      HS.rooms.length +
-      '（每人多 1 個行動）。',
-  ];
+  HS.log = ['撐過第 ' + HS.night + ' 夜。隊上還有 ' + hAlive() + ' 人（每人多 1 個行動）。右下選今晚帶誰。'];
   TL.ev('day', { night: HS.night, scrap: Math.floor(A.scrap), hp: A.hearts });
 }
 function hLog(s) {
@@ -1235,7 +1265,7 @@ function houseDayButtons() {
       366,
       190,
       r.locker ? '躲藏櫃（已有）' : '擺躲藏櫃',
-      D.locker + ' 零件 · ' + (r.sv.K.fitsLocker ? r.sv.K.name + '可以躲進去' : '可以躲在後面'),
+      D.locker + ' 零件 · 小孩躲得進去，其他人躲後面',
       !r.locker && sc >= D.locker,
       () => {
         A.scrap -= D.locker;
@@ -1311,6 +1341,23 @@ function houseDayButtons() {
       hLog('屋外探照燈裝好了（耗電，夜裡按 X 開關）。');
     },
   );
+  // 今晚帶誰
+  const SKILL = { fixer: '修入口與沙包', electric: '省電、修砲塔', kid: '手電筒照怪' };
+  HS.team.forEach((c, i) => {
+    add(
+      712 + i * 76,
+      384,
+      72,
+      (HS.comp === i ? '✓' : '') + c.K.name,
+      c.dead ? '已遇害' : SKILL[c.kind],
+      !c.dead && HS.comp !== i,
+      () => {
+        HS.comp = i;
+        sfx.toggle();
+        hLog('今晚帶' + c.K.name + '：' + SKILL[c.kind] + '。他會跟著你轉身，夜裡按 H 可以叫他留在原地。');
+      },
+    );
+  });
   bs.push({
     x: 712,
     y: 478,
@@ -1361,7 +1408,7 @@ function houseDrawDay() {
   ctx.font = '14px monospace';
   ctx.fillStyle = '#9aa';
   ctx.fillText('行動', 24, 62);
-  for (let k = 0; k < AR_H.day.apBase + HS.rooms.length; k++) {
+  for (let k = 0; k < AR_H.day.apBase + HS.team.length; k++) {
     ctx.fillStyle = k < HS.ap ? '#ffd24a' : '#333a4a';
     ctx.fillRect(64 + k * 22, 50, 16, 14);
   }

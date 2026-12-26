@@ -152,7 +152,22 @@ function fitParts() {
     A.partsBag.splice(i, 1);
   }
 }
+/* 零件有剩（超過 keep）就升級槍：每次買目前最便宜的那一項 */
+function buyUps(keep) {
+  for (let n = 0; n < 20; n++) {
+    let best = null;
+    for (const k of A.owned)
+      for (const u in AR.mods.upgrades) {
+        const c = benchCost(k, u);
+        if (c !== null && (!best || c < best.c)) best = { k, u, c };
+      }
+    if (!best || A.scrap - best.c < keep) return;
+    A.scrap -= best.c;
+    A.wup[best.k][best.u]++;
+  }
+}
 function step(policy, noise, react, st) {
+  if (A.phase === 'perk') buyUps(0);
   if (A.partsBag.length) fitParts();
   if (A.phase === 'perk') {
     const P = A.perks;
@@ -248,6 +263,7 @@ function runHouse(noise, react, mode) {
   while (steps < 900000) {
     steps++;
     if (state === 'hday') {
+      buyUps(20);
       const D = AR_H.day;
       nights.push('N' + HS.night + ':h' + A.hearts + '/s' + Math.floor(A.scrap));
       let guard = 0;

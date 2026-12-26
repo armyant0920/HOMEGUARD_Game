@@ -65,7 +65,11 @@ const SUITES = {
       await p.mouse.click(480, 520);
       await p.waitForTimeout(300);
       const s = await p.evaluate(() => ({ state, mode: G.mode }));
-      report('smoke: ' + mode + ' 能開始', s.mode === mode && (s.state === 'arena' || s.state === 'map'), JSON.stringify(s));
+      report(
+        'smoke: ' + mode + ' 能開始',
+        s.mode === mode && (s.state === 'arena' || s.state === 'map' || s.state === 'hday'),
+        JSON.stringify(s),
+      );
       if (s.state === 'map') {
         await p.mouse.click(90, 232);
         await p.waitForTimeout(300);

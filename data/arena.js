@@ -162,10 +162,14 @@ HG_DATA.arena={
   /* 槍枝改裝。每把槍三個插槽（slots），每個插槽裝一個插件；插件只對裝上去的那把槍有效。
      parts：slot 插槽｜for 能裝在哪些槍上｜fx 效果：
        dmg / mag / reload / rate / spread / poise / knock＝倍率（rate 越小射得越快；spread 是散彈的擴散範圍）
+       （另有 upgrades：每把槍各自的傷害／彈匣／裝填等級，花零件買）
        pierce＝多貫穿幾個目標｜pellets＝散彈多幾顆彈丸｜burst＝按一下連發幾發｜far＝散彈遠距離的傷害倍率
      drop＝菁英怪掉插件的機率｜price＝守家工坊的售價 */
   mods:{
     slots:{barrel:'槍管',mag:'彈匣',mech:'機構'},
+    /* 每把槍各自花零件升級（在改裝畫面）。step＝每級的變化（reload 是負的＝變快）｜max 最高幾級｜cost＝[第一級的價錢, 每級乘多少]，每把槍每一項分開算 */
+    upgrades:{dmg:{name:'傷害',step:0.15,max:5},mag:{name:'彈匣',step:0.25,max:4},reload:{name:'裝填',step:-0.12,max:4}},
+    cost:[5,1.6],
     drop:0.4,price:10,
     parts:{
       long   :{name:'長槍管',slot:'barrel',for:['pistol','smg','magnum'],desc:'傷害 +25%',fx:{dmg:1.25}},
@@ -190,6 +194,7 @@ HG_DATA.arena={
     reload :{name:'快手',desc:'裝填時間 -20%。'},
     dmg    :{name:'空尖彈',desc:'所有武器傷害 +10%。'},
     crit   :{name:'瞄具',desc:'爆頭倍率 +0.4。'},
+    scrap  :{name:'一箱零件',desc:'零件 +12。到「改裝槍枝」升級某一把槍。'},
     part   :{name:'槍枝插件',desc:'隨機得到一個插件。到「改裝槍枝」裝在某一把槍上。'},
     molotov:{name:'汽油彈 ×2',desc:'G 投擲：在地上燒 5 秒，走進去的怪持續受傷。'},
     shove  :{name:'重推',desc:'F 推擊冷卻 -1 秒、擊退更遠。'},

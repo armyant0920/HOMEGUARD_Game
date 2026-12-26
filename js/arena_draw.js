@@ -1085,7 +1085,7 @@ function aDrawPerkCards() {
     });
     ctx.textAlign = 'left';
     ctx.textAlign = 'left';
-    A.benchBtn = benchButton(380, 420, 200); // 選之前可以先去改裝槍枝
+    A.benchBtn = benchButton(330, 420, 300); // 選之前可以先去改裝槍枝
   }
 }
 /* 死亡 / 通關畫面與本局統計 */

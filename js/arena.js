@@ -18,6 +18,12 @@ function aWdef(k) {
   const w = Object.assign({}, aWbase(k || A.weapon));
   w.pierce = w.pierce || 0;
   w.poiseMul = 1;
+  // 這把槍自己買的升級
+  const U = A.wup[k || A.weapon],
+    UP = AR.mods.upgrades;
+  w.dmg *= 1 + U.dmg * UP.dmg.step;
+  w.mag *= 1 + U.mag * UP.mag.step;
+  w.reload *= 1 + U.reload * UP.reload.step;
   // 裝在這把槍上的插件
   const M = A.wmods[k || A.weapon];
   for (const slot in M) {
@@ -92,6 +98,7 @@ function aNewRun(mode, hooks) {
     molotov: AR.molotov.start,
     grenade: AR.grenade.start,
     wmods: Object.fromEntries(AR.weaponOrder.map(k => [k, { barrel: null, mag: null, mech: null }])), // 每把槍裝的插件
+    wup: Object.fromEntries(AR.weaponOrder.map(k => [k, { dmg: 0, mag: 0, reload: 0 }])), // 每把槍各自買的升級等級
     partsBag: [], // 還沒裝上去的插件
     burstLeft: 0,
     burstT: 0,
@@ -781,7 +788,7 @@ function aHit(m, dmg, o) {
     aText(hx, hy - 14, '迎擊！', '#7fe0c0', true);
     A.score += 20;
   }
-  if (m.M.part && A.hive) {
+  if (m.M.part && A.hive && !A.hive.dead) {
     const h = A.hive;
     if (m.kind === 'core') dmg *= h.stun > 0 ? AR.hive.openMul : AR.hive.closedMul;
     h.hp -= dmg;
@@ -794,7 +801,7 @@ function aHit(m, dmg, o) {
   aText(hx + rand(-4, 4), hy - 6, '' + Math.round(dmg * 10) / 10, o.crit ? '#ffd24a' : '#fff', o.crit);
   const kz = knock * m.M.kb;
   if (kz > 0) m.vz = Math.min(m.vz, -kz * 7);
-  if (A.hive && A.hive.hp <= 0) {
+  if (A.hive && A.hive.hp <= 0 && !A.hive.dead) {
     aHiveDie(o);
     return m.M.part;
   }
@@ -1941,6 +1948,7 @@ function aPart(m, dt) {
 function aHiveDie(o) {
   const h = A.hive;
   h.hp = 0;
+  h.dead = true; // 只死一次：不然牠死後每一次命中都會再清一次場
   A.hitstop = 0.25;
   A.shake = 2;
   sfx.boss();
@@ -2652,7 +2660,7 @@ function aAfterClear() {
 /* ---------------- 三選一 ---------------- */
 function aOfferPerks(then) {
   const weps = ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
-    pool = ['ammo', 'mag', 'reload', 'dmg', 'crit', 'molotov', 'shove', 'part', 'part'];
+    pool = ['ammo', 'crit', 'molotov', 'shove', 'part', 'part', 'scrap', 'scrap']; // 傷害、彈匣、裝填改成每把槍各自花零件升級
   if (!A.ui.noKits) pool.push('turret');
   if (!A.mod.holster && A.owned.length > 1) pool.push('holster');
   if (A.hearts < A.maxHearts) pool.push('heal', 'heal');
@@ -2690,6 +2698,7 @@ function aApplyPerk(k) {
   else if (k === 'dmg') A.mod.dmg += 0.1;
   else if (k === 'crit') A.mod.crit += 0.4;
   else if (k === 'part') aGivePart();
+  else if (k === 'scrap') A.scrap += 12;
   else if (k === 'holster') A.mod.holster = true;
   else if (k === 'turret') A.kits = Math.min(AR.deploy.max, A.kits + 1);
   else if (k === 'molotov') A.molotov = Math.min(AR.molotov.max, A.molotov + 2);

@@ -146,7 +146,8 @@ function houseStart(hooks) {
     backSide: 0,
   };
   A.scrap = AR_H.startScrap;
-  houseNight();
+  HS.night = 0; // 先到白天的畫面選同伴，按「入夜」才是第一夜
+  houseDay();
 }
 const hEnts = () => [].concat(...HS.rooms.map(r => r.ents));
 const hEntMax = E => AR_H.ent.hp[E.lvl] * (E.type === 'door' ? AR_H.ent.doorMul : 1); // 這個入口目前等級的耐久上限
@@ -331,12 +332,14 @@ function hEnter(o) {
 function hHiveUpdate(dt, cur) {
   const H = HS.hiveOpen,
     hv = A.hive;
-  if (!H || !hv) return;
-  if (hv.hp <= 0) {
-    for (const r of HS.rooms) if (r.i !== HS.cur) r.store.mons = r.store.mons.filter(m => !m.M.part); // 本體死了，別處的觸手也消失
+  if (hv && hv.hp <= 0) {
+    // 本體死了：每個方向的觸手和眼睛都消失（每一幀都清，免得有漏網的讓這一夜結束不了）
+    for (const r of HS.rooms) if (r.i !== HS.cur) r.store.mons = r.store.mons.filter(m => !m.M.part);
+    for (const m of A.mons) if (m.M.part && m.st !== 'dead') ((m.st = 'dead'), (m.t = 0));
     HS.hiveOpen = null;
     return;
   }
+  if (!H || !hv) return;
   const side = i => HS.rooms[i].name.split(' · ')[1],
     open = hv.stun > 0;
   if (open && !H.wasOpen) {
@@ -1089,16 +1092,21 @@ function houseHUD() {
 /* ================= 白天 ================= */
 function houseDay() {
   state = 'hday';
-  HS.ap = AR_H.day.apBase + hAlive(); // 活著的倖存者越多，白天能做的事越多
+  HS.ap = HS.night ? AR_H.day.apBase + hAlive() : 0; // 活著的倖存者越多，白天能做的事越多；第一夜之前只是選同伴
   HS.sel = { room: HS.cur, ent: null };
-  const pool = ['mag', 'reload', 'dmg', 'crit', 'shove', 'molotov'].concat(
+  const pool = ['crit', 'shove', 'molotov'].concat(
+    // 傷害、彈匣、裝填改到「改裝槍枝」裡每把槍各自升級
     ['part', 'part'], // 槍枝插件（自動裝填改由同伴「小孩」提供，工坊不再賣）
     ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
   );
   HS.dayPerks = [];
   while (HS.dayPerks.length < 3 && pool.length)
     HS.dayPerks.push({ k: pool.splice((Math.random() * pool.length) | 0, 1)[0], sold: false });
-  HS.log = ['撐過第 ' + HS.night + ' 夜。隊上還有 ' + hAlive() + ' 人（每人多 1 個行動）。右下選今晚帶誰。'];
+  HS.log = [
+    !HS.night
+      ? '第一夜之前：右下選今晚帶哪個同伴，準備好就按「入夜」。（今天還沒有行動可用）'
+      : '撐過第 ' + HS.night + ' 夜。隊上還有 ' + hAlive() + ' 人（每人多 1 個行動）。右下選今晚帶誰。',
+  ];
   TL.ev('day', { night: HS.night, scrap: Math.floor(A.scrap), hp: A.hearts });
 }
 function hLog(s) {
@@ -1382,7 +1390,7 @@ function houseDayButtons() {
       hLog('屋外探照燈裝好了（耗電，夜裡按 X 開關）。');
     },
   );
-  add(712, 432, 224, '改裝槍枝', '背包裡有 ' + A.partsBag.length + ' 個插件', true, () => benchOpen());
+  add(712, 432, 224, '改裝槍枝', '升級每把槍 · 插件 ' + A.partsBag.length + ' 個', true, () => benchOpen());
   // 今晚帶誰
   const SKILL = { fixer: '修入口與沙包', electric: '他在的方向自己供電', kid: '在身邊幫你裝彈' };
   HS.team.forEach((c, i) => {
@@ -1409,12 +1417,14 @@ function houseDayButtons() {
     sub: HS.ap > 0 ? '還有 ' + HS.ap + ' 行動沒用' : '',
     on: true,
     go: true,
-    act: () => {
-      HS.night++;
-      houseNight();
-    },
+    act: houseDusk,
   });
   return bs;
+}
+/* 入夜：進到下一夜 */
+function houseDusk() {
+  HS.night++;
+  houseNight();
 }
 function houseDayClick(mx, my) {
   for (const b of houseDayButtons())

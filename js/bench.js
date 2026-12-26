@@ -9,14 +9,20 @@ function benchOpen() {
   sfx.toggle();
 }
 const benchParts = () => AR.mods.parts;
+/* 這把槍的某一項再升一級要多少零件；已經滿級回傳 null */
+function benchCost(k, u) {
+  const lv = A.wup[k][u];
+  return lv >= AR.mods.upgrades[u].max ? null : Math.round(AR.mods.cost[0] * Math.pow(AR.mods.cost[1], lv));
+}
 /* 背包裡裝得上目前這把槍的插件（附上它在背包裡的位置） */
 function benchBag() {
   return A.partsBag.map((id, i) => ({ id, i, P: benchParts()[id] })).filter(x => x.P.for.indexOf(BENCH.weapon) >= 0);
 }
 function benchRects() {
-  const R = { weapons: [], slots: [], bag: [], back: { x: 712, y: 478, w: 224, h: 46 } };
+  const R = { weapons: [], slots: [], bag: [], ups: [], back: { x: 712, y: 478, w: 224, h: 46 } };
+  Object.keys(AR.mods.upgrades).forEach((u, i) => R.ups.push({ x: 250 + i * 142, y: 482, w: 136, h: 44, u }));
   A.owned.forEach((k, i) => R.weapons.push({ x: 24, y: 96 + i * 56, w: 200, h: 48, k }));
-  Object.keys(AR.mods.slots).forEach((slot, i) => R.slots.push({ x: 250, y: 330 + i * 50, w: 420, h: 42, slot }));
+  Object.keys(AR.mods.slots).forEach((slot, i) => R.slots.push({ x: 250, y: 326 + i * 48, w: 420, h: 42, slot }));
   benchBag().forEach((b, i) => R.bag.push({ x: 700, y: 96 + i * 50, w: 236, h: 42, b }));
   return R;
 }
@@ -28,6 +34,16 @@ function benchClick(mx, my) {
     sfx.toggle();
     return;
   }
+  for (const r of R.ups)
+    if (inBox(mx, my, r)) {
+      const c = benchCost(BENCH.weapon, r.u);
+      if (c === null || A.scrap < c) return;
+      A.scrap -= c;
+      A.wup[BENCH.weapon][r.u]++;
+      sfx.build();
+      TL.ev('wup', { w: BENCH.weapon, u: r.u, lv: A.wup[BENCH.weapon][r.u] });
+      return;
+    }
   for (const r of R.weapons)
     if (inBox(mx, my, r)) {
       BENCH.weapon = r.k;
@@ -73,11 +89,15 @@ function benchDraw() {
   ctx.fillText('改裝槍枝', 24, 46);
   ctx.fillStyle = '#9ab';
   ctx.font = '14px monospace';
-  ctx.fillText('每把槍三個插槽。插件只對裝上去的那把槍有效。菁英怪、補給、搜刮都可能掉插件。', 190, 44);
+  ctx.fillText('每把槍各自升級、各自裝插件，只對那把槍有效。', 190, 44);
+  ctx.fillStyle = '#ffd24a';
+  ctx.font = 'bold 18px monospace';
+  ctx.fillText('零件 ' + Math.floor(A.scrap), 800, 46);
   // 左：槍
   for (const r of R.weapons) {
     const on = r.k === k,
-      n = Object.values(A.wmods[r.k]).filter(Boolean).length;
+      n = Object.values(A.wmods[r.k]).filter(Boolean).length,
+      lv = Object.values(A.wup[r.k]).reduce((a, b) => a + b, 0);
     rect(r.x, r.y, r.w, r.h, on ? '#1c2840' : '#12161f');
     ctx.strokeStyle = on ? '#ffd24a' : '#445';
     ctx.lineWidth = 2;
@@ -87,7 +107,7 @@ function benchDraw() {
     ctx.fillText(aWbase(r.k).name, r.x + 12, r.y + 22);
     ctx.fillStyle = '#7ad0ff';
     ctx.font = '12px monospace';
-    ctx.fillText('已裝 ' + n + '/3', r.x + 12, r.y + 40);
+    ctx.fillText('插件 ' + n + '/3　升級 ' + lv + ' 級', r.x + 12, r.y + 40);
   }
   // 中：槍的樣子與數值
   rect(250, 96, 420, 220, '#12161f');
@@ -135,10 +155,30 @@ function benchDraw() {
       ctx.fillText('點一下拆下來', r.x + 70, r.y + 35);
     }
   }
+  // 升級：每把槍每一項分開買
+  for (const r of R.ups) {
+    const U = AR.mods.upgrades[r.u],
+      lv = A.wup[k][r.u],
+      c = benchCost(k, r.u),
+      ok = c !== null && A.scrap >= c;
+    rect(r.x, r.y, r.w, r.h, ok ? '#1c2840' : '#12161f');
+    ctx.strokeStyle = ok ? '#ffd24a' : '#334';
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = ok ? '#fff' : '#778';
+    ctx.font = '14px monospace';
+    ctx.fillText(U.name + ' Lv' + lv + '/' + U.max, r.x + 8, r.y + 18);
+    ctx.fillStyle = ok ? '#ffd24a' : '#667';
+    ctx.font = '12px monospace';
+    ctx.fillText(
+      c === null ? '已滿' : (U.step > 0 ? '+' : '') + Math.round(U.step * 100) + '% · ' + c + ' 零件',
+      r.x + 8,
+      r.y + 36,
+    );
+  }
   // 右：背包
   ctx.fillStyle = '#9ab';
   ctx.font = '14px monospace';
-  ctx.fillText('背包裡裝得上這把槍的（' + R.bag.length + '）　全部 ' + A.partsBag.length + ' 個', 700, 86);
+  ctx.fillText('裝得上這把槍的插件 ' + R.bag.length + '（背包共 ' + A.partsBag.length + '）', 700, 90);
   for (const r of R.bag) {
     rect(r.x, r.y, r.w, r.h, '#161c2a');
     ctx.strokeStyle = '#667';
@@ -159,7 +199,7 @@ function benchDraw() {
 /* 其他畫面放「改裝槍枝」按鈕用：畫出來並回傳它的範圍 */
 function benchButton(x, y, w) {
   const b = [x, y, w, 36];
-  btn(b, '改裝槍枝（背包 ' + A.partsBag.length + '）', A.partsBag.length > 0);
+  btn(b, '改裝槍枝（零件 ' + Math.floor(A.scrap) + ' · 插件 ' + A.partsBag.length + '）', true);
   return b;
 }
 SCREENS.bench = { draw: () => benchDraw(), click: (x, y) => benchClick(x, y), music: 'day' };

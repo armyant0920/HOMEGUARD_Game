@@ -477,7 +477,7 @@ function nodePos(nd) {
     n = G.map.rows[nd.row].length;
   return { x: 90 + nd.row * (780 / (R - 1)), y: n === 1 ? 232 : 136 + nd.col * (192 / (n - 1)) };
 }
-const MAP_BENCH = [W - 250, H - 52, 226]; // 地圖上的「改裝槍枝」按鈕
+const MAP_BENCH = [W - 324, H - 52, 300]; // 地圖上的「改裝槍枝」按鈕
 function mapClick(mx, my) {
   if (hitBtn(mx, my, [MAP_BENCH[0], MAP_BENCH[1], MAP_BENCH[2], 36])) {
     benchOpen();

@@ -25,6 +25,9 @@ HG_DATA.arena={
        蓄力期間打中那個部位累積到牠血量上限的 need 就破招（硬直 stagger 秒）；沒破掉就隔空重擊，扣 dmg 心。minZ＝離多近才會發動 */
   scaling:{waveHp:0.1},
   heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3},
+  /* 飛過來可以打下來的東西。dur＝飛行秒數｜r＝判定半徑｜size＝飛到臉上時至少多大｜grow＝至少放大幾倍｜spread＝落點左右偏多少（畫面像素）
+     acid 吐酸者的酸液｜spike 掩體射手的骨刺｜rock 巨口與巨怪丟的石塊（要打 hp 下） */
+  projectiles:{acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
   /* 攜帶式砲塔（C）：放在準心指的地上，自己射最近的怪。ammo 發打完就報廢；也會被怪打壞。start＝開局帶幾座 */
   deploy:{start:1,max:3,ammo:36,rate:0.55,dmg:3},
   /* 手榴彈（V）：丟到準心的位置，fuse 秒後爆炸。離自己太近也會被炸到 */
@@ -40,7 +43,7 @@ HG_DATA.arena={
     crawler :{name:'爬行者',hp:3, spd:0.27, dmg:0.5,kb:1.4,hw:15,h:16,score:8,scrap:0.5},
     spitter :{name:'吐酸者',hp:9, spd:0.075,dmg:1,kb:1,  hw:9, h:56,score:20,scrap:2,holdZ:0.4,spitEvery:4.2},
     bloater :{name:'膨脹者',hp:12,spd:0.06, dmg:2,kb:0.6,hw:17,h:50,score:20,scrap:2,boom:{ru:0.34,rz:0.2,dmg:9}},
-    brute   :{name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
+    brute   :{throwEvery:6,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
     /* 爬牆者：從窗戶爬上牆、沿天花板倒掛著過來，到頭頂才落下。在天花板上被打中會摔下來。ceilSpd＝天花板上的前進速度；dropAt＝爬到多近才落下 */
     climber :{name:'爬牆者',hp:7, spd:0.1,  dmg:0.5,kb:1.2,hw:15,h:16,score:25,scrap:2,ceilSpd:0.21,dropAt:0.74},
     /* 掩體射手：躲到掩體後面，探頭射骨刺（很快、很難擊落）。只有探頭時打得到，或用貫穿武器、燒牠、打爛掩體 */
@@ -141,10 +144,10 @@ HG_DATA.arena={
     refill:0.25,lootAmmo:0.35,
     trickle:{below:16,every:1.6},   // 手槍備彈低於 below 時，每 every 秒從口袋裡摸出 1 發：永遠不會完全沒子彈可打
     startWeapons:['pistol','shotgun'],
-    weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,reserve:80,crit:2.2},shotgun:{reserve:24},smg:{reserve:144,dmg:2.2},magnum:{reserve:18}},
+    weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,reserve:80,crit:2.2},shotgun:{reserve:30,dmg:4.4,nearZ:[0.18,0.62]},smg:{reserve:144,dmg:2.2},magnum:{reserve:18}},
     limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.35,armBreak:0.25,maimDmg:0.5,legKinds:['shambler'],   // maimDmg＝手廢了之後的傷害倍率；legKinds＝哪些怪的腿可以打斷（斷了改用爬的，有專屬造型）
       
-      poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.1,near:1.6},turret:{torso:0.3}},
+      poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.4,near:1.8},turret:{torso:0.3}},
       knock:{pistol:0.2,smg:0.2,magnum:1,shotgun:1}},
     countMul:0.45,   // 套在群戰、撤離路線的波次上時，每一批的數量倍率
     houseRate:2.4,   // 套在守家結構上時，出怪間隔的倍率（怪硬很多，所以來得少）

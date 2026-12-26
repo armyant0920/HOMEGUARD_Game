@@ -129,7 +129,9 @@ function hSvUpdate(r, dt, viewing) {
   if (!arrived) sv.anim += dt * 8;
   sv.st = sv.cover && arrived ? 'hide' : mons.length && !sv.cover ? 'flee' : arrived ? 'idle' : 'move';
   sv.inside = sv.st === 'hide' && !!sv.cover.P.shelter && !!sv.K.fitsLocker;
-  sv.safe = sv.st === 'hide' || !mons.length;
+  // 能不能做事：躲好了、這邊沒有怪，或者（維修工）身邊沒有怪貼著他
+  const crowded = mons.some(m => Math.abs(m.u - sv.u) < 0.3 && Math.abs(m.z - sv.z) < 0.22);
+  sv.safe = sv.st === 'hide' || !mons.length || (sv.kind === 'fixer' && !crowded);
   if (sv.safe) hSvWork(r, sv, dt, viewing, mons);
   // 會找倖存者的怪：看著的方向才有完整的行為；沒看著的方向由 hBackHit 處理
   if (viewing)
@@ -146,13 +148,22 @@ function hSvWork(r, sv, dt, viewing, mons) {
   sv.busy = false; // 這一幀有沒有真的在做事（畫圖示、介面顯示用）
   sv.fixing = false;
   sv.beam = null;
-  if (sv.kind === 'fixer') {
-    const E = r.ents.filter(e => e.open || e.hp < e.maxHp).sort((a, b) => a.hp - b.hp)[0];
+  if (sv.kind === 'fixer' && !HS.dawn) {
+    // 天快亮時門外的怪發狂，修也沒用
+    const E = r.ents.filter(e => e.open || e.hp < e.maxHp).sort((a, b) => (b.open ? 1 : 0) - (a.open ? 1 : 0) || a.hp - b.hp)[0]; // 先補破口
     if (E) {
       sv.busy = true;
       E.fixT = 0.3; // 入口上顯示「修補中」
       E.hp = Math.min(E.maxHp, E.hp + K.repair * dt);
-      if (E.open && E.hp >= AR_H.ent.openHp) E.open = false;
+      if (E.open && E.hp >= AR_H.ent.openHp) {
+        E.open = false; // 破口補起來了
+        E.braceT = AR_H.ent.brace[0];
+        A.banner = r.name.split(' · ')[1] + '的破口被維修工補好了';
+        A.bannerSub = '';
+        A.bannerT = 1.4;
+        sfx.barricade();
+        TL.ev('fix', { room: r.i, at: E.at });
+      }
     }
     const props = viewing ? A.props : r.store.props;
     for (const p of props) if (!p.dead && p.kind === 'sandbag') p.hp = Math.min(p.maxHp, p.hp + K.repair * 0.5 * dt);

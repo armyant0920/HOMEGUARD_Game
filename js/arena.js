@@ -1344,26 +1344,26 @@ function aProjPos(pr) {
 function aLaunch(m, kind) {
   const q = aPos(m),
     f = aFrame(m),
-    big = kind === 'rock',
-    sp = kind === 'spike';
+    P = AR.projectiles[kind],
+    s0 = Math.max(0.5, q.s * 0.5); // 出手時的大小跟著怪的遠近；飛到臉上時一律放大到 grow 倍以上
   A.projs.push({
     kind,
     x0: q.x + (f.head ? f.head.x * q.s : 0),
     y0: q.y + (f.head ? f.head.y * q.s : -60 * q.s),
-    x1: 240 + rand(-70, 70),
-    y1: 236,
-    arc: big ? 50 : sp ? 6 : 34,
+    x1: 240 + rand(-P.spread, P.spread), // 一律朝畫面中下方（你的臉）飛
+    y1: 232,
+    arc: P.arc,
     t: 0,
-    dur: big ? 1.25 : sp ? 0.7 : 1.6,
-    s0: q.s * 0.8,
-    s1: big ? 3.4 : sp ? 2.4 : 3.2,
-    r: big ? 7 : sp ? 3.2 : 7.5,
-    hp: big ? 5 : 1,
-    dmg: 1,
+    dur: P.dur,
+    s0,
+    s1: Math.max(P.size, s0 * P.grow),
+    r: P.r,
+    hp: P.hp,
+    dmg: P.dmg,
     by: m.kind,
     rot: rand(0, 6),
   });
-  sfxAtA(m, big ? 'breach' : 'spit');
+  sfxAtA(m, kind === 'rock' ? 'breach' : 'spit');
 }
 
 /* ---------------- 怪物行為 ---------------- */
@@ -2123,6 +2123,16 @@ function aHeavy(m, dt) {
   sfxAtA(m, 'alert');
   return true;
 }
+/* 巨怪在遠處會挖起一塊東西丟過來（可以打下來） */
+function aBruteThrow(m, dt) {
+  const T = AR.monsters.brute.throwEvery;
+  if (m.kind !== 'brute' || m.st !== 'walk' || m.z > 0.4 || !T) return;
+  m.throwT = (m.throwT === undefined ? T * 0.5 : m.throwT) - dt;
+  if (m.throwT > 0) return;
+  m.throwT = T;
+  aLaunch(m, 'rock');
+  aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, '丟東西！打下來', '#ffd24a', true);
+}
 /* 啃屍者：有屍體就去吃，吃完長大。回傳 true＝這一幀牠在忙這件事 */
 function aEat(m, dt) {
   if (m.elite !== 'eater' || m.st !== 'walk' || !A.corpses.length) return false;
@@ -2253,7 +2263,7 @@ function aUpdMonsters(dt) {
       m.spdMul = m.spd0 * dark * (m.cmd ? EL.commander.spd : 1) * (m.lit > 0 ? AR.dark.litSpd : 1);
     if (A.rules && A.rules.limbs) {
       m.poise = Math.max(0, m.poise - dt * A.rules.limbs.decay);
-      if (m.wantFlee && m.st === 'walk') {
+      if (m.wantFlee && (m.st === 'walk' || m.st === 'cool')) {
         m.wantFlee = false;
         if (m.cover) ((m.cover.occ = null), (m.cover = null));
         m.st = 'retreat';
@@ -2293,6 +2303,7 @@ function aUpdMonsters(dt) {
     else if (m.frozen > 0)
       m.frozen -= dt; // 結冰：站在原地
     else if (!aHeavy(m, dt) && !aEat(m, dt)) {
+      aBruteThrow(m, dt);
       aBehave(m, dt);
       aBlocked(m, dt);
     }

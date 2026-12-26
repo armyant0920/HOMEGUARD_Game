@@ -463,14 +463,13 @@ function houseUpdate(dt) {
       continue;
     }
     E.braceT = Math.max(0, (E.braceT || 0) - dt);
-    E.hp -=
-      (HS.dawn ? AR_H.dawnRage : 1) *
-      (E.braceT > 0 ? EN.brace[1] : 1) *
-      EN.breakDps *
-      (EN.kindMul[o.kind] || 1) *
-      (fenced ? AR_H.devices.fence.breakMul : 1) *
-      (hDev('flood') ? AR_H.devices.flood.breakMul : 1) *
-      dt;
+    // 天快亮時怪發狂：力道加倍，而且修補的加成、鐵網、探照燈都擋不住（不然這一夜可能永遠結束不了）
+    const soften = HS.dawn
+      ? AR_H.dawnRage
+      : (E.braceT > 0 ? EN.brace[1] : 1) *
+        (fenced ? AR_H.devices.fence.breakMul : 1) *
+        (hDev('flood') ? AR_H.devices.flood.breakMul : 1);
+    E.hp -= soften * EN.breakDps * (EN.kindMul[o.kind] || 1) * dt;
     E.shake = 0.15;
     o.t += dt;
     E.thudT -= dt;

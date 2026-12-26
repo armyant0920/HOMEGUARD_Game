@@ -1091,7 +1091,7 @@ function houseDay() {
   HS.ap = AR_H.day.apBase + hAlive(); // 活著的倖存者越多，白天能做的事越多
   HS.sel = { room: HS.cur, ent: null };
   const pool = ['mag', 'reload', 'dmg', 'crit', 'shove', 'molotov'].concat(
-    [], // 自動裝填改由同伴「小孩」提供，工坊不再賣
+    ['part', 'part'], // 槍枝插件（自動裝填改由同伴「小孩」提供，工坊不再賣）
     ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
   );
   HS.dayPerks = [];
@@ -1156,6 +1156,9 @@ function houseDayButtons() {
       } else if (r < 0.7) {
         A.scrap += 4;
         got.push('另外找到零件 +4');
+      }
+      if (Math.random() < 0.35) {
+        got.push('插件「' + AR.mods.parts[aGivePart()].name + '」');
       } else {
         A.molotov = Math.min(AR.molotov.max, A.molotov + 2);
         got.push('汽油彈 +2');
@@ -1378,6 +1381,7 @@ function houseDayButtons() {
       hLog('屋外探照燈裝好了（耗電，夜裡按 X 開關）。');
     },
   );
+  add(712, 432, 224, '改裝槍枝', '背包裡有 ' + A.partsBag.length + ' 個插件', true, () => benchOpen());
   // 今晚帶誰
   const SKILL = { fixer: '修入口與沙包', electric: '他在的方向自己供電', kid: '在身邊幫你裝彈' };
   HS.team.forEach((c, i) => {

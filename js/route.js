@@ -477,7 +477,12 @@ function nodePos(nd) {
     n = G.map.rows[nd.row].length;
   return { x: 90 + nd.row * (780 / (R - 1)), y: n === 1 ? 232 : 136 + nd.col * (192 / (n - 1)) };
 }
+const MAP_BENCH = [W - 250, H - 52, 226]; // 地圖上的「改裝槍枝」按鈕
 function mapClick(mx, my) {
+  if (hitBtn(mx, my, [MAP_BENCH[0], MAP_BENCH[1], MAP_BENCH[2], 36])) {
+    benchOpen();
+    return;
+  }
   for (const nd of mapChoices()) {
     const p = nodePos(nd);
     if (Math.hypot(mx - p.x, my - p.y) < 28) {
@@ -587,4 +592,6 @@ function drawMap() {
   ctx.fillStyle = '#9aa';
   ctx.font = '12px monospace';
   ctx.fillText('已完成節點 ' + A.cleared + '　每個戰鬥節點清完後回 1 心並三選一。', 30, 490);
+  ctx.textAlign = 'left';
+  benchButton(MAP_BENCH[0], MAP_BENCH[1], MAP_BENCH[2]);
 }

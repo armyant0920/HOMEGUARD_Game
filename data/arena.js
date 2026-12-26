@@ -7,11 +7,11 @@ HG_DATA.arena={
      pierce 貫穿｜slow 每發緩速｜heat 連射擴散上限(px) */
   weapons:{
     pistol :{name:'手槍',  dmg:2.3,rate:0.16, mag:12,reload:0.9, reserve:-1, knock:0.035,stun:0.14,crit:2.2,kick:0.5},
-    shotgun:{name:'散彈槍',dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:30,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],   // nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿
+    shotgun:{name:'散彈槍',pellets:8,dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:30,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],   // nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿
       kick:1.6,gib:true},
-    smg    :{name:'衝鋒槍',dmg:1.7,rate:0.062,mag:36,reload:0.95, reserve:216,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
-    magnum :{name:'麥格農',dmg:10.5,  rate:0.5,  mag:6, reload:1.5, reserve:36, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
-       knock:0.15,stun:0.4, crit:2.0,pierce:true,kick:1.25},
+    smg    :{name:'衝鋒槍',dmg:1.7,rate:0.085,mag:36,reload:0.95, reserve:216,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
+    magnum :{name:'麥格農',pierce:3,dmg:10.5,  rate:0.5,  mag:6, reload:1.5, reserve:36, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
+       knock:0.15,stun:0.4, crit:2.0,kick:1.25},
   },
   weaponOrder:['pistol','shotgun','smg','magnum'],
   /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
@@ -89,7 +89,7 @@ HG_DATA.arena={
      loot：掉落權重（molotov 汽油彈、ammo 備彈回滿、heal 回 1 心〔受傷時才會出〕、scrap 零件）；dropKinds＝這些怪死掉必掉 */
   bird:{every:[9,15],speed:[150,210],r:13,ratChance:0.4,ratSpeed:[70,110]},   // ratChance＝這次出來的是沿牆腳跑的老鼠（不是烏鴉）的機率
   breaks:{chance:0.5},
-  loot:{molotov:50,grenade:28,turret:9,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
+  loot:{molotov:50,grenade:28,turret:9,part:7,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
   /* 不是清光怪的過關條件：怪會無限來（endless），達成目標後剩下的怪會退走。
      survive 撐過 time 秒｜breakout 打爛封住出口的木板｜hunt 殺掉首領（leader：依深度選的怪種與血量倍率） */
   /* pulse＝突圍時怪一陣一陣來：surge 秒湧入、lull 秒空檔（空檔時不出怪，讓你打木板） */
@@ -159,6 +159,26 @@ HG_DATA.arena={
       {name:'第 4 波 — 圍上來',events:[{t:1,at:'door',k:'shambler',n:6,gap:4},{t:5,at:'winL',k:'runner',n:2,gap:8},{t:9,at:'door',k:'bloater',n:1,gap:1},{t:16,at:'winR',k:'sniper',n:1,gap:1},{t:20,at:'vent',k:'crawler',n:2,gap:2}]},
       {name:'第 5 波 — 最後',events:[{t:1,at:'door',k:'shambler',n:6,gap:4},{t:3,at:'vent',k:'crawler',n:3,gap:4},{t:8,at:'winL',k:'runner',n:3,gap:7},{t:14,at:'door',k:'brute',n:1,gap:1},{t:22,at:'winR',k:'spitter',n:1,gap:1}]},
     ]},
+  /* 槍枝改裝。每把槍三個插槽（slots），每個插槽裝一個插件；插件只對裝上去的那把槍有效。
+     parts：slot 插槽｜for 能裝在哪些槍上｜fx 效果：
+       dmg / mag / reload / rate / spread / poise / knock＝倍率（rate 越小射得越快；spread 是散彈的擴散範圍）
+       pierce＝多貫穿幾個目標｜pellets＝散彈多幾顆彈丸｜burst＝按一下連發幾發｜far＝散彈遠距離的傷害倍率
+     drop＝菁英怪掉插件的機率｜price＝守家工坊的售價 */
+  mods:{
+    slots:{barrel:'槍管',mag:'彈匣',mech:'機構'},
+    drop:0.4,price:10,
+    parts:{
+      long   :{name:'長槍管',slot:'barrel',for:['pistol','smg','magnum'],desc:'傷害 +25%',fx:{dmg:1.25}},
+      rifled :{name:'穿甲膛線',slot:'barrel',for:['pistol','smg','magnum'],desc:'多貫穿 1 個目標',fx:{pierce:1}},
+      choke  :{name:'收束器',slot:'barrel',for:['shotgun'],desc:'擴散範圍 -40%、遠距離傷害 ×2',fx:{spread:0.6,far:2}},
+      flare  :{name:'喇叭口',slot:'barrel',for:['shotgun'],desc:'擴散範圍 +50%、彈丸 +4',fx:{spread:1.5,pellets:4}},
+      ext    :{name:'加長彈匣',slot:'mag',for:['pistol','smg','magnum','shotgun'],desc:'彈匣 +50%',fx:{mag:1.5}},
+      drum   :{name:'彈鼓',slot:'mag',for:['smg','shotgun'],desc:'彈匣 ×2、裝填慢 30%',fx:{mag:2,reload:1.3}},
+      quick  :{name:'快拆彈匣',slot:'mag',for:['pistol','smg','magnum'],desc:'裝填時間 -40%',fx:{reload:0.6}},
+      burst  :{name:'三連發',slot:'mech',for:['pistol','magnum'],desc:'按一下連射 3 發',fx:{burst:3}},
+      rapid  :{name:'輕扳機',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'射速 +30%',fx:{rate:0.77}},
+      heavy  :{name:'重型復進簧',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'硬直力 +50%、擊退 +50%',fx:{poise:1.5,knock:1.5}},
+    }},
   /* 波與波之間三選一 */
   perks:{
     shotgun:{name:'散彈槍',desc:'貼臉一群怪時最強：範圍傷害，越近越痛，把怪轟飛。',weapon:'shotgun'},
@@ -166,10 +186,11 @@ HG_DATA.arena={
     magnum :{name:'麥格農',desc:'高傷害、貫穿排成一線的所有怪。',weapon:'magnum'},
     heal   :{name:'急救包',desc:'回復 3 心。'},
     ammo   :{name:'彈藥箱',desc:'所有武器備彈回滿。'},
-    mag    :{name:'擴充彈匣',desc:'所有武器彈匣 +50%。'},
-    reload :{name:'快手',desc:'裝填時間 -30%。'},
-    dmg    :{name:'空尖彈',desc:'所有武器傷害 +20%。'},
-    crit   :{name:'瞄具',desc:'爆頭倍率 +0.6。'},
+    mag    :{name:'擴充彈匣',desc:'所有武器彈匣 +25%。'},
+    reload :{name:'快手',desc:'裝填時間 -20%。'},
+    dmg    :{name:'空尖彈',desc:'所有武器傷害 +10%。'},
+    crit   :{name:'瞄具',desc:'爆頭倍率 +0.4。'},
+    part   :{name:'槍枝插件',desc:'隨機得到一個插件。到「改裝槍枝」裝在某一把槍上。'},
     molotov:{name:'汽油彈 ×2',desc:'G 投擲：在地上燒 5 秒，走進去的怪持續受傷。'},
     shove  :{name:'重推',desc:'F 推擊冷卻 -1 秒、擊退更遠。'},
     turret :{name:'攜帶式砲塔',desc:'C 放在準心指的地上，自己射最近的怪，子彈打完就報廢。'},

@@ -16,6 +16,25 @@ function aWbase(k) {
 const aMaxAlive = () => (A.rules && A.rules.maxAlive) || AR.maxAlive;
 function aWdef(k) {
   const w = Object.assign({}, aWbase(k || A.weapon));
+  w.pierce = w.pierce || 0;
+  w.poiseMul = 1;
+  // 裝在這把槍上的插件
+  const M = A.wmods[k || A.weapon];
+  for (const slot in M) {
+    const fx = M[slot] && AR.mods.parts[M[slot]].fx;
+    if (!fx) continue;
+    if (fx.dmg) w.dmg *= fx.dmg;
+    if (fx.mag) w.mag *= fx.mag;
+    if (fx.reload) w.reload *= fx.reload;
+    if (fx.rate) w.rate *= fx.rate;
+    if (fx.knock) w.knock *= fx.knock;
+    if (fx.poise) w.poiseMul *= fx.poise;
+    if (fx.pierce) w.pierce += fx.pierce;
+    if (fx.burst) w.burst = fx.burst;
+    if (fx.spread && w.radius) w.radius *= fx.spread;
+    if (fx.pellets && w.pellets) w.pellets += fx.pellets;
+    if (fx.far && w.near) w.near = [w.near[0] * fx.far, w.near[1]];
+  }
   w.mag = Math.ceil(w.mag * A.mod.mag);
   w.reload *= A.mod.reload;
   w.dmg *= A.mod.dmg;
@@ -72,6 +91,10 @@ function aNewRun(mode, hooks) {
     heat: 0,
     molotov: AR.molotov.start,
     grenade: AR.grenade.start,
+    wmods: Object.fromEntries(AR.weaponOrder.map(k => [k, { barrel: null, mag: null, mech: null }])), // 每把槍裝的插件
+    partsBag: [], // 還沒裝上去的插件
+    burstLeft: 0,
+    burstT: 0,
     kits: AR.deploy.start, // 攜帶式砲塔
     trickleT: 0,
     corpses: [],
@@ -603,6 +626,7 @@ function aKill(m, o) {
     m.cover = null;
   }
   if (m.M.boom) m.boomT = 0.14;
+  if (m.elite && Math.random() < AR.mods.drop) aGivePart(p.x, p.y - m.M.h * p.s - 18); // 菁英怪掉插件
   const drop = A.rules && A.rules.dropChance && !m.M.part && Math.random() < A.rules.dropChance;
   if (drop || m.elite || m.leader || AR.loot.dropKinds.indexOf(m.kind) >= 0) aLoot(p.x, p.y - m.M.h * p.s * 0.6);
   if (m.leader && A.obj && A.obj.kind === 'hunt') aGoalDone('首領倒下，其他的散了');
@@ -693,7 +717,7 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
     }
     if (m.st === 'windup') add = 1; // 正要打下來的那隻手被打中：一定打斷
   }
-  m.poise += add * (m.lit > 0 ? AR.dark.litPoise : 1);
+  m.poise += add * (m.lit > 0 ? AR.dark.litPoise : 1) * (o.poiseMul || 1);
   const busy =
     m.st === 'enter' || m.st === 'charge' || m.st === 'drop' || m.st === 'cfall' || m.st === 'leap' || m.st === 'retreat';
   if (m.poise < 1 || busy) return;
@@ -739,7 +763,7 @@ function aHit(m, dmg, o) {
   }
   const EL = AR.elite;
   if (m.cmd && !o.raw) dmg *= EL.commander.dmg; // 指揮官附近的怪比較硬
-  const pierces = o.w && aWbase(o.w) && aWbase(o.w).pierce;
+  const pierces = o.w && AR.weapons[o.w] && aWdef(o.w).pierce > 0;
   if (m.elite === 'shield' && !o.raw && !pierces && m.st !== 'attack' && m.st !== 'hurt') {
     dmg *= EL.shield.block;
     if (Math.random() < 0.4) aText(hx, hy - 14, '盾：等牠出手，或用貫穿、火、爆炸', '#6ab0ff');
@@ -1075,6 +1099,7 @@ function aStartReload() {
 }
 function aSwitch(k) {
   if (A.owned.indexOf(k) < 0 || k === A.weapon) return;
+  A.burstLeft = 0;
   A.weapon = k;
   A.reloading = 0;
   A.fireCd = Math.max(A.fireCd, 0.18);
@@ -1086,8 +1111,26 @@ function aDmgFor(m, ht, w, base) {
   if (m.kind === 'boss') return base * (ht.weak ? m.M.weakMul : m.M.bodyMul);
   return ht.crit && m.kind !== 'core' ? base * w.crit : base;
 }
-function aFire() {
-  if (A.phase !== 'wave' || A.fireCd > 0 || A.grab) return;
+/* 散彈的彈丸：在擴散範圍內隨機撒 w.pellets 顆，回傳打中這隻怪的顆數與部位。
+   frac＝這一槍對牠的傷害比例（全中＝1，只擦到一兩顆就很低）；per＝每顆的傷害（算斷腿廢手用） */
+function aPellets(m, px, py, w) {
+  const N = w.pellets || 8,
+    out = { n: 0, head: 0, leg: 0, arm: 0, torso: 0 };
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * 6.283,
+      r = Math.sqrt(Math.random()) * w.radius,
+      ht = aHitTest(m, px + Math.cos(a) * r, py + Math.sin(a) * r, 2, false);
+    if (!ht) continue;
+    out.n++;
+    out[ht.crit ? 'head' : ht.zone || 'torso']++;
+  }
+  out.frac = clamp((out.n / 8) * 1.6, 0, 1.5); // 以 8 顆為基準，中一半以上就接近全額；彈丸多的話可以超過
+  out.per = w.dmg / 8;
+  out.zone = out.leg > out.torso && out.leg >= out.arm ? 'leg' : out.arm > out.torso ? 'arm' : out.head ? 'head' : 'torso';
+  return out;
+}
+function aFire(burstShot) {
+  if (A.phase !== 'wave' || (A.fireCd > 0 && !burstShot) || A.grab) return;
   const w = aWdef(),
     s = A.ws[A.weapon];
   if (A.reloading > 0) {
@@ -1101,7 +1144,8 @@ function aFire() {
     return;
   }
   s.mag--;
-  A.fireCd = w.rate;
+  A.fireCd = w.rate * (w.burst ? 1.7 : 1);
+  if (w.burst && !burstShot) ((A.burstLeft = w.burst - 1), (A.burstT = 0.075)); // 連發：後面幾發自動跟上
   A.muzzle = 0.055;
   A.recoil = Math.min(1.5, A.recoil + w.kick);
   A.shake = Math.max(A.shake, w.kick * 0.35);
@@ -1154,7 +1198,7 @@ function aFire() {
           s: Math.random() < 0.4 ? 2 : 1,
         });
       aLoot(bd.x, bd.y);
-      if (!w.radius && !w.pierce) {
+      if (!w.radius && !(w.pierce > 0)) {
         hits = -1;
         break;
       }
@@ -1187,7 +1231,7 @@ function aFire() {
           c: pr.kind === 'acid' ? '#9cff7a' : '#c8ccd8',
         });
       }
-      if (!w.radius && !w.pierce) {
+      if (!w.radius && !(w.pierce > 0)) {
         hits = -1;
         break;
       }
@@ -1209,16 +1253,23 @@ function aFire() {
       const zz = m.st === 'ceil' ? m.c * 0.9 : m.z,
         k = clamp((zz - nz[0]) / (nz[1] - nz[0]), 0, 1),
         ht = aHitTest(m, px, py, w.radius * 0.35) || { crit: false };
+      // 彈丸是隨機散開的：數一數有幾顆打在這隻身上、各打在哪個部位
+      const PL = aPellets(m, px, py, w);
+      if (!PL.n) continue;
+      if (PL.head) ht.crit = true;
+      ht.zone = PL.zone;
+      if (A.rules && A.rules.limbs) ((m.leg += PL.leg * PL.per), (m.arm += PL.arm * PL.per));
       hits++;
       crit = crit || ht.crit;
       if (
-        aHit(m, aDmgFor(m, ht, w, w.dmg * lerp(w.near[0], w.near[1], k)), {
+        aHit(m, aDmgFor(m, ht, w, w.dmg * lerp(w.near[0], w.near[1], k) * PL.frac), {
           w: key,
           crit: ht.crit,
           knock: w.knock * lerp(w.nearKnock[0], w.nearKnock[1], k),
           stun: w.stun,
           zone: ht.zone,
           near: k,
+          poiseMul: w.poiseMul,
           gib: zz > 0.5,
           hx: cx,
           hy: cy,
@@ -1235,7 +1286,8 @@ function aFire() {
       }
     }
   } else {
-    // 單點：由近到遠，打到第一個為止（貫穿則全中）
+    // 單點：由近到遠，打到第一個為止；有貫穿的話再多穿 w.pierce 個
+    let pierced = 0;
     const list = [];
     for (const m of aAlive()) list.push({ z: m.st === 'ceil' ? m.c * 0.9 : m.z, m });
     for (const p of A.props) if (!p.dead && p.kind !== 'gen') list.push({ z: p.z, p });
@@ -1245,11 +1297,11 @@ function aFire() {
         if (!aPropHit(e.p, px, py, 0)) continue;
         hits++;
         aHitProp(e.p, w.dmg, key);
-        if (!w.pierce) break;
+        if (pierced++ >= w.pierce) break;
         continue;
       }
       const m = e.m,
-        ht = aHitTest(m, px, py, 0, w.pierce);
+        ht = aHitTest(m, px, py, 0, w.pierce > 0);
       if (!ht) continue;
       hits++;
       crit = crit || ht.crit;
@@ -1258,6 +1310,7 @@ function aFire() {
           w: key,
           crit: ht.crit,
           zone: ht.zone,
+          poiseMul: w.poiseMul,
           knock: w.knock,
           stun: w.stun,
           slow: w.slow,
@@ -1266,9 +1319,9 @@ function aFire() {
         })
       )
         kills++;
-      if (!w.pierce) break;
+      if (pierced++ >= w.pierce) break;
     }
-    if (w.pierce && hits > 1) aText(px, py - 22, '貫穿 ×' + hits, '#7ad0ff', true);
+    if (w.pierce > 0 && hits > 1) aText(px, py - 22, '貫穿 ×' + hits, '#7ad0ff', true);
   }
   if (!hits) {
     const bk = A.breaks.find(b => !b.broken && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
@@ -2012,6 +2065,15 @@ function aUpdReload(dt) {
     A.trickleT += dt;
     if (A.trickleT >= TR.every) ((A.trickleT = 0), ps.reserve++);
   }
+  if (A.burstLeft > 0) {
+    A.burstT -= dt;
+    if (A.burstT <= 0) {
+      A.burstLeft--;
+      A.burstT = 0.075;
+      if (A.ws[A.weapon].mag > 0 && A.reloading <= 0) aFire(true);
+      else A.burstLeft = 0;
+    }
+  }
   // 收在身上的槍自己慢慢裝填（要有「快拔槍套」強化）
   for (const k of A.mod.holster || aHook('autoReload') ? A.owned : []) {
     const s = A.ws[k],
@@ -2418,6 +2480,7 @@ function aLoot(x, y) {
   if (A.molotov < AR.molotov.max) opts.push(['molotov', L.molotov]);
   if (A.grenade < AR.grenade.max) opts.push(['grenade', L.grenade]);
   if (A.kits < AR.deploy.max && !A.ui.noKits) opts.push(['turret', L.turret]);
+  opts.push(['part', L.part]);
   const lowAmmo = A.rules && A.ws.pistol.reserve >= 0 && A.ws.pistol.reserve < 24; // 子彈快沒了：補給更容易是彈藥
   opts.push(['ammo', L.ammo * (lowAmmo ? 6 : 1)]);
   if (A.hearts < A.maxHearts) opts.push(['heal', L.heal]);
@@ -2434,7 +2497,8 @@ function aLoot(x, y) {
     }
   }
   let msg;
-  if (k === 'turret') {
+  if (k === 'part') msg = '插件：' + AR.mods.parts[aGivePart()].name + '（白天或休息時改裝）';
+  else if (k === 'turret') {
     A.kits++;
     msg = '攜帶式砲塔 +1（C）';
   } else if (k === 'grenade') {
@@ -2589,7 +2653,7 @@ function aAfterClear() {
 /* ---------------- 三選一 ---------------- */
 function aOfferPerks(then) {
   const weps = ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
-    pool = ['ammo', 'mag', 'reload', 'dmg', 'crit', 'molotov', 'shove'];
+    pool = ['ammo', 'mag', 'reload', 'dmg', 'crit', 'molotov', 'shove', 'part', 'part'];
   if (!A.ui.noKits) pool.push('turret');
   if (!A.mod.holster && A.owned.length > 1) pool.push('holster');
   if (A.hearts < A.maxHearts) pool.push('heal', 'heal');
@@ -2622,10 +2686,11 @@ function aApplyPerk(k) {
   } else if (k === 'heal') A.hearts = Math.min(A.maxHearts, A.hearts + 3);
   else if (k === 'ammo') {
     for (const w of AR.weaponOrder) A.ws[w].reserve = aWbase(w).reserve;
-  } else if (k === 'mag') A.mod.mag += 0.5;
-  else if (k === 'reload') A.mod.reload *= 0.7;
-  else if (k === 'dmg') A.mod.dmg += 0.2;
-  else if (k === 'crit') A.mod.crit += 0.6;
+  } else if (k === 'mag') A.mod.mag += 0.25;
+  else if (k === 'reload') A.mod.reload *= 0.8;
+  else if (k === 'dmg') A.mod.dmg += 0.1;
+  else if (k === 'crit') A.mod.crit += 0.4;
+  else if (k === 'part') aGivePart();
   else if (k === 'holster') A.mod.holster = true;
   else if (k === 'turret') A.kits = Math.min(AR.deploy.max, A.kits + 1);
   else if (k === 'molotov') A.molotov = Math.min(AR.molotov.max, A.molotov + 2);
@@ -2637,6 +2702,17 @@ function aApplyPerk(k) {
     const d = aWdef(w);
     A.ws[w].mag = d.mag;
   }
+}
+/* 給一個隨機插件（優先給手上的槍裝得上的），放進背包 */
+function aGivePart(x, y) {
+  const P = AR.mods.parts,
+    ids = Object.keys(P),
+    fit = ids.filter(id => P[id].for.some(w => A.owned.indexOf(w) >= 0)),
+    id = aPick(fit.length ? fit : ids);
+  A.partsBag.push(id);
+  TL.ev('part', { id });
+  if (x !== undefined) aText(x, y, '插件：' + P[id].name, '#7ad0ff', true);
+  return id;
 }
 function aTakePerk(k) {
   aApplyPerk(k);
@@ -2653,6 +2729,10 @@ function aPerkRects() {
 }
 function arenaDown(button, mx, my) {
   if (A.phase === 'perk') {
+    if (A.benchBtn && hitBtn(mx, my, A.benchBtn)) {
+      benchOpen();
+      return;
+    }
     for (const r of aPerkRects())
       if (inBox(mx, my, r)) {
         aTakePerk(r.k);

@@ -514,6 +514,60 @@ function aDrawLights() {
     ax.fillRect(0, 0, LW, LH);
   }
 }
+/* 在目前的座標原點畫一把槍（槍口朝上），並依裝上的插件加上外觀：加長的槍管、彈鼓、機構上的零件…
+   戰鬥畫面和改裝畫面共用 */
+function aGunSprite(c, k) {
+  if (!AGUN.pistol) aBuildGuns();
+  const g = AGUN[k],
+    M = A.wmods[k],
+    top = -g.h - 14,
+    ty = top + g.tipY, // 槍口
+    mid = top + g.h * 0.5, // 機匣
+    R = (x, y, w, h, col) => {
+      c.fillStyle = col;
+      c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+  c.drawImage(g.c, -g.w / 2, top);
+  if (M.barrel === 'long') {
+    R(-3, ty - 13, 6, 14, '#0b0a10');
+    R(-2, ty - 12, 4, 13, '#6a7084');
+    R(-2, ty - 12, 1, 13, '#a8aec0');
+  } else if (M.barrel === 'rifled') {
+    R(-4, ty - 4, 8, 5, '#0b0a10');
+    R(-3, ty - 3, 6, 3, '#7ad0ff');
+  } else if (M.barrel === 'choke') {
+    R(-6, ty - 8, 12, 9, '#0b0a10');
+    R(-5, ty - 7, 10, 7, '#3a3e4c');
+    R(-5, ty - 7, 10, 1, '#a8aec0');
+  } else if (M.barrel === 'flare') {
+    for (let i = 0; i < 6; i++) R(-5 - i, ty - 2 - i * 1.6, 10 + i * 2, 2, i === 5 ? '#a8aec0' : '#3a3e4c');
+  }
+  if (M.mag === 'ext') {
+    R(4, mid - 2, 7, 18, '#0b0a10');
+    R(5, mid - 1, 5, 16, '#3a3e4c');
+  } else if (M.mag === 'drum') {
+    c.fillStyle = '#0b0a10';
+    c.beginPath();
+    c.arc(10, mid + 6, 10, 0, 6.28);
+    c.fill();
+    c.fillStyle = '#3a3e4c';
+    c.beginPath();
+    c.arc(10, mid + 6, 8.5, 0, 6.28);
+    c.fill();
+    R(8, mid + 4, 4, 4, '#a8aec0');
+  } else if (M.mag === 'quick') {
+    R(4, mid, 6, 12, '#0b0a10');
+    R(5, mid + 1, 4, 10, '#d8b050');
+  }
+  if (M.mech === 'burst') for (let i = 0; i < 3; i++) R(-9, mid - 8 + i * 5, 3, 3, '#ffd24a');
+  else if (M.mech === 'rapid') {
+    R(-10, mid - 4, 5, 8, '#0b0a10');
+    R(-9, mid - 3, 3, 6, '#c83a2a');
+  } else if (M.mech === 'heavy') {
+    R(-9, mid + 8, 18, 7, '#0b0a10');
+    R(-8, mid + 9, 16, 5, '#6a7084');
+  }
+}
 function aDrawGun() {
   const g = AGUN[A.weapon],
     mo = aMouse(),
@@ -529,7 +583,7 @@ function aDrawGun() {
   ax.translate(px + Math.sin(A.t * 1.7) * 1.5, py + dip + Math.cos(A.t * 2.1) + A.recoil * 7);
   ax.rotate(ang + A.recoil * 0.05);
   ax.scale(GS, GS);
-  ax.drawImage(g.c, -g.w / 2, -g.h - 14);
+  aGunSprite(ax, A.weapon);
   if (A.muzzle > 0.02) {
     const ty = -g.h - 14 + g.tipY,
       r = 6 + A.recoil * 5;
@@ -997,6 +1051,7 @@ function aDrawWaveBanner() {
 /* 三選一的卡片 */
 function aDrawPerkCards() {
   if (A.phase === 'perk') {
+    A.benchBtn = null;
     ctx.fillStyle = 'rgba(0,0,8,0.72)';
     ctx.fillRect(0, 0, W, H);
     ctx.textAlign = 'center';
@@ -1029,6 +1084,8 @@ function aDrawPerkCards() {
       ctx.fillText('[' + (i + 1) + ']', r.x + r.w / 2, r.y + r.h - 14);
     });
     ctx.textAlign = 'left';
+    ctx.textAlign = 'left';
+    A.benchBtn = benchButton(380, 420, 200); // 選之前可以先去改裝槍枝
   }
 }
 /* 死亡 / 通關畫面與本局統計 */

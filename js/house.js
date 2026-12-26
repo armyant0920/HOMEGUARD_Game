@@ -147,6 +147,8 @@ function houseStart(hooks) {
     backSide: 0,
   };
   A.scrap = AR_H.startScrap;
+  HS.carry = ['pistol', 'shotgun', 'smg']; // 四把槍一開始都有，每晚帶三把（白天上方選）
+  A.owned = HS.carry.slice();
   HS.night = 0; // 先到白天的畫面選同伴，按「入夜」才是第一夜
   houseDay();
 }
@@ -1113,12 +1115,13 @@ function houseDay() {
   state = 'hday';
   HS.ap = HS.night ? AR_H.day.apBase + hAlive() : 0; // 活著的倖存者越多，白天能做的事越多；第一夜之前只是選同伴
   HS.sel = { room: HS.cur, ent: null };
-  const pool = ['crit', 'shove', 'molotov'].concat(
+  const pool = ['crit', 'molotov'].concat(
     // 傷害、彈匣、裝填改到「改裝槍枝」裡每把槍各自升級
     ['part', 'part'], // 槍枝插件（自動裝填改由同伴「小孩」提供，工坊不再賣）
-    ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
+    [],
   );
   for (const E of hEnts()) ((E.cameLast = E.came || 0), (E.came = 0));
+  HS.scavToday = 0;
   HS.dayPerks = [];
   while (HS.dayPerks.length < 3 && pool.length)
     HS.dayPerks.push({ k: pool.splice((Math.random() * pool.length) | 0, 1)[0], sold: false });
@@ -1155,6 +1158,30 @@ function houseDayButtons() {
     sel = HS.sel;
   const add = (x, y, w, label, sub, on, act, extra) =>
     bs.push(Object.assign({ x, y, w, h: 40, label, sub, on, act }, extra || {}));
+  // 今晚帶哪三把槍
+  AR.weaponOrder.forEach((k, i) => {
+    const inC = HS.carry.indexOf(k) >= 0,
+      s = A.ws[k];
+    bs.push({
+      x: 470 + i * 106,
+      y: 44,
+      w: 102,
+      h: 24,
+      small: true,
+      hot: inC,
+      on: true,
+      label: (inC ? '✓' : '　') + aWbase(k).name + ' ' + (s.reserve < 0 ? '∞' : s.mag + s.reserve),
+      tip: '今晚帶不帶' + aWbase(k).name + '（最多三把；數字是剩下的子彈）',
+      act: () => {
+        if (inC && HS.carry.length > 1) HS.carry.splice(HS.carry.indexOf(k), 1);
+        else if (!inC && HS.carry.length < 3) HS.carry.push(k);
+        else return sfx.empty();
+        A.owned = AR.weaponOrder.filter(w => HS.carry.indexOf(w) >= 0);
+        if (A.owned.indexOf(A.weapon) < 0) A.weapon = A.owned[0];
+        sfx.toggle();
+      },
+    });
+  });
   const need = hEnts().some(e => e.open || e.hp < e.maxHp);
   add(24, 96, 256, '修補全部入口', '1 行動', ap && need, () => {
     HS.ap--;
@@ -1169,10 +1196,16 @@ function houseDayButtons() {
     HS.ap--;
     const S = D.scavenge,
       got = [],
-      n = Math.round(rand(S.scrap[0], S.scrap[1]));
+      n = Math.round(rand(S.scrap[0], S.scrap[1]) * Math.pow(S.again, HS.scavToday++)); // 同一天越搜越少
     A.scrap += n;
     got.push('零件 +' + n);
-    const miss = ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0);
+    {
+      const w = aPick(Object.keys(AR.mods.ammo)),
+        s = A.ws[w];
+      s.reserve = Math.min(aWbase(w).reserve, s.reserve + AR.mods.ammo[w][0]);
+      got.push(aWbase(w).name + '子彈 +' + AR.mods.ammo[w][0]);
+    }
+    const miss = [];
     if (miss.length && (A.owned.length === 1 || Math.random() < S.weapon)) {
       const k = miss[(Math.random() * miss.length) | 0];
       aApplyPerk(k);
@@ -1561,9 +1594,6 @@ function houseDrawDay() {
     ctx.fillStyle = k + 1 <= A.hearts ? '#ff2d3d' : k + 0.5 <= A.hearts ? '#a8202c' : '#3a0d12'; // 整顆｜半顆｜空的
     heart(310 + k * 24, 52, 7);
   }
-  ctx.fillStyle = '#8fb';
-  ctx.font = '12px monospace';
-  ctx.fillText('武器：' + A.owned.map(k => aWbase(k).name).join('、'), 470, 60);
   // 房屋
   for (const r of HS.rooms) {
     const b = hRoomRect(r.i),
@@ -1654,12 +1684,12 @@ function houseDrawDay() {
     if (hov && b.tip) tip = b.tip;
     ctx.fillStyle = b.go ? (hov ? '#7a2030' : '#5a1826') : hov && b.on ? '#222a3e' : '#161a26';
     ctx.fillRect(b.x, b.y, b.w, b.h);
-    ctx.strokeStyle = !b.on ? '#333a4a' : b.go ? '#ffd24a' : '#667';
+    ctx.strokeStyle = !b.on ? '#333a4a' : b.go || b.hot ? '#ffd24a' : '#667';
     ctx.lineWidth = 2;
     ctx.strokeRect(b.x, b.y, b.w, b.h);
     ctx.fillStyle = b.on ? '#fff' : '#566';
-    ctx.font = '15px monospace';
-    ctx.fillText(b.label, b.x + 10, b.y + (b.sub ? 18 : b.h / 2 + 5));
+    ctx.font = b.small ? '12px monospace' : '15px monospace';
+    ctx.fillText(b.label, b.x + (b.small ? 5 : 10), b.y + (b.sub ? 18 : b.h / 2 + 5));
     if (b.sub) {
       ctx.font = '11px monospace';
       ctx.fillStyle = b.on ? '#9ab' : '#455';

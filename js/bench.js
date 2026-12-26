@@ -20,8 +20,9 @@ function benchBag() {
 }
 function benchRects() {
   const R = { weapons: [], slots: [], bag: [], ups: [], back: { x: 712, y: 478, w: 224, h: 46 } };
-  Object.keys(AR.mods.upgrades).forEach((u, i) => R.ups.push({ x: 250 + i * 142, y: 482, w: 136, h: 44, u }));
+  Object.keys(AR.mods.upgrades).forEach((u, i) => R.ups.push({ x: 250 + i * 106, y: 482, w: 102, h: 44, u }));
   A.owned.forEach((k, i) => R.weapons.push({ x: 24, y: 96 + i * 56, w: 200, h: 48, k }));
+  R.ammo = { x: 568, y: 482, w: 102, h: 44 };
   Object.keys(AR.mods.slots).forEach((slot, i) => R.slots.push({ x: 250, y: 326 + i * 48, w: 420, h: 42, slot }));
   A.partsBag
     .map((id, i) => ({ id, i, P: benchParts()[id], fits: benchParts()[id].for.indexOf(BENCH.weapon) >= 0 }))
@@ -36,6 +37,17 @@ function benchClick(mx, my) {
   if (inBox(mx, my, R.back)) {
     state = BENCH.from;
     sfx.toggle();
+    return;
+  }
+  if (inBox(mx, my, R.ammo)) {
+    const B = AR.mods.ammo[BENCH.weapon],
+      s = A.ws[BENCH.weapon],
+      max = aWbase(BENCH.weapon).reserve;
+    if (!B || A.scrap < B[1] || s.reserve >= max) return;
+    A.scrap -= B[1];
+    s.reserve = Math.min(max, s.reserve + B[0]);
+    sfx.pickup();
+    TL.ev('buyammo', { w: BENCH.weapon });
     return;
   }
   for (const r of R.ups)
@@ -178,14 +190,30 @@ function benchDraw() {
     ctx.strokeRect(r.x, r.y, r.w, r.h);
     ctx.fillStyle = ok ? '#fff' : '#778';
     ctx.font = '14px monospace';
-    ctx.fillText(U.name + ' Lv' + lv + '/' + U.max, r.x + 8, r.y + 18);
+    ctx.fillText(U.name + ' ' + lv + '/' + U.max, r.x + 8, r.y + 18);
     ctx.fillStyle = ok ? '#ffd24a' : '#667';
     ctx.font = '12px monospace';
     ctx.fillText(
-      c === null ? '已滿' : (U.step > 0 ? '+' : '') + Math.round(U.step * 100) + '% · ' + c + ' 零件',
+      c === null ? '已滿' : (U.step > 0 ? '+' : '') + Math.round(U.step * 100) + '% · ' + c + '零件',
       r.x + 8,
       r.y + 36,
     );
+  }
+  {
+    const B = AR.mods.ammo[k],
+      s = A.ws[k],
+      max = aWbase(k).reserve,
+      ok = B && A.scrap >= B[1] && s.reserve < max,
+      r = R.ammo;
+    rect(r.x, r.y, r.w, r.h, ok ? '#1c2840' : '#12161f');
+    ctx.strokeStyle = ok ? '#9cff7a' : '#334';
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = ok ? '#fff' : '#778';
+    ctx.font = '14px monospace';
+    ctx.fillText(B ? '買子彈 +' + B[0] : '子彈無限', r.x + 8, r.y + 18);
+    ctx.fillStyle = ok ? '#9cff7a' : '#667';
+    ctx.font = '12px monospace';
+    ctx.fillText(B ? (s.reserve >= max ? '已滿 ' : B[1] + '零件 · 有') + s.reserve + '/' + max : '', r.x + 8, r.y + 36);
   }
   // 右：背包
   ctx.fillStyle = '#9ab';

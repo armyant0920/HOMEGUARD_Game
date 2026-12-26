@@ -92,7 +92,17 @@ function act(policy, noise) {
     if (has('shotgun') && near.length >= 2) w = 'shotgun';
     else if (has('magnum') && L[0] && (L[0].kind === 'brute' || L[0].kind === 'boss' || L[0].kind === 'bloater')) w = 'magnum';
     else if (has('smg') && L.filter(m => m.kind === 'runner' || m.kind === 'crawler').length >= 2) w = 'smg';
-    if (L.filter(m => m.z > 0.7).length >= 2 && A.shoveCd <= 0) aShove();
+    {
+      // 被貼臉：先丟冰霜彈（丟在最近那隻腳下），沒有就丟閃光彈；血少就吃草藥
+      const close = L.filter(m => m.z > 0.7 && !(m.frozen > 0));
+      if (close.length >= 2 && A.frost > 0) {
+        const q = aPos(close[0]);
+        G.mouse = { x: q.x * 2, y: q.y * 2 };
+        aUseItem('frost');
+      } else if (close.length >= 2 && A.flash > 0) aUseItem('flash');
+      if (A.grab) aShove();
+      if (A.hearts <= A.maxHearts - AR.herb.heal && A.herb > 0) aUseItem('herb');
+    }
     const bw = L.find(m => m.kind === 'boss' && (m.st === 'b_wind' || m.st === 'b_roar' || m.st === 'b_stag'));
     if (bw) {
       w = has('shotgun') && bw.st === 'b_wind' ? 'shotgun' : has('magnum') ? 'magnum' : w;
@@ -154,6 +164,12 @@ function fitParts() {
 }
 /* 零件有剩（超過 keep）就升級槍：每次買目前最便宜的那一項 */
 function buyUps(keep) {
+  // 先把快沒子彈的槍補一補
+  for (const k of A.owned) {
+    const B = AR.mods.ammo[k],
+      s = A.ws[k];
+    while (B && s.reserve < aWbase(k).reserve * 0.6 && A.scrap >= B[1] + keep) ((A.scrap -= B[1]), (s.reserve += B[0]));
+  }
   for (let n = 0; n < 20; n++) {
     let best = null;
     for (const k of A.owned)

@@ -323,7 +323,7 @@ function openShop(nd) {
         return '買下' + aWbase(k).name + '。';
       },
     });
-  const pool = ['mag', 'reload', 'dmg', 'crit', 'shove'];
+  const pool = ['crit', 'part', 'molotov'];
   for (let i = 0; i < 2; i++) {
     const k = pool.splice((Math.random() * pool.length) | 0, 1)[0];
     items.push({

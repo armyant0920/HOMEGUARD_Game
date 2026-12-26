@@ -754,6 +754,9 @@ function arenaRender() {
       ax.moveTo(f.x, f.y);
       ax.lineTo(f.x1, f.y1);
       ax.stroke();
+    } else if (f.kind === 'flash') {
+      ax.fillStyle = 'rgba(255,255,240,' + (1 - k) * 0.85 + ')';
+      ax.fillRect(0, 0, LW, LH);
     } else if (f.kind === 'shove') {
       ax.strokeStyle = 'rgba(255,255,255,' + (1 - k) * 0.8 + ')';
       ax.lineWidth = 5 * (1 - k) + 1;
@@ -1005,6 +1008,22 @@ function aItemIcon(k, cx, cy) {
     R(-3, -9, 6, 5, '#a8aec0');
     R(3, -10, 6, 2, '#d8b050');
     R(-4, 0, 3, 3, '#9ad070');
+  } else if (k === 'flash') {
+    R(-5, -8, 10, 18, '#0b0a10');
+    R(-4, -7, 8, 16, '#c8ccd8');
+    R(-4, -2, 8, 4, '#fff6a0');
+    R(-2, -12, 4, 4, '#6a7084');
+  } else if (k === 'frost') {
+    R(-5, -8, 10, 18, '#0b0a10');
+    R(-4, -7, 8, 16, '#8ac8f0');
+    R(-4, -2, 8, 4, '#e8f6ff');
+    R(-2, -12, 4, 4, '#6a7084');
+  } else if (k === 'herb') {
+    R(-1, -2, 2, 12, '#3a7a30');
+    R(-8, -6, 7, 5, '#5aa848');
+    R(1, -10, 7, 5, '#6fcf50');
+    R(-6, 2, 5, 4, '#5aa848');
+    R(2, -1, 6, 4, '#4a9040');
   } else {
     R(-9, 2, 18, 10, '#0b0a10');
     R(-8, 3, 16, 8, '#3a3e4c');
@@ -1055,20 +1074,6 @@ function aDrawActionBar() {
       ctx.textAlign = 'right';
       ctx.fillText('×' + c.n, c.x + c.w - 3, c.y + 46);
       ctx.textAlign = 'left';
-    } else if (c.t === 'shove') {
-      const sk = 1 - A.shoveCd / A.shoveCdMax;
-      rect(c.x, c.y, c.w, c.h, '#0c0f18');
-      ctx.strokeStyle = sk >= 1 ? '#7fe0c0' : '#334';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(c.x, c.y, c.w, c.h);
-      ctx.font = '11px monospace';
-      ctx.fillStyle = '#9ab';
-      ctx.fillText('F/右鍵', c.x + 4, c.y + 13);
-      ctx.fillStyle = sk >= 1 ? '#cfe' : '#667';
-      ctx.font = '14px monospace';
-      ctx.fillText('推擊', c.x + 8, c.y + 32);
-      rect(c.x + 4, c.y + 40, c.w - 8, 5, '#1a1e2a');
-      rect(c.x + 4, c.y + 40, (c.w - 8) * sk, 5, sk >= 1 ? '#7fe0c0' : '#4a6a80');
     } else {
       rect(c.x, c.y, c.w, c.h, c.on ? '#16281c' : hov ? '#161a26' : '#0c0f18');
       ctx.strokeStyle = c.on ? '#9cff7a' : '#445';
@@ -1089,7 +1094,7 @@ function aDrawActionBar() {
   }
   // 正在拖的道具：跟著滑鼠，並標出會落在哪裡
   if (A.drag) {
-    if (m.y < PANEL_Y) {
+    if (m.y < PANEL_Y && A.drag.k !== 'flash' && A.drag.k !== 'herb') {
       const rr = A.drag.k === 'turret' ? 22 : A.drag.k === 'grenade' ? 56 : 44,
         gy = Math.max(m.y, FLOOR0 * 2 + 8);
       ctx.strokeStyle = '#ffd24a';

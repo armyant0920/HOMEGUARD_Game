@@ -97,6 +97,10 @@ function aNewRun(mode, hooks) {
     heat: 0,
     molotov: AR.molotov.start,
     grenade: AR.grenade.start,
+    flash: AR.flash.start,
+    frost: AR.frost.start,
+    herb: AR.herb.start,
+    lightT: 0, // 閃光彈把場景照亮還剩幾秒
     wmods: Object.fromEntries(AR.weaponOrder.map(k => [k, { barrel: null, mag: null, mech: null }])), // 每把槍裝的插件
     wup: Object.fromEntries(AR.weaponOrder.map(k => [k, { dmg: 0, mag: 0, reload: 0 }])), // 每把槍各自買的升級等級
     partsBag: [], // 還沒裝上去的插件
@@ -1345,23 +1349,54 @@ function aFire(burstShot) {
   TL.ev('shot', { w: key, hit: hits > 0 ? 1 : 0, crit: crit ? 1 : 0, kill: kills, n: hits });
   if (s.mag <= 0) aStartReload();
 }
+/* F／右鍵：被抓住時是掙脫（不花東西）；平常是丟閃光彈 */
 function aShove() {
-  if (A.phase !== 'wave' || (A.shoveCd > 0 && !A.grab)) return; // 被抓住時一定推得出去
+  if (A.phase !== 'wave') return;
   if (A.grab) {
     aText(240, 150, '掙脫！', '#7fe0c0', true);
     A.grab = null;
-  }
-  A.shoveCd = A.shoveCdMax;
-  sfx.melee();
-  A.shake = Math.max(A.shake, 0.6);
-  A.fx.push({ kind: 'shove', t: 0, life: 0.2 });
+    sfx.melee();
+    A.shake = Math.max(A.shake, 0.6);
+    TL.ev('melee', { n: 0 });
+  } else aUseItem('flash');
+}
+/* 閃光彈：全場的怪暈住，蓄力被打斷，爬牆的摔下來；黑暗的場景暫時被照亮 */
+function aFlash() {
+  if (A.phase !== 'wave' || A.flash <= 0) return;
+  A.flash--;
+  A.lightT = AR.flash.light;
+  A.fx.push({ kind: 'flash', t: 0, life: 0.5 });
+  sfx.crit();
+  A.shake = Math.max(A.shake, 0.5);
   let n = 0;
-  for (const m of aAlive())
-    if (m.z >= AR.shove.minZ && m.st !== 'ceil' && m.kind !== 'core') {
-      n++;
-      aHit(m, AR.shove.dmg, { w: 'shove', knock: AR.shove.knock * A.shoveMul, stun: AR.shove.stun, raw: true });
+  for (const m of aAlive()) {
+    if (m.kind === 'core' || m.st === 'enter') continue;
+    n++;
+    if (m.st === 'ceil' || m.st === 'wallup' || m.st === 'c_wind' || m.st === 'b_wind')
+      aHit(m, 0.5, { w: 'flash', stun: 1, knock: 0.4, raw: true });
+    if (m.kind !== 'boss' && !m.M.part) {
+      m.frozen = Math.max(m.frozen, AR.flash.t);
+      if (m.st === 'windup' || m.st === 'lwind' || m.st === 'spit') m.st = 'walk';
     }
-  TL.ev('melee', { n });
+  }
+  aText(240, 120, '閃光！', '#fff6c0', true);
+  TL.ev('throw', { k: 'flash', n });
+}
+function aThrowFrost() {
+  if (A.phase !== 'wave' || A.frost <= 0) return;
+  const mo = aMouse(),
+    g = aUnproj(mo.x, Math.max(mo.y, FLOOR0 + 4));
+  A.frost--;
+  aFreezeAt(g.u, g.z, AR.frost);
+  TL.ev('throw', { k: 'frost', u: +g.u.toFixed(2), z: +g.z.toFixed(2) });
+}
+function aHerb() {
+  if (A.phase !== 'wave' || A.herb <= 0 || A.hearts >= A.maxHearts) return;
+  A.herb--;
+  A.hearts = Math.min(A.maxHearts, A.hearts + AR.herb.heal);
+  aText(240, 150, '草藥 +' + AR.herb.heal + ' 心', '#9cff7a', true);
+  sfx.pickup();
+  TL.ev('herb', { hp: A.hearts });
 }
 function aThrow() {
   if (A.phase !== 'wave' || A.molotov <= 0) return;
@@ -1995,7 +2030,8 @@ function arenaUpdate(dt) {
   A.heat = Math.max(0, A.heat - dt * 0.9);
   A.fireCd = Math.max(0, A.fireCd - dt);
   A.shoveCd = Math.max(0, A.shoveCd - dt);
-  A.darkK += clamp(A.darkTarget - A.darkK, -dt * 0.8, dt * 0.8);
+  A.lightT = Math.max(0, A.lightT - dt);
+  A.darkK += clamp((A.lightT > 0 ? 0 : A.darkTarget) - A.darkK, -dt * (A.lightT > 0 ? 6 : 0.8), dt * 0.8);
   if (A.bannerT > 0) A.bannerT -= dt;
   if (A.comboT > 0) {
     A.comboT -= dt;
@@ -2068,7 +2104,7 @@ function aUpdParticles(dt) {
 /* 裝填（散彈是一發一發裝） */
 function aUpdReload(dt) {
   // 慢節奏規則：手槍快沒子彈時，慢慢摸出零星的子彈（不會打到完全沒得打）
-  const TR = A.rules && A.rules.trickle,
+  const TR = A.rules && A.rules.trickle && A.ws.pistol.reserve >= 0 && A.rules.trickle,
     ps = A.ws.pistol;
   if (TR && ps.reserve >= 0 && ps.reserve + ps.mag < TR.below) {
     A.trickleT += dt;
@@ -2488,10 +2524,10 @@ function aLoot(x, y) {
     opts = [];
   if (A.molotov < AR.molotov.max) opts.push(['molotov', L.molotov]);
   if (A.grenade < AR.grenade.max) opts.push(['grenade', L.grenade]);
+  for (const it of ['flash', 'frost', 'herb']) if (A[it] < AR[it].max) opts.push([it, L[it]]);
   if (A.kits < AR.deploy.max && !A.ui.noKits) opts.push(['turret', L.turret]);
   opts.push(['part', L.part]);
-  const lowAmmo = A.rules && A.ws.pistol.reserve >= 0 && A.ws.pistol.reserve < 24; // 子彈快沒了：補給更容易是彈藥
-  opts.push(['ammo', L.ammo * (lowAmmo ? 6 : 1)]);
+  opts.push(['ammo', L.ammo]);
   if (A.hearts < A.maxHearts) opts.push(['heal', L.heal]);
   aHook('lootOptions', opts);
   let tot = 0;
@@ -2510,6 +2546,9 @@ function aLoot(x, y) {
   else if (k === 'turret') {
     A.kits++;
     msg = '攜帶式砲塔 +1（C）';
+  } else if (k === 'flash' || k === 'frost' || k === 'herb') {
+    A[k]++;
+    msg = { flash: '閃光彈 +1（F）', frost: '冰霜彈 +1（B）', herb: '草藥 +1（N）' }[k];
   } else if (k === 'grenade') {
     A.grenade++;
     msg = '手榴彈 +1';
@@ -2661,8 +2700,8 @@ function aAfterClear() {
 }
 /* ---------------- 三選一 ---------------- */
 function aOfferPerks(then) {
-  const weps = ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0),
-    pool = ['ammo', 'crit', 'molotov', 'shove', 'part', 'part', 'scrap', 'scrap']; // 傷害、彈匣、裝填改成每把槍各自花零件升級
+  const weps = A.owned.length >= 3 ? [] : ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0), // 最多帶三把
+    pool = ['ammo', 'crit', 'molotov', 'part', 'scrap', 'scrap']; // 傷害、彈匣、裝填改成每把槍各自花零件升級
   if (!A.ui.noKits) pool.push('turret');
   if (!A.mod.holster && A.owned.length > 1) pool.push('holster');
   if (A.hearts < A.maxHearts) pool.push('heal', 'heal');
@@ -2753,6 +2792,9 @@ function aPanel() {
   const items = [
     ['molotov', 'G', A.molotov],
     ['grenade', 'V', A.grenade],
+    ['flash', 'F', A.flash],
+    ['frost', 'B', A.frost],
+    ['herb', 'N', A.herb],
   ];
   if (!A.ui.noKits) items.push(['turret', 'C', A.kits]);
   for (const [k, key, n] of items) {
@@ -2760,8 +2802,6 @@ function aPanel() {
     x += 44;
   }
   x += 6;
-  R.push({ t: 'shove', x, y: 484, w: 50, h: 50 });
-  x += 54;
   for (const c of aHook('panelChips') || []) {
     R.push(Object.assign({ t: 'chip', x, y: 484, w: 44, h: 50 }, c));
     x += 48;
@@ -2773,6 +2813,9 @@ function aUseItem(k) {
   if (k === 'molotov') aThrow();
   else if (k === 'grenade') aThrowGrenade();
   else if (k === 'turret') aDeployTurret();
+  else if (k === 'flash') aFlash();
+  else if (k === 'frost') aThrowFrost();
+  else if (k === 'herb') aHerb();
 }
 function arenaDown(button, mx, my) {
   if (A.phase === 'perk') {
@@ -2851,6 +2894,8 @@ function arenaKey(e) {
   } else if (k === 'g') aUseItem('molotov');
   else if (k === 'v') aUseItem('grenade');
   else if (k === 'c') aUseItem('turret');
+  else if (k === 'b') aUseItem('frost');
+  else if (k === 'n') aUseItem('herb');
   else if (k === 'q') {
     const i = A.owned.indexOf(A.weapon);
     aSwitch(A.owned[(i + 1) % A.owned.length]);

@@ -31,6 +31,10 @@ HG_DATA.arena={
   /* 攜帶式砲塔（C）：放在準心指的地上，自己射最近的怪。ammo 發打完就報廢；也會被怪打壞。start＝開局帶幾座 */
   deploy:{start:1,max:3,ammo:36,rate:0.55,dmg:3},
   /* 手榴彈（V）：丟到準心的位置，fuse 秒後爆炸。離自己太近也會被炸到 */
+  /* 閃光彈（F／右鍵）：全場的怪暈 t 秒，並把場景照亮 light 秒｜冰霜彈（B）：丟到準心，範圍內結冰 t 秒｜草藥（N）：回 heal 心 */
+  flash:{start:2,max:4,t:3,light:5},
+  frost:{start:0,max:3,ru:0.36,rz:0.28,t:3.5},
+  herb:{start:1,max:3,heal:2},
   grenade:{start:1,max:4,fuse:0.9,boom:{ru:0.36,rz:0.28,dmg:24}},
   /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
      green＝這些怪種流綠色的血 */
@@ -89,7 +93,7 @@ HG_DATA.arena={
      loot：掉落權重（molotov 汽油彈、ammo 備彈回滿、heal 回 1 心〔受傷時才會出〕、scrap 零件）；dropKinds＝這些怪死掉必掉 */
   bird:{every:[9,15],speed:[150,210],r:13,ratChance:0.4,ratSpeed:[70,110]},   // ratChance＝這次出來的是沿牆腳跑的老鼠（不是烏鴉）的機率
   breaks:{chance:0.5},
-  loot:{molotov:50,grenade:28,turret:9,part:7,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
+  loot:{molotov:50,grenade:28,flash:30,frost:18,herb:14,turret:9,part:4,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
   /* 不是清光怪的過關條件：怪會無限來（endless），達成目標後剩下的怪會退走。
      survive 撐過 time 秒｜breakout 打爛封住出口的木板｜hunt 殺掉首領（leader：依深度選的怪種與血量倍率） */
   /* pulse＝突圍時怪一陣一陣來：surge 秒湧入、lull 秒空檔（空檔時不出怪，讓你打木板） */
@@ -139,12 +143,12 @@ HG_DATA.arena={
      limbs.knock[武器]＝擊退倍率
      lurk＝潛伏者（這些怪種）：先躲到掩體後面再撲出來；被打到剩 lurkFlee 血以下而且硬直過，就逃出去，lurkBack 秒後從別的入口回來，最多逃 lurkRetreats 次 */
   heavy:{
-    scale:[1.05,3.6],maxAlive:5,hpMul:4,dropChance:0.22,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
+    scale:[1.05,3.6],maxAlive:5,hpMul:4,dropChance:0.16,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
     hp:{runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
-    refill:0.25,lootAmmo:0.35,
-    trickle:{below:16,every:1.6},   // 手槍備彈低於 below 時，每 every 秒從口袋裡摸出 1 發：永遠不會完全沒子彈可打
+    refill:0.1,lootAmmo:0.2,
+    // 手槍子彈無限（但最弱）；其他槍的子彈很少，要省著用、或花零件買
     startWeapons:['pistol','shotgun'],
-    weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,reserve:80,crit:2.2},shotgun:{reserve:30,dmg:4.4,nearZ:[0.18,0.62]},smg:{reserve:144,dmg:2.7},magnum:{reserve:18}},
+    weapons:{pistol:{rate:0.34,dmg:3.4,mag:8,crit:2.2},shotgun:{reserve:30,dmg:4.4,nearZ:[0.18,0.62]},smg:{reserve:144,dmg:2.7},magnum:{reserve:18}},
     limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.35,armBreak:0.25,maimDmg:0.5,legKinds:['shambler'],   // maimDmg＝手廢了之後的傷害倍率；legKinds＝哪些怪的腿可以打斷（斷了改用爬的，有專屬造型）
       
       poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.4,near:1.8},turret:{torso:0.3}},
@@ -170,7 +174,9 @@ HG_DATA.arena={
     /* 每把槍各自花零件升級（在改裝畫面）。step＝每級的變化（reload 是負的＝變快）｜max 最高幾級｜cost＝[第一級的價錢, 每級乘多少]，每把槍每一項分開算 */
     upgrades:{dmg:{name:'傷害',step:0.15,max:5},mag:{name:'彈匣',step:0.25,max:4},reload:{name:'裝填',step:-0.12,max:4}},
     cost:[5,1.6],
-    drop:0.4,price:10,sell:4,   // sell＝多的插件拆掉換幾個零件
+    drop:0.25,price:10,sell:4,
+    /* 買子彈：[一次買幾發, 幾個零件]。手槍不用買 */
+    ammo:{shotgun:[6,3],smg:[36,3],magnum:[6,4]},   // sell＝多的插件拆掉換幾個零件
     parts:{
       long   :{name:'長槍管',slot:'barrel',for:['pistol','smg','magnum'],desc:'傷害 +25%',fx:{dmg:1.25}},
       rifled :{name:'穿甲膛線',slot:'barrel',for:['pistol','smg','magnum'],desc:'多貫穿 1 個目標',fx:{pierce:1}},

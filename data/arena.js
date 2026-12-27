@@ -26,6 +26,7 @@ HG_DATA.arena={
   /* 投擲物：傷害跟著怪的血量一起變強（難度的血量倍率 ^ throwPow，再乘上關卡與波次的血量倍率）；
      丟得越近範圍越大：範圍 × near[0]（最遠）到 near[1]（最近） */
   throwables:{throwPow:0.8,near:[0.8,1.3]},
+  selfBoom:['grenade','barrel','lamp'],   // 這些爆炸炸到自己時不會致命（最多剩半顆心）
   openTime:1.3,   // 物資箱：準心指著它按住 E 幾秒打開（開的時候不能開槍）
   /* 酸液（膨脹者炸完留下的）：dps 每秒傷害（對怪會跟著血量成長）｜nearZ 落在這麼近的地方你也會被腐蝕｜hurtEvery 每幾秒扣 hurt 心 */
   acid:{dps:1.6,nearZ:0.7,hurtEvery:1.4,hurt:0.5},

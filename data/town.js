@@ -7,6 +7,7 @@
      最終地點（kind:'final'）：隨時可以去，去了就是最終關卡（最高難度＋關底 BOSS，每局隨機一種）。回合用完也只能去這裡。
    depth＝戰鬥地點第 1 級的難度、每升一級加多少、上限｜turnDepth＝每過一個回合全鎮再加多少｜finalDepth＝最終關卡的難度
    clinic：heal＝包紮回幾心（免費）｜maxHp＝[心的上限 +1 要幾個零件]
+   x, y＝地點在地圖上的位置（建築的畫法在 js/town_map.js 的 TOWN_BLD）
    events：路上的突發狀況，chance＝前往戰鬥地點時遇到的機率（每種一局最多一次） */
 window.HG_DATA = window.HG_DATA || {};
 window.HG_DATA.town = {
@@ -15,28 +16,28 @@ window.HG_DATA.town = {
   clinic:{heal:4,maxHp:18},
   events:{chance:0.3},
   places:{
-    shop    :{name:'五金行',  x:150,y:150,kind:'shop', note:'插件、消耗品（每次進不同的貨）'},
-    guns    :{name:'槍械行',  x:150,y:260,kind:'guns', note:'槍、子彈、插件'},
-    clinic  :{name:'診所',    x:150,y:370,kind:'clinic',note:'包紮；強心針'},
-    store   :{name:'便利商店',x:400,y:120,kind:'fight',stage:'store',levels:[
+    shop    :{name:'五金行',  x:130,y:206,kind:'shop', note:'插件、消耗品（每次進不同的貨）'},
+    guns    :{name:'槍械行',  x:356,y:206,kind:'guns', note:'槍、子彈、插件'},
+    clinic  :{name:'診所',    x:130,y:336,kind:'clinic',note:'包紮；強心針'},
+    store   :{name:'便利商店',x:350,y:112,kind:'fight',stage:'store',levels:[
       {enc:'defend',reward:{scrap:14,herb:1}},
       {enc:'defend',variant:'survive',reward:{scrap:20,herb:2}},
       {enc:'elite',reward:{scrap:26,herb:2,maxHp:1}}]},
-    gas     :{name:'加油站',  x:400,y:210,kind:'fight',stage:'gas',levels:[
+    gas     :{name:'加油站',  x:570,y:336,kind:'fight',stage:'gas',levels:[
       {enc:'defend',reward:{scrap:14,molotov:2}},
       {enc:'defend',variant:'survive',reward:{scrap:20,molotov:2,grenade:1}},
       {enc:'elite',reward:{scrap:26,molotov:3,grenade:2,part:1}},
       {enc:'boss',boss:'nest',reward:{scrap:40,part:2,grenade:2}}]},
-    police  :{name:'警察局',  x:400,y:300,kind:'fight',stage:'basement',levels:[
+    police  :{name:'警察局',  x:570,y:206,kind:'fight',stage:'basement',levels:[
       {enc:'search',reward:{scrap:14,flash:1,ammo:1}},
       {enc:'elite',variant:'hunt',reward:{scrap:20,flash:2,ammo:2,part:1}},
       {enc:'elite',reward:{scrap:28,ammo:3,part:2}},
       {enc:'boss',boss:'maw',reward:{scrap:40,part:2,ammo:3}}]},
-    truck   :{name:'軍用卡車',x:400,y:390,kind:'fight',stage:'warehouse',levels:[
+    truck   :{name:'軍用卡車',x:356,y:336,kind:'fight',stage:'warehouse',levels:[
       {enc:'search',variant:'breakout',reward:{scrap:14,ammo:2}},
       {enc:'defend',reward:{scrap:20,ammo:2,frost:1}},
       {enc:'elite',reward:{scrap:28,ammo:3,frost:2,part:1}},
       {enc:'boss',boss:'hive',reward:{scrap:40,part:2,frost:2}}]},
-    final   :{name:'火車站',  x:760,y:255,kind:'final',stage:'subway'},
+    final   :{name:'火車站',  x:790,y:206,kind:'final',stage:'subway'},
   },
 };

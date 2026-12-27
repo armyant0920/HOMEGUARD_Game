@@ -809,7 +809,13 @@ function aBoomAt(u, z, B, by, src) {
     if (!q.dead && q !== src && Math.abs(q.u - u) <= B.ru && Math.abs(q.z - z) <= B.rz) aHitProp(q, B.dmg * (B.propMul || 1), by);
   if (B.fire) A.fires.push({ u, z, t: B.fire });
   if (B.acid) A.fires.push({ u, z, t: B.acid, acid: true, hurtT: 0.6 }); // 一灘酸液
-  if (z >= AR.atkZ - 0.12) aPlayerHurt(1, by);
+  if (z >= AR.atkZ - 0.12) {
+    // 炸到自己：自己引爆的東西（手榴彈、油桶、吊燈）不會要你的命，最多剩半顆心
+    const own = AR.selfBoom.indexOf(by) >= 0,
+      n = own ? Math.min(1, A.hearts - 0.5) : 1;
+    if (own) aText(240, 150, '太近了，炸到自己！', '#ff8070', true);
+    if (n > 0) aPlayerHurt(n, by);
+  }
 }
 function aBoom(m) {
   const p = aProj(m.u, m.z);

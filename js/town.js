@@ -42,6 +42,7 @@ function townStart() {
     boss: aPick(TOWN.finals),
     seen: {},
     modal: null,
+    at: null, // 現在在哪個地點（null＝剛進鎮）
     log: '每回合去一個地點。先打幾場賺零件，到槍械行買槍、到五金行買東西，準備好了再去火車站。',
   };
   TL.start('town', { boss: G.town.boss });
@@ -89,10 +90,25 @@ function townAsk(title, text, opts) {
   state = 'town';
 }
 /* 去一個地點（花一個回合；最終地點不用） */
-function townGo(id) {
+function townGo(id, sure) {
   const T = G.town,
     P = TOWN.places[id];
   if (T.modal) return;
+  if (P.kind === 'final' && !sure) {
+    // 關底沒有回頭路：先問一次
+    const guns = A.arsenal.length;
+    return townAsk(
+      '前往' + P.name + '？',
+      '這是最終關卡：最高難度，關底是' +
+        TOWN_BOSS[T.boss] +
+        '。進去就不能回來了。' +
+        (T.turns > 0 ? '你還有 ' + T.turns + ' 個回合可以準備' + (guns < 2 ? '，而且身上只有手槍。' : '。') : ''),
+      [
+        { label: '出發', sub: '槍 ' + guns + ' 把 · ' + A.hearts + '/' + A.maxHearts + ' 心', act: () => townGo(id, true) },
+        { label: '再準備一下', sub: '', act: () => {} },
+      ],
+    );
+  }
   if (P.kind !== 'final') {
     if (T.turns <= 0) {
       T.log = '回合用完了，只能去' + TOWN.places.final.name + '。';
@@ -100,6 +116,7 @@ function townGo(id) {
     }
     T.turns--;
   }
+  T.at = id;
   sfx.wave();
   TL.ev('node', { type: P.kind, loc: id, lv: townLv(id) + 1, turns: T.turns });
   if (P.kind === 'fight' && townRoadEvent(id)) return;
@@ -240,7 +257,8 @@ function townFinish(id) {
   state = 'town';
 }
 function townNodeAt(mx, my) {
-  for (const id in TOWN.places) if (Math.hypot(mx - TOWN.places[id].x, my - TOWN.places[id].y) < 34) return id;
+  for (const id in TOWN.places)
+    if (Math.abs(mx - TOWN.places[id].x) < 52 && my > TOWN.places[id].y - 44 && my < TOWN.places[id].y + 58) return id;
   return null;
 }
 /* 選擇框裡每個選項的位置 */
@@ -296,46 +314,87 @@ function townDraw() {
     640,
     54,
   );
-  ctx.fillStyle = '#556';
-  ctx.font = '13px monospace';
-  ctx.fillText('不用打（可以一去再去）', 70, 100);
-  ctx.fillText('要打一場（每去一次升一級）', 330, 80);
-  ctx.fillText('準備好了再來', 715, 200);
+  // 地圖：底圖＋每個地點的名牌
+  const KC = { shop: '#5ad0a0', guns: '#5ad0a0', clinic: '#6ab0ff', fight: '#ffb040', final: '#ff4050' },
+    at = T.at ? TOWN.places[T.at] : { x: 40, y: 270 }, // 你現在在哪（開局在鎮的西邊）
+    me = { x: at.x - (T.at ? 58 : 0), y: at.y + 22 };
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(townMapGet(), 0, 34, 480, 204, 0, 68, 960, 408);
+  const fog = ctx.createRadialGradient(480, 272, 200, 480, 272, 560);
+  fog.addColorStop(0, 'rgba(6,8,14,0)');
+  fog.addColorStop(1, 'rgba(6,8,14,0.85)');
+  ctx.fillStyle = fog;
+  ctx.fillRect(0, 68, W, 408);
+  if (hov && (TOWN.places[hov].kind === 'final' || T.turns > 0)) {
+    // 要走的路：一串腳印
+    const P = TOWN.places[hov],
+      n = Math.floor(Math.hypot(P.x - me.x, P.y - me.y) / 14);
+    for (let i = 1; i < n; i++)
+      rect(
+        me.x + ((P.x - me.x) * i) / n - 2,
+        me.y + ((P.y - me.y) * i) / n - 2,
+        4,
+        4,
+        (i + Math.floor((performance.now() / 1000) * 6)) % 3 ? '#8a8a70' : '#ffe08a',
+      );
+  }
   for (const id in TOWN.places) {
     const P = TOWN.places[id],
       fight = P.kind === 'fight',
       fin = P.kind === 'final',
       can = fin || T.turns > 0,
-      lv = townLv(id),
       L = fight ? townLevel(id) : null,
-      col = fin ? '#c03040' : fight ? '#8a6a3a' : P.kind === 'clinic' ? '#3a6a9a' : '#3a8a6a',
-      r = fin ? 34 : 26;
-    ctx.fillStyle = can ? col : '#1a1e28';
-    ctx.beginPath();
-    ctx.arc(P.x, P.y, r, 0, 6.28);
-    ctx.fill();
-    ctx.strokeStyle = hov === id && can ? '#fff' : can ? '#ffd24a' : '#333a4a';
-    ctx.lineWidth = hov === id && can ? 4 : 2;
-    ctx.stroke();
+      col = can ? KC[P.kind] : '#445',
+      h = hov === id && can,
+      tw = Math.max(64, P.name.length * 16 + 18);
+    if (!can) rect(P.x - 50, P.y - 34, 100, 66, 'rgba(6,8,14,0.6)');
+    if (h) {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -(performance.now() / 1000) * 20;
+      ctx.strokeRect(P.x - (fin ? 82 : 50), P.y - (fin ? 54 : 34), fin ? 186 : 100, fin ? 96 : 68);
+      ctx.setLineDash([]);
+    }
+    rect(P.x - tw / 2, P.y + 34, tw, 22, h ? '#1c2438' : 'rgba(8,10,16,0.9)');
+    ctx.strokeStyle = col;
+    ctx.lineWidth = h ? 3 : 2;
+    ctx.strokeRect(P.x - tw / 2, P.y + 34, tw, 22);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#fff';
     ctx.font = 'bold 15px monospace';
-    ctx.fillText(fin ? '出口' : fight ? 'Lv' + (lv + 1) : P.kind === 'clinic' ? '醫' : '店', P.x, P.y + 5);
+    ctx.fillStyle = can ? '#fff' : '#778';
+    ctx.fillText(P.name, P.x, P.y + 50);
+    if (fight || fin) {
+      // 等級牌：BOSS 那一級是紅的
+      const red = fin || L.boss,
+        s = fin ? '關底' : 'Lv' + (townLv(id) + 1) + (L.boss ? ' 王' : '');
+      rect(P.x + 22, P.y - 40, s.length * 9 + 14, 18, red ? '#a01828' : '#7a5a20');
+      ctx.strokeStyle = red ? '#ff8090' : '#ffd24a';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(P.x + 22, P.y - 40, s.length * 9 + 14, 18);
+      ctx.font = 'bold 12px monospace';
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'left';
+      ctx.fillText(s, P.x + 29, P.y - 27);
+    }
     ctx.textAlign = 'left';
-    ctx.font = '15px monospace';
-    ctx.fillStyle = can ? '#dde' : '#667';
-    ctx.fillText(P.name, P.x + r + 10, P.y - 4);
-    ctx.font = '12px monospace';
-    ctx.fillStyle = fin ? '#ff8090' : fight && L.boss ? '#ff8090' : '#9cff7a';
-    ctx.fillText(
-      fin
-        ? '關底 BOSS：' + TOWN_BOSS[T.boss]
-        : fight
-          ? (L.boss ? 'BOSS ' + TOWN_BOSS[L.boss] + '｜' : '') + townRewardText(L.reward)
-          : P.note,
-      P.x + r + 10,
-      P.y + 14,
-    );
+  }
+  // 你：一個小人
+  const bob = Math.floor((performance.now() / 1000) * 3) % 2;
+  rect(me.x - 5, me.y - 15 - bob, 10, 16, '#06070b');
+  rect(me.x - 3, me.y - 13 - bob, 6, 5, '#e8c8a0');
+  rect(me.x - 4, me.y - 8 - bob, 8, 8, '#3a6aa8');
+  rect(me.x - 4, me.y, 3, 3, '#06070b');
+  rect(me.x + 1, me.y, 3, 3, '#06070b');
+  ctx.font = '12px monospace';
+  for (const [k, s, x] of [
+    ['shop', '不用打，可以一去再去', 24],
+    ['fight', '要打一場，每去一次升一級', 214],
+    ['final', '關底，隨時可以去', 428],
+  ]) {
+    rect(x, 456, 10, 10, KC[k]);
+    ctx.fillStyle = '#9ab';
+    ctx.fillText(s, x + 16, 466);
   }
   // 下方：說明
   rect(24, H - 60, 600, 44, '#101522');

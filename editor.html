@@ -76,7 +76,7 @@
     <h3>調色盤 <small>（1 描邊｜2–4 身體暗/中/亮｜5–7 特色部位｜8 口腔｜9 牙｜10–11 眼｜12 血｜13–15 背光側肢體）</small></h3><div id="lookPal" class="row"></div>
     <h3>身體比例</h3><div id="lookSpec"></div>
   </div>
-  <div class="col right"><h3>說明</h3><p class="dim">怪物造型是程式依「身體比例」和「調色盤」逐像素畫出來的。改數值會立刻重畫所有動作。存下來後，群戰、撤離路線、守家模式都會用新的造型。</p>
+  <div class="col right"><h3 id="lookName">怪物圖鑑</h3><div id="lookInfo" style="line-height:1.6;margin-bottom:12px"></div><h3>說明</h3><p class="dim">怪物造型是程式依「身體比例」和「調色盤」逐像素畫出來的。改數值會立刻重畫所有動作。存下來後，群戰、撤離路線、守家模式都會用新的造型。</p>
     <div class="row"><button id="lookExport">匯出造型改動</button><button id="lookImport">匯入</button><button id="lookCopy">複製給其他 AI</button></div></div>
 </div>
 <div class="page" id="p-stage">
@@ -98,6 +98,7 @@
 <input id="file" type="file" accept=".json,application/json,.txt" hidden>
 
 <script src="data/route.js"></script>
+<script src="data/town.js"></script>
 <script src="data/arena.js"></script><script src="data/house.js"></script><script src="data/sounds.js"></script><script src="data/music.js"></script>
 <script>window.HG_DEFAULTS=JSON.parse(JSON.stringify(HG_DATA,(k,v)=>typeof v==='function'?undefined:v));</script>
 <script src="js/content.js"></script><script src="js/core.js"></script><script src="js/audio.js"></script><script src="js/music.js"></script>
@@ -206,7 +207,26 @@ let lookKind='shambler',look=PX.loadLook()||{pal:{},spec:{}},lookT=0;look.pal=lo
 const hexOf=c=>c?'#'+c.map(v=>('0'+v.toString(16)).slice(-2)).join(''):null;
 function lookRebuild(){PX.buildMonsters(look);}
 function lookFrames(){const k=lookKind==='hive'?'tentacle':lookKind,S=ASPR[k],an=$('lookAnim').value;return S[an]||S.walk;}
-function lookRefresh(){
+/* 怪物圖鑑：每隻怪是什麼、怎麼對付 */
+const LOOK_NOTES={
+  shambler:['基本的雜兵','慢慢走過來咬人。一般難度下打腳可以打斷腿（改用爬的、慢很多），打舉起的手可以廢掉牠的攻擊力。','爆頭最省子彈。'],
+  runner:['衝得很快的潛伏者','靠近後會撲上來。被打痛了會逃走，過一陣子從別的方向回來。','撲過來的瞬間打中牠有三倍傷害（迎擊）。衝鋒槍的緩速很有效。'],
+  spitter:['遠程','停在遠處吐酸液，酸液飛過來的途中可以打下來。','先殺；或在牠張嘴時打斷。'],
+  bloater:['會爆炸','死掉時爆炸，炸到旁邊的怪和你。偏好走門。','在遠處、怪堆裡打爆牠。'],
+  brute:['重型','血厚、偏好走門。會蓄力衝鋒（蓄力時打牠可以打斷），在遠處會丟石塊（可以打下來）。平常頭有甲，只有張嘴時能爆頭。','麥格農對牠有額外傷害。'],
+  sniper:['躲在掩體後面的遠程','躲在掩體後，探頭射骨刺（可以打下來）。','等牠探頭；或用貫穿的武器、爆炸、把掩體打爛。'],
+  wrecker:['專拆工事','先去拆最近的沙包、砲塔、掩體，拆光了才來找你。','牠忙著拆東西時是最好打的時候。'],
+  necro:['獵殺目標（小 BOSS）','站在遠處，舉手把地上的屍體叫起來。受傷到三分之一就逃出去，幾秒後回來。','牠舉手時集火可以打斷；用火燒掉屍體牠就沒得叫。'],
+  crawler:['矮小、成群','只從通風口進來，貼著地爬，一口只扣半顆心。怕光：幾乎不走亮著燈的入口。','散彈槍或範圍傷害。'],
+  climber:['爬牆','從窗戶進來後爬上牆和天花板，再跳下來。怕光。','在牆上打中牠會摔下來。'],
+  boss:['BOSS · 巨口','蓄力重砸（蓄力時累積足夠傷害可以打斷）、咆哮時體內的核心露出來。','咆哮時射發光的核心（三倍傷害）；麥格農有額外傷害。'],
+  nest:['BOSS · 蟲巢','不會動。身邊維持一群飛蟲，飛蟲會擠到準心前擋子彈，並輪流俯衝咬人（半顆心，可以打下來）。','用貫穿（麥格農）、散彈或爆炸才打得到本體；中間的裂口是弱點。'],
+  hive:['BOSS · 巢母','整個房間都是牠的身體：觸手、尖刺、一顆眼睛，共用一條血。眼睛平常閉著幾乎打不動。','打斷幾次觸手的攻擊後眼睛會睜開，那時集火眼睛。'],
+};
+function lookInfo(){const k=lookKind,M=HG_DATA.arena.monsters[k==='hive'?'core':k]||{},N=LOOK_NOTES[k]||['','',''];
+  $('lookName').textContent='怪物圖鑑 · '+LOOK_KINDS.find(x=>x[0]===k)[1];
+  $('lookInfo').innerHTML='<b style="color:#ffd24a">'+N[0]+'</b><br>'+(k==='hive'?'':'血 '+M.hp+'　速度 '+M.spd+'　傷害 '+M.dmg+' 心<br>')+'<span style="color:#cde">'+N[1]+'</span><br><span style="color:#9cff7a">對付：'+N[2]+'</span><br><small class="dim">數值在「數值」分頁的「群戰 · 怪物」可以改；一般難度另有倍率。</small>';}
+function lookRefresh(){lookInfo();
   listOf($('lookList'),{'怪物':LOOK_KINDS.map(k=>({id:k[0],name:k[1],sub:k[0]}))},lookKind,id=>!!(look.pal[id]||look.spec[id]),id=>{lookKind=id;lookRefresh();});
   $('lookTitle').textContent=LOOK_KINDS.find(k=>k[0]===lookKind)[1]+(look.pal[lookKind]||look.spec[lookKind]?' ● 已修改':'');
   const S=ASPR[lookKind==='hive'?'tentacle':lookKind],sel=$('lookAnim'),was=sel.value;sel.innerHTML=Object.keys(S).map(a=>'<option>'+a+'</option>').join('');if(S[was])sel.value=was;

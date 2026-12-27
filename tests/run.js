@@ -58,6 +58,7 @@ const SUITES = {
       [0, 'house'],
       [1, 'route'],
       [2, 'arena'],
+      [3, 'town'],
     ]) {
       const chip = await p.evaluate(i => titleChips()[i], i);
       await p.mouse.click(chip.x + chip.w / 2, 317);
@@ -66,7 +67,7 @@ const SUITES = {
       const s = await p.evaluate(() => ({ state, mode: G.mode }));
       report(
         'smoke: ' + mode + ' 能開始',
-        s.mode === mode && (s.state === 'arena' || s.state === 'map' || s.state === 'hday'),
+        s.mode === mode && (s.state === 'arena' || s.state === 'map' || s.state === 'hday' || s.state === 'town'),
         JSON.stringify(s),
       );
       if (s.state === 'map') {

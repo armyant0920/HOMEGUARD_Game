@@ -160,26 +160,15 @@ function genWaves(d, type, stageId) {
   }
   return waves;
 }
-function enterNode(nd) {
-  const M = G.map;
-  M.at = { row: nd.row, col: nd.col };
-  TL.ev('node', { type: nd.type, loc: nd.loc, row: nd.row });
-  if (nd.type === 'camp') {
-    openCamp(nd);
-    return;
-  }
-  if (nd.type === 'shop') {
-    openShop(nd);
-    return;
-  }
-  const d = nd.row + 1;
+/* 把一個節點變成一場遭遇的設定（波次、目標、難度）。d＝深度（越大越難）。撤離路線與逃離小鎮共用 */
+function routeEnc(nd, d, bossKind) {
   let waves,
     type = nd.type === 'repair' ? 'guard' : nd.type;
   if (nd.type === 'boss') {
-    const B = ROUTE.bosses[M.bossKind];
+    const B = ROUTE.bosses[bossKind];
     waves = [
       genWaves(d, 'search', nd.loc)[0],
-      { hive: AR.hiveWave, nest: AR.nestWave }[M.bossKind] || AR.waves[AR.waves.length - 1],
+      { hive: AR.hiveWave, nest: AR.nestWave }[bossKind] || AR.waves[AR.waves.length - 1],
     ];
     waves[0].name = '前哨';
   } else waves = genWaves(d, nd.type, nd.loc);
@@ -192,7 +181,6 @@ function enterNode(nd) {
     depth: d,
     elite: nd.type === 'elite',
     final: nd.type === 'boss',
-    onClear: () => finishNode(nd),
   };
   if (nd.variant && nd.variant !== 'waves' && nd.variant !== 'crates') {
     // 不用清光怪的目標：一波無限出怪
@@ -219,8 +207,24 @@ function enterNode(nd) {
     };
     if (nd.variant === 'survive') enc.time = GL.survive.time[0] + GL.survive.time[1] * d;
   }
-  enc.hpMul = 1 + nd.row * 0.08; // 越深的節點怪越硬
-  enc.twists = nd.row >= 3 && nd.type !== 'boss' ? AR.twists.chance.route : 0;
+  enc.hpMul = 1 + (d - 1) * 0.08; // 越深的節點怪越硬
+  enc.twists = d >= 4 && nd.type !== 'boss' ? AR.twists.chance.route : 0;
+  return enc;
+}
+function enterNode(nd) {
+  const M = G.map;
+  M.at = { row: nd.row, col: nd.col };
+  TL.ev('node', { type: nd.type, loc: nd.loc, row: nd.row });
+  if (nd.type === 'camp') {
+    openCamp(nd);
+    return;
+  }
+  if (nd.type === 'shop') {
+    openShop(nd);
+    return;
+  }
+  const enc = routeEnc(nd, nd.row + 1, M.bossKind);
+  enc.onClear = () => finishNode(nd);
   aBegin(enc);
 }
 /* 遭遇結束：發獎勵 → 三選一 → 回地圖 */

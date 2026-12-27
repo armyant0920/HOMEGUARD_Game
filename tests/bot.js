@@ -244,6 +244,15 @@ function runRoute(noise, react) {
       enterNode(nd);
       continue;
     }
+    if (state === 'shop') {
+      // 商店：買得起的隨便買兩樣就走
+      for (let n = 0; n < 2; n++) {
+        const c = shopRects().cards.find(c => !c.gone && A.scrap >= c.price);
+        if (c) shopClick(c.x + 5, c.y + 5);
+      }
+      state = SHOP.from;
+      continue;
+    }
     if (state === 'menu') {
       const its = G.menu.items;
       if (its[its.length - 1].leave) {

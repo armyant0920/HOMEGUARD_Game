@@ -145,7 +145,7 @@ HG_DATA.arena={
   nest:{size:0.8,z:0.2,keep:[8,13],hatch:0.5,dive:[2.2,0.9],diveDur:1.3,bugDmg:0.5,guard:70},
   /* 喚屍者（獵殺目標）：站在遠處（holdZ）不靠近。每 every 秒舉手施法 cast 秒，把最多 raise 具屍體叫起來（血量 hpFrac）；
      沒有屍體就叫 summon。施法時打掉牠 breakDmg 的血可以打斷。每損失 fleeAt 比例的血就逃出去，過 back 秒從門回來。 */
-  necro:{holdZ:0.24,every:6,cast:1.8,raise:2,hpFrac:0.6,breakDmg:8,fleeAt:0.34,back:[5,8],summon:{kind:'crawler',n:2}},
+  necro:{holdZ:0.24,every:6,cast:1.8,raise:2,hpFrac:0.6,breakDmg:8,fleeAt:0.34,maxFlee:2,back:[5,8],summon:{kind:'crawler',n:2}},
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
   /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。

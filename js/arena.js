@@ -2586,7 +2586,8 @@ function aNecro(m, dt) {
     return;
   }
   m.anim += dt * 1.2;
-  if (m.hp <= m.fleeHp && m.st !== 'retreat') {
+  if (m.hp <= m.fleeHp && m.st !== 'retreat' && (m.flees || 0) < N.maxFlee) {
+    m.flees = (m.flees || 0) + 1; // 最多逃幾次，之後就死戰到底
     m.st = 'retreat';
     aText(q.x, q.y - m.M.h * q.s - 12, '牠要逃了 — 追著打！', '#ffd24a', true);
   }

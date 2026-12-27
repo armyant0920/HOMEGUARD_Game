@@ -59,7 +59,7 @@ const HOUSE_HOOKS = {
   },
   worldItems(list) {
     const sv = HS.rooms[HS.cur].sv;
-    if (!sv.dead) list.push({ k: sv.z, draw: () => hSvDraw(sv) });
+    if (!sv.dead && A.phase !== 'place') list.push({ k: sv.z, draw: () => hSvDraw(sv) }); // 佈置工事的預覽不畫同伴，免得擋住
   },
   panelChips: () => housePanelChips(),
   // 巨口咆哮：把這個方向的燈震滅（要自己再打開）
@@ -151,7 +151,8 @@ function houseStart() {
         get sv() {
           return hSvIn(i); // 現在在這個方向的同伴，沒有就是 SV_NOBODY（js/survivor.js）
         },
-        sandbags: [], // 堆了沙包的格子（0 左、1 中、2 右）
+        forts: [], // 擺在這個方向的工事 [{k 種類, u 橫向, z 遠近}]；油桶只用一晚
+        turAt: null, // 砲塔擺在哪（null＝預設位置）
         locker: false,
         turProp: null, // 今晚房間裡的那座砲塔
         barrels: 0,
@@ -217,35 +218,41 @@ const hDev = k => HS.dev[k] && hGrid(); // 設備有沒有在運作
 const hPerkCost = () => Math.round(AR_H.day.perk * Math.pow(AR_H.day.perkGrow, HS.perksBought)); // 工坊的強化越買越貴
 const hAlive = () => HS.team.filter(c => !c.dead).length;
 /* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
-function hMkStore(room) {
+function hMkStore(room, preview) {
   const store = aRoomNew(room.stage);
-  for (let k = 0; k < room.barrels; k++) store.props.push(aMkProp('barrel', rand(-0.65, 0.65), rand(0.38, 0.62)));
-  room.barrels = 0;
   for (const f of AR_H.rooms[room.i].fixtures || []) store.props.push(aMkProp(f[0], f[1], f[2])); // 這個方向每晚都有的東西
-  // 門一律先關著：對外的門跟著它的耐久開關，房門只有 BOSS 會撞開
-  // 室內工事：沙包、躲藏櫃、砲塔
-  const F = AR_H.forts;
-  for (const lane of room.sandbags) {
-    const p = aMkProp('sandbag', F.sandbagLanes[lane], F.sandbagZ);
-    p.lane = lane;
+  // 你擺的工事：沙包、躲藏櫃、油桶（油桶只用一晚）、砲塔
+  for (const f of room.forts) {
+    const p = aMkProp(f.k, f.u, f.z);
+    p.fort = f;
     store.props.push(p);
   }
-  if (room.locker) store.props.push(aMkProp('locker', F.lockerAt[0], F.lockerAt[1]));
+  if (!preview) room.forts = room.forts.filter(f => f.k !== 'barrel');
   room.turProp = null;
   if (room.turret > 0 && room.turHp > 0) hPlaceTurret(room, store.props);
   return store;
 }
 function hPlaceTurret(room, props) {
-  const F = AR_H.forts;
-  room.turProp = aMkProp('turret', F.turretAt[0], F.turretAt[1]);
+  const at = room.turAt || AR_H.forts.turretAt;
+  room.turProp = aMkProp('turret', at[0], at[1]);
   props.push(room.turProp);
+}
+/* 這個方向某一種工事有幾個 */
+const hFortN = (r, k) => r.forts.filter(f => f.k === k).length;
+/* 這個位置能不能擺（離別的工事和砲塔夠遠、在範圍內）。skip＝正在搬的那一個不算 */
+function hFortOk(r, u, z, skip) {
+  const F = AR_H.forts,
+    near = (a, b) => Math.abs(a - u) < F.gap[0] && Math.abs(b - z) < F.gap[1];
+  if (u < F.area[0] || u > F.area[1] || z < F.area[2] || z > F.area[3]) return false;
+  if (r.forts.some(f => f !== skip && near(f.u, f.z))) return false;
+  const t = r.turAt || F.turretAt;
+  return !(r.turret > 0 && skip !== 'turret' && near(t[0], t[1]));
 }
 /* 一個工事被打壞了：沙包和躲藏櫃要重買，砲塔要修 */
 function hFortLost(r, p) {
   const side = r.name.split(' · ')[1];
-  if (p.kind === 'sandbag') r.sandbags = r.sandbags.filter(l => l !== p.lane);
-  else if (p.kind === 'locker') r.locker = false;
-  else if (p.kind === 'turret') {
+  if (p.fort) r.forts = r.forts.filter(f => f !== p.fort); // 沙包、躲藏櫃：壞了就沒了
+  if (p.kind === 'turret') {
     r.turHp = 0;
     A.banner = side + '的砲塔被拆了';
     A.bannerSub = '';
@@ -1423,111 +1430,15 @@ function houseDayButtons() {
       },
     );
   }
-  // 工事：直接點房間圖地上的格子（每個方向各自擺）
-  for (const r of HS.rooms) {
-    const b = hRoomRect(r.i),
-      side = r.name.split(' · ')[1],
-      spot = (x, y, icon, built, tip, on, act) =>
-        bs.push({
-          x: b.x + x,
-          y: b.y + y,
-          w: 36,
-          h: 30,
-          spot: true,
-          icon,
-          built,
-          tip,
-          on,
-          act,
-          label: side + '：' + tip.split('（')[0],
-        });
-    [0, 1, 2].forEach(l => {
-      const has = r.sandbags.indexOf(l) >= 0;
-      spot(
-        4 + l * 40,
-        150,
-        'sandbag',
-        has,
-        has ? '沙包（已堆）：怪走到它前面要停下來拆或繞路' : '堆沙包（' + D.sandbag + ' 零件）：擋住這一路，怪要拆或繞路',
-        !has && sc >= D.sandbag,
-        () => {
-          A.scrap -= D.sandbag;
-          r.sandbags.push(l);
-          sfx.build();
-          hLog(r.name + '堆了沙包。');
-        },
-      );
-    });
-    const broken = r.turret && r.turHp <= 0,
-      c = D.turret[r.turret];
-    if (broken)
-      spot(4, 196, 'turret', r.turret, '修理砲塔（' + D.turretFix + ' 零件）', sc >= D.turretFix, () => {
-        A.scrap -= D.turretFix;
-        r.turHp = AR_H.turretHp;
-        sfx.build();
-        hLog(r.name + '的砲塔修好了。');
-      });
-    else
-      spot(
-        4,
-        196,
-        'turret',
-        r.turret,
-        c === undefined
-          ? '砲塔 Lv' + r.turret + '（已滿級）'
-          : (r.turret ? '砲塔升到 Lv' + (r.turret + 1) : '架設自動砲塔') + '（1 行動 · ' + c + ' 零件）：要亮燈才會動',
-        ap && c !== undefined && sc >= c,
-        () => {
-          HS.ap--;
-          A.scrap -= c;
-          r.turret++;
-          r.turHp = AR_H.turretHp;
-          sfx.build();
-          hLog(
-            r.name +
-              '的砲塔 Lv' +
-              r.turret +
-              '：每 ' +
-              AR_H.turret[r.turret][1] +
-              ' 秒打 ' +
-              AR_H.turret[r.turret][0] +
-              '（要亮燈才會動）。',
-          );
-        },
-      );
-    spot(
-      44,
-      196,
-      'barrel',
-      r.barrels,
-      '擺兩個油桶（' + D.barrels + ' 零件 · 只用一晚）' + (r.barrels ? '：已擺 ' + r.barrels : ''),
-      sc >= D.barrels && r.barrels < 4,
-      () => {
-        A.scrap -= D.barrels;
-        r.barrels += 2;
-        sfx.build();
-        hLog(r.name + '今晚多兩個油桶。');
-      },
-    );
-    spot(
-      84,
-      196,
-      'locker',
-      r.locker ? 1 : 0,
-      r.locker ? '躲藏櫃（已有）：同伴可以躲進去' : '擺躲藏櫃（' + D.locker + ' 零件）：同伴可以躲進去',
-      !r.locker && sc >= D.locker,
-      () => {
-        A.scrap -= D.locker;
-        r.locker = true;
-        sfx.build();
-        hLog(r.name + '擺了躲藏櫃。');
-      },
-    );
-    bs.slice(-6).forEach((b, k) => ((b.room = r.i), (b.slot = ['s0', 's1', 's2', 'turret', 'barrel', 'locker'][k]))); // 這六格各自是哪個方向的哪一格
-  }
   if (!sel.ent)
-    add(300, 384, 388, '到房間裡佈置工事 ▶', '用戰鬥時的視角看實際位置：' + HS.rooms[sel.room].name.split(' · ')[1], true, () =>
-      hPlaceOpen(sel.room),
+    add(
+      300,
+      384,
+      388,
+      '到' + HS.rooms[sel.room].name.split(' · ')[1] + '佈置工事 ▶',
+      '沙包、油桶、砲塔、躲藏櫃：擺在地上任何位置',
+      true,
+      () => hPlaceOpen(sel.room),
     );
   // 商店：每天進不同的貨（不花行動）
   add(712, 96, 224, '商店', '今天的貨：插件、消耗品', true, () => shopOpen(), { h: 88 });
@@ -1619,49 +1530,10 @@ function houseDayClick(mx, my) {
       return;
     }
 }
-/* 房間圖地上的一格工事：空的是虛線框加「＋」，擺了的是實心圖示 */
-function hSpotDraw(b, hov) {
-  const cx = b.x + b.w / 2,
-    cy = b.y + b.h / 2,
-    R = (x, y, w, h, c) => rect(cx + x, cy + y, w, h, c);
-  ctx.strokeStyle = hov && b.on ? '#ffd24a' : b.built ? '#7fe0c0' : b.on ? '#8090a8' : '#3a4458';
-  ctx.lineWidth = hov && b.on ? 2 : 1;
-  ctx.setLineDash(b.built ? [] : [3, 3]);
-  ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
-  ctx.setLineDash([]);
-  ctx.globalAlpha = b.built ? 1 : 0.3;
-  if (b.icon === 'sandbag') {
-    R(-13, 2, 12, 7, '#8a7a5a');
-    R(1, 2, 12, 7, '#8a7a5a');
-    R(-7, -6, 13, 7, '#a8946a');
-  } else if (b.icon === 'turret') {
-    R(-8, 2, 16, 8, '#3a3e4c');
-    R(-5, -6, 10, 8, '#6a7084');
-    R(-1, -12, 3, 7, '#a8aec0');
-  } else if (b.icon === 'barrel') {
-    R(-6, -9, 12, 18, '#a03828');
-    R(-6, -3, 12, 2, '#d8b050');
-  } else {
-    R(-7, -11, 14, 22, '#4a5a70');
-    R(-1, -11, 1, 22, '#1a2030');
-    R(2, -1, 2, 3, '#d8b050');
-  }
-  ctx.globalAlpha = 1;
-  ctx.font = '10px monospace';
-  ctx.textAlign = 'right';
-  ctx.fillStyle = b.built ? '#7fe0c0' : b.on ? '#ffd24a' : '#556';
-  ctx.fillText(
-    b.built ? (b.icon === 'turret' ? 'Lv' + b.built : b.icon === 'barrel' ? '×' + b.built : '✓') : '＋',
-    b.x + b.w - 2,
-    b.y + 10,
-  );
-  ctx.textAlign = 'left';
-}
 function houseDrawDay() {
   const N = AR_H.nights[HS.night],
     m = G.mouse,
-    hovSpot = houseDayButtons().find(b => b.spot && inBox(m.x, m.y, b)),
-    spotTip = hovSpot ? hovSpot.label.split('：')[0] + '：' + hovSpot.tip : '';
+    spotTip = '';
   rect(0, 0, W, 540, '#0b0e16');
   rect(0, 0, W, 74, '#141a28');
   ctx.textAlign = 'left';
@@ -1746,7 +1618,7 @@ function houseDrawDay() {
       308,
       363,
     );
-  } else ctx.fillText(spotTip || '點入口可加固；點地上的格子擺工事。紅字＝昨晚從那裡進來的數量。', 308, 363);
+  } else ctx.fillText(spotTip || '點入口可加固；工事到房間裡擺。紅字＝昨晚從那裡進來的數量。', 308, 363);
   // 今晚預告
   rect(24, 292, 256, 112, '#15101c');
   ctx.strokeStyle = '#4a2a4a';
@@ -1778,10 +1650,6 @@ function houseDrawDay() {
   let tip = '';
   for (const b of houseDayButtons()) {
     const hov = inBox(m.x, m.y, b);
-    if (b.spot) {
-      hSpotDraw(b, hov);
-      continue;
-    }
     if (hov && b.tip) tip = b.tip;
     ctx.fillStyle = b.go ? (hov ? '#7a2030' : '#5a1826') : hov && b.on ? '#222a3e' : '#161a26';
     ctx.fillRect(b.x, b.y, b.w, b.h);

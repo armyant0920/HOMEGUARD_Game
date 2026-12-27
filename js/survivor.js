@@ -170,7 +170,8 @@ function hSvWork(r, sv, dt, viewing, mons) {
     const props = viewing ? A.props : r.store.props;
     for (const p of props) if (!p.dead && p.kind === 'sandbag') p.hp = Math.min(p.maxHp, p.hp + K.repair * 0.5 * dt);
     // 沒東西可修、這邊也沒有怪：動手堆一格沙包
-    const lane = [0, 1, 2].find(l => r.sandbags.indexOf(l) < 0);
+    const F0 = AR_H.forts,
+      lane = hFortN(r, 'sandbag') < F0.max.sandbag ? F0.sandbagLanes.find(u => hFortOk(r, u, F0.sandbagZ)) : undefined; // 找一個空的預設位置
     if (!E && !mons.length && lane !== undefined && (sv.bagsBuilt || 0) < K.bags) {
       sv.busy = true;
       sv.building = true;
@@ -178,10 +179,10 @@ function hSvWork(r, sv, dt, viewing, mons) {
       if (sv.workT >= K.bagTime) {
         sv.workT = 0;
         sv.bagsBuilt = (sv.bagsBuilt || 0) + 1;
-        r.sandbags.push(lane);
-        const F = AR_H.forts,
-          p = aMkProp('sandbag', F.sandbagLanes[lane], F.sandbagZ);
-        p.lane = lane;
+        const fort = { k: 'sandbag', u: lane, z: F0.sandbagZ },
+          p = aMkProp('sandbag', fort.u, fort.z);
+        r.forts.push(fort);
+        p.fort = fort;
         props.push(p);
         A.banner = r.name.split(' · ')[1] + '：維修工堆好了一格沙包';
         A.bannerSub = '';

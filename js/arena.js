@@ -788,8 +788,9 @@ function aBoomAt(u, z, B, by, src) {
     if (o !== src && o.st !== 'dead' && Math.abs(o.u - u) <= B.ru && Math.abs(o.z - z) <= B.rz)
       aHit(o, B.dmg * aThrowMul(), { w: by, knock: 0.16, stun: 0.6, gib: true, raw: true }); // 所有爆炸（手榴彈、油桶、吊燈、膨脹者）對怪的傷害都跟著怪的血量成長
   for (const q of A.props)
-    if (!q.dead && q !== src && Math.abs(q.u - u) <= B.ru && Math.abs(q.z - z) <= B.rz) aHitProp(q, B.dmg, by);
+    if (!q.dead && q !== src && Math.abs(q.u - u) <= B.ru && Math.abs(q.z - z) <= B.rz) aHitProp(q, B.dmg * (B.propMul || 1), by);
   if (B.fire) A.fires.push({ u, z, t: B.fire });
+  if (B.acid) A.fires.push({ u, z, t: B.acid, acid: true, hurtT: 0.6 }); // 一灘酸液
   if (z >= AR.atkZ - 0.12) aPlayerHurt(1, by);
 }
 function aBoom(m) {
@@ -2495,8 +2496,16 @@ function aUpdFires(dt) {
     const R = aThrowR(f.z),
       ru = AR.molotov.ru * R,
       rz = AR.molotov.rz * R,
-      dps = AR.molotov.dps * aThrowMul();
-    aBurnCorpses(f.u, f.z, ru, rz);
+      dps = (f.acid ? AR.acid.dps : AR.molotov.dps) * aThrowMul();
+    if (f.acid) {
+      // 酸液離你太近：你也會被腐蝕
+      f.hurtT -= dt;
+      if (f.z >= AR.acid.nearZ && f.hurtT <= 0) {
+        f.hurtT = AR.acid.hurtEvery;
+        aPlayerHurt(AR.acid.hurt, 'acid');
+        aText(240, 170, '酸液在腳邊', '#9cff7a', true);
+      }
+    } else aBurnCorpses(f.u, f.z, ru, rz);
     if (f.t <= 0) {
       A.fires.splice(i, 1);
       continue;
@@ -2506,7 +2515,7 @@ function aUpdFires(dt) {
         m.burn += dps * dt;
         if (m.burn >= 1) {
           m.burn -= 1;
-          aHit(m, 1, { w: 'molotov', stun: 0.1, raw: true });
+          aHit(m, 1, { w: f.acid ? 'acid' : 'molotov', stun: 0.1, raw: true });
         }
       }
     for (const p of A.props)

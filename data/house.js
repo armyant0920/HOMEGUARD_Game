@@ -1,7 +1,7 @@
 /* 守家模式的資料表。
    你站在屋子中央，背靠一面牆，要顧三個方向（rooms，由左到右）。A/D 轉身，一次只看得到一個方向。
    每個方向各有自己的怪、物件、血跡。沒看著的方向，怪照樣往你走，走到身邊就從背後打你。
-   rooms：name 方向與房間名｜stage 用的場景（AR.stages 的 id）｜door：'outer'＝這扇門對外（正門、後門），是一個比窗硬的入口；'inner'＝通往屋內的房門，平常關著，只有 BOSS 會從那裡撞進來｜fixtures＝每晚都會有的東西 [種類,u,z]：客廳的吊燈（打下來砸一片、留火）、廚房的瓦斯桶、臥室的滅火器（結冰）
+   rooms：name 方向與房間名｜stage 用的場景（AR.stages 的 id）｜door：'outer'＝這扇門對外（正門、後門），是一個比窗硬的入口；'inner'＝通往屋內的房門，平常關著，只有 BOSS 會從那裡撞進來｜note＝白天畫面上的一句說明｜boss:true＝巨口從這個方向進屋（你不在那邊時牠會拆那邊的工事）｜surge＝猛攻有多少比例衝這個方向｜bias＝哪些怪特別愛走這個方向（倍率）｜fixtures＝每晚都會有的東西 [種類,u,z]：客廳的吊燈（打下來砸一片、留火）、廚房的瓦斯桶、臥室的滅火器（結冰）
    startScrap：開局的零件（加固入口要花零件）
    ent：對外入口（窗、通風口）。
         hp[等級]＝耐久｜names＝各級的名稱｜thorns[等級]＝倒刺：正在打這個入口的每隻怪每秒受到的傷害
@@ -16,13 +16,13 @@
    白天的行動點＝day.apBase＋還活著的倖存者人數
    turretHp：非 0＝砲塔是好的（壞了白天花 day.turretFix 零件修，或讓電工修）。砲塔是房間裡的實體（AR.props.turret），會被怪打壞
    devices：要電的設備，夜裡可以個別開關。drain＝開著時每秒耗電
-     sensor 動態感應器（Z）：開著才看得到沒面對的方向——小地圖上各入口的耐久、門外有幾隻和最難纏的是哪一種、屋內有幾隻，以及背後的怪有多近；關掉就只知道那個方向存在｜flood 屋外探照燈（X）：門外的怪打入口的力道 ×breakMul、出怪間隔 ×spawnMul
+     sensor 動態感應器（Z）：開著才看得到沒面對的方向——小地圖上各入口的耐久、門外有幾隻和最難纏的是哪一種、屋內有幾隻，以及背後的怪有多近；關掉就只知道那個方向存在
      fence 通電鐵網（C）：通了電的入口，打它的怪每秒受 dps 傷害、打入口的力道 ×breakMul（drain 是每個入口）
    back：沒看著的方向。怪走到身邊後依序打：那個方向的砲塔 → 倖存者 → 你。slow＝怪走到你身邊要幾倍時間（越小越快）｜firstHit＝走到之後多久打第一下｜hitEvery＝之後每幾秒打一下
    day：白天行動點與各項價格（零件）。升級類的價格逐級倍增；perkGrow＝工坊的強化每買一個，之後的價格乘上這個倍率 */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
-  rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner',fixtures:[['ext',0.55,0.5]]},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門',fixtures:[['lamp',0,0.42]]},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門',fixtures:[['barrel',-0.55,0.32],['barrel',0.6,0.36]]}],
+  rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner',note:'入口最少；但巨口從這裡的房門闖進來',boss:true,fixtures:[['ext',0.55,0.5]]},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門',note:'正門最寬：猛攻大多衝這裡',surge:0.7,fixtures:[['lamp',0,0.42]]},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門',note:'有瓦斯桶；拆除者與膨脹者愛走這邊',bias:{wrecker:4,bloater:2.5},fixtures:[['barrel',-0.55,0.32],['barrel',0.6,0.36]]}],
   startScrap:8,
   bossLull:1,   // 巨口在場時，平常出怪的速度倍率（1＝不變；玩家希望保留牠的威脅）
   /* 屍變：從第 from 夜起，躺在沒開燈的方向超過 time 秒的屍體會站起來（血量 hpFrac）。開燈或用火燒掉屍體就不會 */
@@ -63,7 +63,7 @@ hiveX:{hp:650,easyHp:0.6,
   /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */
   forts:{sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
   turretHp:4,
-  devices:{sensor:{name:'感應器',key:'z',drain:0.25,tip:'看得到沒面對的方向的狀況'},flood:{name:'探照燈',key:'x',drain:0.5,breakMul:0.6,spawnMul:1.25,tip:'門外的怪破門慢 40%，但被光引來、出現得快 25%'},fence:{name:'鐵網',key:'c',drain:0.2,dps:2.2,breakMul:0.5,tip:'打入口的怪被電、破門慢一半'}},
+  devices:{sensor:{name:'感應器',key:'z',drain:0.25,tip:'看得到沒面對的方向的狀況'},fence:{name:'鐵網',key:'c',drain:0.2,dps:2.2,breakMul:0.5,tip:'打入口的怪被電、破門慢一半'}},
   ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:0,brace:[3,0.4],doorMul:2,doorPrefer:{brute:4,bloater:3,shambler:1.5,runner:0.4,climber:0.2},   // doorMul＝對外的門耐久是窗的幾倍；doorPrefer＝各怪種選門的偏好倍率
     nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5,tentacle:1},bored:9},
   nights:[
@@ -81,6 +81,6 @@ hiveX:{hp:650,easyHp:0.6,
     hiveSpike:1.6},   // 守家的巢母夜要顧三個方向：牠射尖刺的間隔乘上這個倍率
   turret:[[0,0],[3,0.8],[4.5,0.6],[6,0.45]],
   back:{slow:1.25,firstHit:1.0,hitEvery:2.2},
-  day:{apBase:2,rest:2,turretFix:5,flood:12,fence:8,sandbag:6,locker:8,scavenge:{again:0.65,scrap:[5,9],hurt:0.3,minHp:1.5,   // hurt＝回程被咬的機率（-1 心）｜minHp＝血少於這個不能出門
+  day:{apBase:2,rest:2,turretFix:5,fence:8,sandbag:6,locker:8,scavenge:{again:0.65,scrap:[5,9],hurt:0.3,minHp:1.5,   // hurt＝回程被咬的機率（-1 心）｜minHp＝血少於這個不能出門
     weapon:0.35},upgrade:[8,20,48],turret:[14,30,60],generator:[12,32],barrels:4,perk:8,perkGrow:1.45,nailUp:[7,10],lootUp:[7,10]},
 };

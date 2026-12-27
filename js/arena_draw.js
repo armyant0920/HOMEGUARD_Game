@@ -678,10 +678,20 @@ function arenaRender() {
       FR = aThrowR(f.z),
       hw = AR.molotov.ru * FR * lerp(150, 214, f.z),
       a = clamp(f.t / 0.6, 0, 1);
-    ax.fillStyle = 'rgba(255,120,30,0.22)';
+    ax.fillStyle = f.acid ? 'rgba(140,220,60,' + (0.3 + Math.sin(A.t * 6) * 0.08) * a + ')' : 'rgba(255,120,30,0.22)';
     ax.beginPath();
     ax.ellipse(p.x, p.y, hw * 1.05, AR.molotov.rz * FR * (FLOOR1 - FLOOR0) * 0.9, 0, 0, 6.28);
     ax.fill();
+    if (f.acid) {
+      // 酸液：一灘綠色，上面冒泡
+      for (let i = 0; i < 7; i++) {
+        const bx = p.x + Math.sin(i * 2.1) * hw * 0.8,
+          by = p.y + Math.cos(i * 1.7) * AR.molotov.rz * FR * (FLOOR1 - FLOOR0) * 0.6,
+          k2 = (A.t * 0.9 + i * 0.37) % 1;
+        ar(ax, Math.round(bx), Math.round(by - k2 * 6), 2, 2, k2 > 0.8 ? '#e8ffb0' : '#9cff7a');
+      }
+      continue;
+    }
     for (let i = 0; i < 26; i++) {
       const fx = p.x - hw + ((i + 0.5) * hw * 2) / 26,
         dz = Math.sin(i * 2.3) * AR.molotov.rz * FR * (FLOOR1 - FLOOR0) * 0.7,

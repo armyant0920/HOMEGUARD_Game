@@ -98,7 +98,7 @@ registerMode({
   lines: [
     '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
     '每晚帶一個同伴（白天選：維修工、電工或小孩）。他跟著你轉身；按 H 叫他留在原地做事。躲好了才能發揮專長。',
-    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈· Z 感應器 · X 探照燈 · C 鐵網',
+    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈 · Z 感應器 · C 鐵網',
   ],
   start: () => houseStart(),
   best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
@@ -163,8 +163,7 @@ function houseStart() {
     bossDone: false,
     switchT: 0,
     dayPerks: [],
-    dev: { sensor: true, flood: false, fence: true }, // 設備的開關
-    hasFlood: false, // 買了屋外探照燈沒有
+    dev: { sensor: true, fence: true }, // 設備的開關
     team: AR_H.survivors.team.map(k => hSvNew(k, 1)), // 隊上的倖存者；每晚帶一個上場
     comp: 0, // 今晚帶誰（team 的索引）
     perksBought: 0,
@@ -192,7 +191,7 @@ const hLamps = r => (hPow(r) ? r.lamps.filter(Boolean).length : 0);
 const hLit = r => hLamps(r) > 0;
 const hLitAll = r => hLamps(r) === 3;
 const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && hPow(r); // 砲塔會不會動（要它上面那盞左燈亮著）
-const hDev = k => HS.dev[k] && hGrid() && (k !== 'flood' || HS.hasFlood); // 設備有沒有在運作
+const hDev = k => HS.dev[k] && hGrid(); // 設備有沒有在運作
 const hPerkCost = () => Math.round(AR_H.day.perk * Math.pow(AR_H.day.perkGrow, HS.perksBought)); // 工坊的強化越買越貴
 const hAlive = () => HS.team.filter(c => !c.dead).length;
 /* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
@@ -341,16 +340,18 @@ function houseNight() {
   sfx.wave();
 }
 /* 怪挑入口：只考慮牠能走的入口，越弱（耐久越低、已打穿）越容易被選中 */
-function hEntFor(kind, not) {
-  const M = AR.monsters[kind],
-    c = hEnts().filter(e => e !== not && (M.vent || kind === 'crawler' ? e.type === 'vent' : e.type !== 'vent'));
+function hEntFor(kind, not, room) {
+  const M = AR.monsters[kind];
+  let c = hEnts().filter(e => e !== not && (M.vent || kind === 'crawler' ? e.type === 'vent' : e.type !== 'vent'));
+  if (room != null && c.some(e => e.room === room)) c = c.filter(e => e.room === room); // 指定要走哪個方向
   if (!c.length) return hEnts()[0];
   let tot = 0;
   const w = c.map(e => {
     const v =
       (1 / ((e.open ? 0 : e.hp) + 8)) *
       (e.type === 'door' ? AR_H.ent.doorPrefer[kind] || 1 : 1) *
-      (AR_H.power.shy.indexOf(kind) >= 0 && hEntLit(e) ? AR_H.power.shyMul : 1); // 怕光的怪避開亮著燈的入口 // 越弱越容易被選；門另外看怪種的偏好
+      (AR_H.power.shy.indexOf(kind) >= 0 && hEntLit(e) ? AR_H.power.shyMul : 1) * // 怕光的怪避開亮著燈的入口
+      ((AR_H.rooms[e.room].bias || {})[kind] || 1); // 有些怪特別愛走某個方向 // 越弱越容易被選；門另外看怪種的偏好
     tot += v;
     return v;
   });
@@ -385,7 +386,8 @@ function hSurge(n, text) {
   n = Math.max(2, Math.round(n * (A.rules ? 0.7 : 1)));
   for (let i = 0; i < n; i++) {
     const k = Math.random() < 0.5 ? 'shambler' : aPick(pool);
-    HS.out.push({ kind: k, E: hEntFor(k), t: 0, arr: rand(0.4, 3.5) });
+    const front = AR_H.rooms.findIndex(r => r.surge && Math.random() < r.surge); // 猛攻大多衝正門那個方向
+    HS.out.push({ kind: k, E: hEntFor(k, null, front >= 0 ? front : null), t: 0, arr: rand(0.4, 3.5) });
   }
   if (text) {
     A.banner = text;
@@ -425,12 +427,7 @@ function houseUpdate(dt) {
         pool = Object.keys(WG.cost).filter(k => d >= WG.from[k] && !(k === 'brute' && HS.night < 4)),
         k = Math.random() < 0.4 ? 'shambler' : pool[(Math.random() * pool.length) | 0];
       HS.out.push({ kind: k, E: hEntFor(k), t: 0, arr: 1 });
-      HS.spawnT =
-        WG.cost[k] *
-        N.rate *
-        rand(0.8, 1.2) *
-        (hDev('flood') ? AR_H.devices.flood.spawnMul : 1) *
-        ((A.rules && A.rules.houseRate) || 1);
+      HS.spawnT = WG.cost[k] * N.rate * rand(0.8, 1.2) * ((A.rules && A.rules.houseRate) || 1);
     }
     // 猛攻：一群怪同時衝上來
     const SG = AR_H.surge;
@@ -441,11 +438,27 @@ function houseUpdate(dt) {
     if (N.boss === 'maw' && !HS.bossDone && HS.clock <= N.dur * 0.55) {
       HS.bossDone = true;
       A.enc.waves[0].boss = true;
-      const gate = cur.ents.find(e => e.type === 'door'); // BOSS 從門進來：對外的門會被撞開
-      if (gate) ((gate.open = true), (gate.hp = 0));
-      const bm = aSpawn('boss', 'door');
+      // 巨口固定從某個方向進屋（臥室的房門）。你不在那邊的話，牠會先拆那邊的工事
+      const br =
+          HS.rooms[
+            Math.max(
+              0,
+              AR_H.rooms.findIndex(r => r.boss),
+            )
+          ],
+        ST = AR.stages[br.stage];
+      let bm;
+      if (br.i === HS.cur) bm = aSpawn('boss', 'door');
+      else {
+        bm = aMkMon('boss', ST.ents.find(e => e.type === 'door').id, ST);
+        bm.st = 'b_idle';
+        bm.t = 1;
+        bm.z = bm.M.holdZ;
+        br.store.mons.push(bm);
+      }
       bm.hp = bm.maxHp = bm.maxHp * (N.bossHp || 1);
-      A.banner = '!! 巨口 在' + cur.name + '現身 !!';
+      A.banner = '!! 巨口 從' + br.name.split(' · ')[1] + '闖進來了 !!';
+      A.bannerSub = br.i === HS.cur ? '' : '快轉過去 — 牠在拆那邊的工事';
       A.bannerT = 2.4;
     }
     if (HS.clock <= 0) {
@@ -501,13 +514,9 @@ function houseUpdate(dt) {
       continue;
     }
     E.braceT = Math.max(0, (E.braceT || 0) - dt);
-    // 天快亮時怪發狂：力道加倍，而且修補的加成、鐵網、探照燈都擋不住（不然這一夜可能永遠結束不了）
+    // 天快亮時怪發狂：力道加倍，而且修補的加成、鐵網都擋不住（不然這一夜可能永遠結束不了）
     const soften =
-      HS.dawn && !HS.hv
-        ? AR_H.dawnRage
-        : (E.braceT > 0 ? EN.brace[1] : 1) *
-          (fenced ? AR_H.devices.fence.breakMul : 1) *
-          (hDev('flood') ? AR_H.devices.flood.breakMul : 1);
+      HS.dawn && !HS.hv ? AR_H.dawnRage : (E.braceT > 0 ? EN.brace[1] : 1) * (fenced ? AR_H.devices.fence.breakMul : 1);
     E.hp -= soften * EN.breakDps * (EN.kindMul[o.kind] || 1) * dt;
     E.shake = 0.15;
     o.t += dt;
@@ -615,7 +624,6 @@ function houseUpdate(dt) {
   drain += dLamp + dTur;
   HS.drainParts = [dLamp, dTur]; // 電工在的方向不吃全屋的電
   if (hDev('sensor')) drain += DV.sensor.drain;
-  if (hDev('flood')) drain += DV.flood.drain;
   if (hDev('fence')) drain += DV.fence.drain * hEnts().filter(e => e.elec).length;
   hSvTravel(dt);
   for (const r of HS.rooms) hSvUpdate(r, dt, r.i === HS.cur);
@@ -696,7 +704,14 @@ function houseUpdate(dt) {
         if (m.t > 2) L.splice(i, 1);
         continue;
       }
-      if (m.M.part || m.kind === 'boss' || m.loot) continue; // 背著槍躲起來的竊賊不會過來打人
+      if (m.kind === 'boss') {
+        // 你不在的方向的巨口：每隔幾秒砸一下那邊的工事（都沒了就打同伴、再來是你）
+        m.backT = (m.backT || 3) - dt;
+        if (m.backT <= 0) ((m.backT = 4), hBackHit(r));
+        r.near = 1;
+        continue;
+      }
+      if (m.M.part || m.loot) continue; // 背著槍躲起來的竊賊不會過來打人
       if (m.z < AR.atkZ) {
         m.z = Math.min(AR.atkZ, m.z + ((Math.max(0.05, m.M.spd) * dt) / BK.slow) * (hLit(r) ? 1 : AR.dark.spd));
         m.backT = BK.firstHit;
@@ -806,7 +821,7 @@ function hToggleLight(r) {
   TL.ev('light', { room: r.i, on });
 }
 /* 設備開關、同伴指令：快捷鍵和面板上的按鈕共用 */
-const hHasDev = dk => (dk !== 'flood' || HS.hasFlood) && (dk !== 'fence' || hEnts().some(e => e.elec));
+const hHasDev = dk => dk !== 'fence' || hEnts().some(e => e.elec);
 function hToggleDev(dk) {
   if (!hHasDev(dk)) return;
   HS.dev[dk] = !HS.dev[dk];
@@ -1524,21 +1539,6 @@ function houseDayButtons() {
       hLog('烏鴉會更常飛過。');
     },
   );
-  add(
-    712,
-    336,
-    224,
-    HS.hasFlood ? '屋外探照燈（已裝）' : '屋外探照燈',
-    HS.hasFlood ? '夜裡按 X 開關' : D.flood + ' 零件 · 怪破門變慢、來得慢',
-    !HS.hasFlood && sc >= D.flood,
-    () => {
-      A.scrap -= D.flood;
-      HS.hasFlood = true;
-      HS.dev.flood = true;
-      sfx.build();
-      hLog('屋外探照燈裝好了（耗電，夜裡按 X 開關）。');
-    },
-  );
   add(712, 432, 224, '改裝槍枝', '升級每把槍 · 插件 ' + A.partsBag.length + ' 個', true, () => benchOpen());
   // 今晚帶誰
   const SKILL = { fixer: '修入口與沙包', electric: '他在的方向自己供電', kid: '在身邊幫你裝彈' };
@@ -1678,6 +1678,11 @@ function houseDrawDay() {
     ctx.font = '14px monospace';
     ctx.textAlign = 'center';
     ctx.fillText(r.name.split(' · ')[1], b.x + b.w / 2, b.y + 20);
+    ctx.font = '10px monospace';
+    ctx.fillStyle = '#c8a060';
+    wrapText(AR_H.rooms[r.i].note || '', b.x + b.w / 2, b.y + 34, b.w - 8, 12);
+    ctx.font = '14px monospace';
+    ctx.fillStyle = '#dde';
     ctx.font = '11px monospace';
     ctx.fillStyle = '#7fe0c0';
     if (AR_H.rooms[r.i].door !== 'outer') rect(b.x + b.w / 2 - 9, b.y + 110, 18, 30, '#0c0e18'); // 室內門

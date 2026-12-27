@@ -26,6 +26,7 @@ HG_DATA.arena={
   /* 投擲物：傷害跟著怪的血量一起變強（難度的血量倍率 ^ throwPow，再乘上關卡與波次的血量倍率）；
      丟得越近範圍越大：範圍 × near[0]（最遠）到 near[1]（最近） */
   throwables:{throwPow:0.8,near:[0.8,1.3]},
+  hurtGrace:0.7,   // 被打到之後有幾秒不會再受傷
   scaling:{waveHp:0.1},
   heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3},
   /* 飛過來可以打下來的東西。dur＝飛行秒數｜r＝判定半徑｜size＝飛到臉上時至少多大｜grow＝至少放大幾倍｜spread＝落點左右偏多少（畫面像素）

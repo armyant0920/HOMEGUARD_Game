@@ -612,6 +612,8 @@ function aDebris(x, y, n, floorY, cols) {
 }
 function aPlayerHurt(n, by) {
   if (A.phase !== 'wave') return;
+  if (A.t < (A.graceUntil || 0)) return; // 剛被打到的一瞬間不會再被打（避免同一秒連扣好幾下）
+  A.graceUntil = A.t + AR.hurtGrace;
   A.hearts -= n;
   A.hurtFlash = 1;
   A.shake = Math.max(A.shake, 1);

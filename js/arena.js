@@ -320,7 +320,7 @@ function arenaStart() {
   aNewRun('arena', Object.assign({}, ARENA_HOOKS, { rules: META.heavy === false ? null : AR.heavy }));
   const waves = AR.waves.slice(),
     bossKind = aPick(['maw', 'hive', 'nest']),
-    bw = { hive: AR.hiveWave, nest: AR.nestWave, tanker: AR.tankerWave }[bossKind];
+    bw = { hive: AR.hiveWave, nest: AR.nestWave, tanker: AR.tankerWave, conductor: AR.conductorWave }[bossKind];
   if (bw) waves[waves.length - 1] = bw;
   TL.start('arena', { hearts: A.hearts, boss: bossKind });
   // 一局經過幾個不同的場景
@@ -1109,6 +1109,7 @@ function aHit(m, dmg, o) {
 }
 function aHitProp(p, dmg, by) {
   if (p.dead || p.kind === 'gen') return;
+  if (xPropHit(p, by)) return; // 有自己規則的機關（壁爐）
   if (p.kind === 'crate' && by !== 'open') return; // 物資箱打不壞，要按住 E 打開
   p.hp -= dmg;
   p.flash = 0.09;
@@ -1163,6 +1164,7 @@ function aHitProp(p, dmg, by) {
     aDebris(q.x, q.y - 10 * q.ps, 18, q.y, ['#5a5040', '#8a7a5a', '#3a404e']); // 工事被拆掉
     sfx.crack();
   }
+  xPropDead(p, q);
   aHook('onPropDead', p);
 }
 /* ---------------- 位置與判定（畫面像素） ---------------- */
@@ -1351,7 +1353,8 @@ function aSwitch(k) {
   sfx.swap();
 }
 function aDmgFor(m, ht, w, base) {
-  const hard = m.kind === 'boss' || m.kind === 'brute' || m.M.part || m.M.nest || m.M.necro || m.M.tanker || m.elite;
+  const hard =
+    m.kind === 'boss' || m.kind === 'brute' || m.M.part || m.M.nest || m.M.necro || m.M.tanker || m.M.conductor || m.elite;
   if (w.heavyMul && hard) base *= w.heavyMul;
   if (w.name === AR.weapons.pistol.name && hard && m.kind !== 'tentacle' && m.kind !== 'eye') base *= AR.pistolHard; // 手槍打硬的東西打折（觸手和牆上的眼睛不算）
   if (m.kind === 'boss') return base * (ht.weak ? m.M.weakMul : m.M.bodyMul);
@@ -3563,8 +3566,8 @@ function aPanel() {
   ];
   if (!A.ui.noKits) items.push(['turret', 'C', A.kits]);
   for (const [k, key, n] of items) {
-    R.push({ t: 'item', k, key, n, x, y: 484, w: 40, h: 50 });
-    x += 44;
+    R.push({ t: 'item', k, key, n, x, y: 484, w: 35, h: 50 });
+    x += 38;
   }
   x += 6;
   for (const c of aHook('panelChips') || []) {

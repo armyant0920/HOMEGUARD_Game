@@ -28,7 +28,7 @@ HG_DATA.arena={
   /* 投擲物：傷害跟著怪的血量一起變強（難度的血量倍率 ^ throwPow，再乘上關卡與波次的血量倍率）；
      丟得越近範圍越大：範圍 × near[0]（最遠）到 near[1]（最近） */
   throwables:{throwPow:0.8,near:[0.8,1.3]},
-  selfBoom:['grenade','barrel','lamp','mine'],   // 這些爆炸炸到自己時不會致命（最多剩半顆心）
+  selfBoom:['grenade','barrel','lamp','mine','gas'],   // 這些爆炸炸到自己時不會致命（最多剩半顆心）
   openTime:1.3,   // 物資箱：準心指著它按住 E 幾秒打開（開的時候不能開槍）
   /* 酸液（膨脹者炸完留下的）：dps 每秒傷害（對怪會跟著血量成長）｜nearZ 落在這麼近的地方你也會被腐蝕｜hurtEvery 每幾秒扣 hurt 心 */
   acid:{dps:1.6,nearZ:0.7,hurtEvery:1.4,hurt:0.5},
@@ -90,7 +90,9 @@ HG_DATA.arena={
        tanker＝油罐（BOSS）：leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
     oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:4.5,spd:4.5}},
     riot    :{name:'防暴警察',hp:20,spd:0.07,dmg:1,kb:0.5,hw:11,h:56,score:35,scrap:3,shield:{hp:16},ammoDrop:true},
-    frozen  :{name:'凍屍',  hp:13,spd:0.035,dmg:1,kb:0.7,hw:9,h:52,score:30,scrap:2,ice:{t:7,block:0.3,spd:6}},
+    frozen  :{name:'凍屍',  hp:13,spd:0.035,dmg:1,kb:0.7,hw:9,h:52,score:30,scrap:2,ice:{t:7,block:0.3,spd:6,shatter:{ru:0.4,rz:0.3,t:4}}},   // shatter＝還凍著的時候被殺：冰殼碎裂，範圍內的怪結冰 t 秒
+    /* 列車長（火車站的關底）：停在 holdZ 不靠近；每 whistle 秒吹一次哨，從車門叫來 pack 這一批；每 shoot 秒丟一次東西（可以打下來）。牠死了其他的怪也跟著倒 */
+    conductor:{name:'列車長',hp:95,spd:0.08,dmg:1,kb:0.2,hw:10,h:70,score:800,scrap:10,conductor:{holdZ:0.34,whistle:8,shoot:4.5,pack:{n:3,kinds:['runner','shambler','crawler','riot','soldier']}}},
     soldier :{name:'感染的士兵',hp:15,spd:0.09,dmg:1,kb:1,hw:9,h:54,score:30,scrap:2,pin:{fuse:2.4}},
     tanker  :{name:'油罐',  hp:230,spd:0.024,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
               tanker:{leakAt:[0.8,0.6,0.4,0.2],slow:0.88,burn:4,dps:0.04,blowZ:0.8,hurt:2}},
@@ -113,7 +115,15 @@ HG_DATA.arena={
   hive:{hp:520,closedMul:0.12,openMul:1.6,stunEvery:5,stun:3,tentacles:[3,5],tentacleEvery:[3.2,2.0],spikeEvery:[6.5,4],addEvery:9},
   /* 場景物件：cover 掩體（可打爛）｜barrel 油桶（打爆：範圍傷害＋留下火）｜crate 物資箱（搜索目標）｜gen 發電機（護衛目標，怪會去打它） */
   props:{exit:{hp:420,hw:25,h:88},cover:{hp:40,hw:27,h:24,cover:true},pew:{hp:55,hw:34,h:30,cover:true},rack:{hp:30,hw:22,h:50,cover:true},ext:{hp:1,hw:5,h:26,freeze:{ru:0.36,rz:0.28,t:3.5}},
-    sandbag:{hp:70,hw:30,h:13,block:0.22},turret:{hp:16,hw:9,h:24,block:0.1},locker:{hp:45,hw:12,h:42,shelter:true},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30},lamp:{hp:1,hw:8,h:14,hang:true,light:95,boom:{ru:0.3,rz:0.22,dmg:12,fire:4}}},
+    sandbag:{hp:70,hw:30,h:13,block:0.22},turret:{hp:16,hw:9,h:24,block:0.1},locker:{hp:45,hw:12,h:42,shelter:true},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30},
+    /* 守家各房間的固定機關（data/house.js 的 fixtures）。行為在 js/extras.js。
+       stove 瓦斯爐：打壞後瓦斯外洩 gas.t 秒，然後整個房間爆炸一次（dmg 對所有怪；你面對著的話扣 1 心但不致命）
+       hearth 壁爐：開槍打它，火星濺出來在前面燒 fire 秒，之後要等 cd 秒才能再用；打不壞
+       wardrobe 衣櫃：裡面躲著一隻怪，amb 秒之間隨機一個時間自己衝出來；先把衣櫃打爛，牠會摔出來暈 stun 秒，還會掉一樣東西 */
+    stove:{hp:5,hw:13,h:24,gas:{t:3,dmg:24}},
+    hearth:{hp:99999,hw:17,h:30,ember:{fire:5,cd:16,dz:0.14}},
+    wardrobe:{hp:26,hw:14,h:48,cover:true,ambush:{amb:[18,45],kind:'runner',stun:2.5,from:1}},
+    lamp:{hp:1,hw:8,h:14,hang:true,light:95,boom:{ru:0.3,rz:0.22,dmg:12,fire:4}}},
   /* 室內工事（守家白天佈置）：block＝擋路的半寬（u）。走到它前面的怪要嘛拆它（blockDmg 每下的傷害），要嘛繞到旁邊
      sandbag 沙包｜turret 室內砲塔（會被打壞）｜locker 躲藏櫃（shelter：倖存者可以躲進去，怪要先打爛櫃子）
      blocking：detour＝各怪種遇到擋路的東西時選擇繞路的機率（其餘會停下來拆）；every＝幾秒打一下；dmg＝每下傷害（kindMul 倍率） */
@@ -176,7 +186,7 @@ HG_DATA.arena={
     h_bed    :{name:'臥室',reserved:true,wall:['#1c1626','#221a2e','#281f36','#30263f','#3e3050'],wains:['#2a2230','#4a3c52','#221c28'],floor:['#241c22','#2c2229','#342930','#3d3038'],rug:['#2a1a3a','#3a2650'],curtain:'#3a2a5a',wallStyle:'paper',floorStyle:'wood',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'vent',type:'vent',x:297}],decor:[['shelf',16],['shelf',318],['cabinet',396],['picture',160],['frame',274]],props:[]},
     h_kitchen:{name:'廚房',reserved:true,wall:['#141c1a','#19231f','#1e2a25','#24322c','#2e4038'],wains:['#222a26','#3c4a42','#1c2420'],floor:['#1c2220','#232a27','#2a322e','#313a35'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'vent',type:'vent',x:297}],decor:[['shelf',96],['cabinet',396],['picture',160],['clock',377]],props:[['barrel',0.55,0.5]]},
     house    :{name:'民宅',wall:['#171b2a','#1c2134','#20263a','#252c44','#2c3550'],wains:['#2a2430','#4a4050','#241f2a'],floor:['#2a1f1c','#33261f','#3b2c23','#443227'],rug:['#3a1620','#4e1e2a'],curtain:'#4a1c26',wallStyle:'paper',floorStyle:'wood',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'vent',type:'vent',x:297}],decor:[['shelf',16],['cabinet',396],['picture',160],['frame',274],['clock',377]],props:[['cover',-0.5,0.36],['barrel',0.62,0.5],['lamp',0.2,0.42]]},
-    store    :{name:'便利商店',wall:['#1a1e1c','#20261f','#262d25','#2c352b','#38442f'],wains:['#2c2c26','#4a4a40','#24241e'],floor:['#22241f','#2a2c26','#32342c','#3a3c33'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'shutter',type:'shutter',x:345},{id:'vent',type:'vent',x:180},{id:'sideR',type:'side',side:1,z:0.42}],decor:[['fridge',14],['fridge',72],['magrack',136],['poster',274],['counter',410]],props:[['rack',-0.5,0.36],['rack',0.05,0.44],['rack',0.52,0.36],['ext',0.8,0.3],['lamp',-0.2,0.52]]},
+    store    :{name:'便利商店',wall:['#1a1e1c','#20261f','#262d25','#2c352b','#38442f'],wains:['#2c2c26','#4a4a40','#24241e'],floor:['#22241f','#2a2c26','#32342c','#3a3c33'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'fridge',type:'fridge',x:112},{id:'door',type:'door',x:232},{id:'shutter',type:'shutter',x:345},{id:'vent',type:'vent',x:180},{id:'sideR',type:'side',side:1,z:0.42}],decor:[['fridge',14],['fridge',72],['magrack',136],['poster',274],['counter',410]],props:[['rack',-0.5,0.36],['rack',0.05,0.44],['rack',0.52,0.36],['ext',0.8,0.3],['lamp',-0.2,0.52]]},
     gas      :{name:'加油站',wall:['#201a16','#2a2019','#33271d','#3c2e22','#4a3828'],wains:['#2a2622','#4a443c','#221e1a'],floor:['#1e1e20','#252528','#2d2d31','#35353a'],rug:null,curtain:'#5a3a1a',wallStyle:'brick',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'winR',type:'window',x:349},{id:'hatch',type:'hatch',u:-0.42,z:0.44},{id:'crash',type:'crash',x:110}],decor:[['locker',16],['tires',150],['poster',274],['vending',400]],props:[['barrel',-0.55,0.4],['barrel',-0.4,0.5],['barrel',0.6,0.56],['cover',0.3,0.36],['ext',0.85,0.34]]},
     church   :{name:'教堂',wall:['#19151c','#201a22','#271f29','#2e2531','#3c3040'],wains:['#2a2228','#4a3c44','#221c20'],floor:['#231c1c','#2b2222','#332929','#3c3030'],rug:['#3a1014','#521820'],curtain:'#3a1a3a',wallStyle:'paper',floorStyle:'wood',windowStyle:'stained',dark:0.55,ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'hole',type:'hole',u:0.3,z:0.4}],decor:[['candles',36],['candles',70],['statue',166],['cross',278],['altar',396]],props:[['pew',-0.45,0.3],['pew',0.45,0.3],['pew',-0.5,0.48],['pew',0.5,0.48],['lamp',-0.3,0.45],['lamp',0.0,0.3]]},
     basement :{name:'地下室',wall:['#121416','#17191c','#1c1f22','#22262a','#2a3036'],wains:['#1c1e20','#34383c','#16181a'],floor:['#18191b','#1e2022','#242629','#2a2d30'],rug:null,curtain:'#22262a',wallStyle:'brick',floorStyle:'concrete',dark:0.85,ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'vent2',type:'vent',x:140},{id:'hatch',type:'hatch',u:0.35,z:0.5}],decor:[['pipes',20],['boiler',160],['crates',330],['locker',400]],props:[['barrel',0.5,0.45],['cover',-0.4,0.4],['sandbag',0.0,0.52],['ext',-0.8,0.32],['lamp',-0.5,0.5]]},
@@ -203,6 +213,8 @@ HG_DATA.arena={
   maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33]},
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
   tankerWave:{name:'BOSS · 油罐',boss:true,events:[{t:1,at:'door',k:'tanker',n:1,gap:1},{t:14,at:'winR',k:'oilman',n:2,gap:9},{t:30,at:'vent',k:'crawler',n:4,gap:3},{t:44,at:'winR',k:'oilman',n:2,gap:8}]},
+  /* 列車長的關卡：車廂一節一節進站（車門同時打開倒出一批），列車長在最後一節 */
+  conductorWave:{name:'BOSS · 列車長',boss:true,events:[{t:1,at:'trainL',k:'shambler',n:4,gap:0.2},{t:1,at:'trainR',k:'crawler',n:5,gap:0.2},{t:15,at:'trainL',k:'runner',n:3,gap:0.2},{t:15,at:'trainR',k:'riot',n:2,gap:0.3},{t:30,at:'trainL',k:'soldier',n:3,gap:0.3},{t:30,at:'trainR',k:'brute',n:1,gap:1},{t:44,at:'trainL',k:'conductor',n:1,gap:1},{t:44,at:'trainR',k:'frozen',n:2,gap:0.3}]},
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
   /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。
      怪少而硬，打哪裡有差：頭＝高傷害｜腳＝變慢，遊蕩者累積到血量的 legBreak 就斷腿（改用爬的，速度 ×crippleSpd）｜手＝打斷牠正要出的那一下，累積到 armBreak 就廢手（之後傷害 ×maimDmg）

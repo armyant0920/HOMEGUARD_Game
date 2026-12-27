@@ -319,6 +319,8 @@ function houseNight() {
   HS.dawn = false;
   HS.spawnT = 3;
   HS.bossDone = false;
+  A.buddy = HS.help ? { t: 2 } : null; // 白天幫過的鄰居今晚來幫忙開槍
+  HS.help = false;
   A.twist = HS.weather === 'fog' ? 'fog' : HS.weather === 'moon' ? 'frenzy' : null; // 白天預報的天氣
   A.rain = HS.weather === 'rain';
   HS.ceilAt =
@@ -1258,6 +1260,7 @@ function houseHUD() {
 /* ================= 白天 ================= */
 function houseDay() {
   state = 'hday';
+  hVisitRoll();
   {
     // 今晚的天氣：白天就知道，可以照著準備（BOSS 夜與停電夜沒有）
     const WX = AR_H.weather,

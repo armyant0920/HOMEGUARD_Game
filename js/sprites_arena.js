@@ -1251,6 +1251,40 @@ const ASPR = {};
   });
   FACE.tanker = FACE.oilman;
   KIT.tanker = { armY: 34, lift: 1.6, sway: 1.8 };
+  /* 列車長：高瘦、深藍色的長大衣和一排金釦子，戴大盤帽，嘴裡咬著哨子 */
+  PAL.conductor = repal('shambler', { 5: '#10162a', 6: '#1c2648', 7: '#d8b050', 13: '#0c1020', 14: '#28345c', 15: '#e8e0c0' });
+  SP.conductor = Object.assign({}, SP.shambler, {
+    leg: 26,
+    torso: 22,
+    shW: 9.5,
+    chest: 8,
+    belly: 7,
+    hunch: 1,
+    head: 8,
+    torsoFx(b, cx, cy) {
+      rectf(b, cx - 8, cy + 1, 16, 26, 5); // 長大衣
+      rectf(b, cx - 7, cy + 2, 14, 24, 6);
+      line(b, cx, cy + 2, cx, cy + 26, 5);
+      for (let k = 0; k < 4; k++) {
+        set(b, cx - 3, cy + 5 + k * 5, 7); // 兩排金釦子
+        set(b, cx + 3, cy + 5 + k * 5, 7);
+      }
+      rectf(b, cx - 9, cy + 1, 4, 3, 7); // 肩章
+      rectf(b, cx + 5, cy + 1, 4, 3, 7);
+      wound(b, cx + 3, cy + 18, 2, 2.6, 1);
+    },
+  });
+  FACE.conductor = function (b, x, y, S, P) {
+    eye(b, x - 3, y - 0.6, 1.4);
+    eye(b, x + 3, y - 0.6, 1.4);
+    mouth(b, x, y + 3.4, 3, P.jaw || 0, S);
+    rectf(b, x - 1, y + 3, 5, 2, 15); // 哨子
+    rectf(b, x - 9, y - 6, 18, 2, 5); // 帽簷
+    rectf(b, x - 7, y - 12, 14, 6, 6); // 帽身
+    rectf(b, x - 7, y - 8, 14, 1, 7);
+    rectf(b, x - 1, y - 11, 2, 2, 7); // 帽徽
+  };
+  KIT.conductor = { armY: 18, lift: 2.4, sway: 1.2 };
   /* 喚屍者：又高又瘦，披著破布，手指很長；眼睛和胸口發綠光 */
   PAL.necro = PX.hexs([
     null,
@@ -1702,6 +1736,56 @@ const ASPR = {};
         rectf(b, ox + 6, gy - 12, 9, 4, 12);
       }),
     ];
+    // 瓦斯爐：白色的爐台，旁邊一支瓦斯桶
+    P.stove = [
+      one(40, 40, (b, ox, gy) => {
+        rectf(b, ox - 14, gy - 22, 22, 22, 1);
+        rectf(b, ox - 13, gy - 21, 20, 20, 15);
+        rectf(b, ox - 13, gy - 21, 20, 3, 13);
+        for (let k = 0; k < 2; k++) rectf(b, ox - 11 + k * 9, gy - 24, 6, 2, 1);
+        rectf(b, ox - 10, gy - 14, 14, 9, 13);
+        PX.sCaps(b, ox + 12, gy - 14, ox + 12, gy - 4, 4, 4, 5);
+        rectf(b, ox + 11, gy - 20, 2, 4, 14);
+      }),
+      one(40, 40, (b, ox, gy) => {
+        rectf(b, ox - 14, gy - 8, 24, 8, 1);
+        rectf(b, ox - 13, gy - 7, 22, 6, 13);
+        rectf(b, ox - 6, gy - 11, 8, 4, 14);
+      }),
+    ];
+    // 壁爐：磚砌的，裡面有火
+    P.hearth = [
+      one(48, 44, (b, ox, gy) => {
+        rectf(b, ox - 18, gy - 32, 36, 32, 1);
+        rectf(b, ox - 17, gy - 31, 34, 30, 5);
+        for (let k = 0; k < 5; k++) rectf(b, ox - 17, gy - 26 + k * 6, 34, 1, 12);
+        rectf(b, ox - 19, gy - 34, 38, 4, 14);
+        rectf(b, ox - 11, gy - 20, 22, 20, 1);
+        tri(b, ox - 8, gy - 1, ox + 8, gy - 1, ox, gy - 16, 10);
+        tri(b, ox - 4, gy - 1, ox + 4, gy - 1, ox + 1, gy - 9, 11);
+      }),
+      one(48, 44, (b, ox, gy) => {
+        rectf(b, ox - 18, gy - 8, 36, 8, 1);
+      }),
+    ];
+    // 衣櫃：兩扇門的木櫃，門縫裡有一隻紅眼睛
+    P.wardrobe = [
+      one(40, 60, (b, ox, gy) => {
+        rectf(b, ox - 15, gy - 50, 30, 50, 1);
+        rectf(b, ox - 14, gy - 49, 28, 48, 2);
+        rectf(b, ox - 14, gy - 49, 28, 3, 3);
+        rectf(b, ox - 1, gy - 46, 2, 44, 1);
+        rectf(b, ox - 5, gy - 26, 2, 5, 9);
+        rectf(b, ox + 3, gy - 26, 2, 5, 9);
+        rectf(b, ox - 1, gy - 34, 2, 2, 7);
+      }),
+      one(40, 60, (b, ox, gy) => {
+        rectf(b, ox - 16, gy - 10, 32, 10, 1);
+        rectf(b, ox - 15, gy - 9, 30, 8, 2);
+        rectf(b, ox - 18, gy - 15, 12, 6, 3);
+        rectf(b, ox + 5, gy - 13, 10, 4, 2);
+      }),
+    ];
     ASPR.prop = P;
   }
   /* ---------- 組裝 ---------- */
@@ -1819,6 +1903,7 @@ const ASPR = {};
     for (const k of ['riot', 'soldier', 'frozen']) ASPR[k] = buildHumanoid(k, 76, 84);
     ASPR.oilman = buildHumanoid('oilman', 84, 84);
     ASPR.tanker = buildHumanoid('tanker', 170, 150);
+    ASPR.conductor = buildHumanoid('conductor', 76, 104);
     for (const id in SURVIVOR_LOOKS) ASPR[id] = buildHumanoid(id, 76, 84);
     buildHive();
     buildProps();

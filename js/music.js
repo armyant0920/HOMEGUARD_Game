@@ -260,8 +260,12 @@ function musicUpdate() {
       use = null; // 選強化時沿用剛才的曲子
     else if (A.hive) use = 'boss_hive';
     else if (W0.boss) use = 'boss_maw';
-    else if (A.darkTarget > 0.5) use = 'dark';
-    else use = 'combat';
+    else {
+      // 場景有自己的曲子就播它；突然熄燈（比場景原本暗很多）才換成熄燈的曲子
+      const own = HG_DATA.music.use['stage_' + A.stageId] ? 'stage_' + A.stageId : null,
+        sudden = A.darkTarget > 0.5 && A.darkTarget > (A.stage.dark || 0) + 0.1;
+      use = sudden || (!own && A.darkTarget > 0.5) ? 'dark' : own || 'combat';
+    }
     k = Math.min(1, aFoes().length / 9) * 0.75 + ((A.maxHearts - A.hearts) / A.maxHearts) * 0.35;
   } else if (state === 'paused') use = null;
   if (A && state === 'arena' && (A.phase === 'dead' || A.phase === 'win')) use = 'title';

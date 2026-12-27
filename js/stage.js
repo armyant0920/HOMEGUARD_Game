@@ -47,6 +47,7 @@ const ENT_TYPES = {
   elevator: { name: '電梯', role: 'door', wall: true, y: 62, w: 50, h: 86, t: 0.5, batch: { every: 6 } },
   train: { name: '列車車門', role: 'door', wall: true, y: 62, w: 46, h: 86, t: 0.5, batch: { every: 8, sync: true } },
   crash: { name: '被車撞破的牆', role: 'door', wall: true, y: 72, w: 66, h: 76, t: 0.5, sealed: { after: [7, 12] } },
+  fridge: { name: '冰櫃', role: 'fridge', wall: true, y: 60, w: 22, h: 82, t: 0.9 }, // 只有指定從這裡出來的怪會用（凍屍）
   hatch: { name: '地板暗門', role: 'vent', enter: 'rise', t: 0.8 },
   hole: { name: '天花板破洞', role: 'win', enter: 'fall', t: 0.6 },
   side: { name: '側門', role: 'door', enter: 'side', t: 0.6 },

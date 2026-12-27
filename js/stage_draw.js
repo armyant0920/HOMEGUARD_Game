@@ -700,6 +700,19 @@ function entSlideDoors(c, e, open, col, stripe) {
   }
 }
 const ENT_DRAW = {
+  /* 冰櫃：平常就是背景那台冰箱；有東西要出來時門打開、裡面是黑的、冒冷氣 */
+  fridge(c, e, s) {
+    const k = Math.max(clamp(s.open, 0, 1), s.bang > 0 ? 0.5 : 0);
+    if (k <= 0) return;
+    ar(c, e.x - 11, 60, 22, 82, '#06090c');
+    ar(c, e.x - 11, 60, Math.max(2, Math.round(22 * (1 - k) * 0.5)), 82, '#bfe4ee'); // 甩開的門板
+    ar(c, e.x - 11, 60, 1, 82, '#5a6a74');
+    for (let i = 0; i < 6; i++) {
+      const t = (performance.now() / 900 + i * 0.17) % 1;
+      c.fillStyle = 'rgba(200,235,255,' + (0.3 * (1 - t)).toFixed(2) + ')';
+      c.fillRect(Math.round(e.x - 14 + i * 5 + Math.sin(i * 3 + t * 6) * 3), Math.round(138 + t * 14), 8, 4); // 冷氣往下流
+    }
+  },
   /* 鐵捲門：被撞開後往上捲 */
   shutter(c, e, s, j) {
     const h = 82 * (1 - clamp(s.open, 0, 1));

@@ -168,7 +168,8 @@ function routeEnc(nd, d, bossKind) {
     const B = ROUTE.bosses[bossKind];
     waves = [
       genWaves(d, 'search', nd.loc)[0],
-      { hive: AR.hiveWave, nest: AR.nestWave, tanker: AR.tankerWave }[bossKind] || AR.waves[AR.waves.length - 1],
+      { hive: AR.hiveWave, nest: AR.nestWave, tanker: AR.tankerWave, conductor: AR.conductorWave }[bossKind] ||
+        AR.waves[AR.waves.length - 1],
     ];
     waves[0].name = '前哨';
   } else waves = genWaves(d, nd.type, nd.loc);

@@ -30,7 +30,7 @@ registerMode({
 });
 SCREENS.town = { draw: () => townDraw(), click: (x, y) => townClick(x, y), music: 'map' };
 const TOWN_BENCH = [W - 324, H - 52, 300];
-const TOWN_BOSS = { maw: '巨口', hive: '巢母', nest: '蟲巢', tanker: '油罐' };
+const TOWN_BOSS = { maw: '巨口', hive: '巢母', nest: '蟲巢', tanker: '油罐', conductor: '列車長' };
 function townStart() {
   aNewRun('town', Object.assign({}, TOWN_HOOKS, { rules: META.heavy === false ? null : AR.heavy }));
   A.owned = ['pistol']; // 槍要自己買
@@ -250,7 +250,9 @@ function townArrive(id) {
     if (P.special && n > 0 && !boss)
       enc.waves = enc.waves.map(w =>
         Object.assign({}, w, {
-          events: (w.events || []).concat([{ t: rand(3, 7), at: 'door', k: P.special, n: Math.min(4, n), gap: rand(3, 5) }]),
+          events: (w.events || []).concat([
+            { t: rand(3, 7), at: P.specialAt || 'door', k: P.special, n: Math.min(4, n), gap: rand(3, 5) },
+          ]),
         }),
       );
     enc.final = false; // 地點的 BOSS 不是關底：打贏回地圖

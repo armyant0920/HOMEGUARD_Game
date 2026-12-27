@@ -13,14 +13,14 @@
 window.HG_DATA = window.HG_DATA || {};
 window.HG_DATA.town = {
   turns:10,depth:[2,1.4,7],turnDepth:0.15,finalDepth:7,
-  finals:['nest','maw','hive'],
+  finals:['conductor','conductor','nest','maw','hive'],   // 關底從這裡面隨機抽（重複寫＝機率比較高）
   clinic:{heal:4,maxHp:18},
   events:{chance:0.3},
   places:{
     shop    :{name:'五金行',  x:130,y:206,kind:'shop', note:'插件、消耗品（每次進不同的貨）'},
     guns    :{name:'槍械行',  x:356,y:206,kind:'guns', note:'槍、子彈、插件'},
     clinic  :{name:'診所',    x:130,y:336,kind:'clinic',note:'包紮；強心針'},
-    store   :{name:'便利商店',x:350,y:112,kind:'fight',stage:'store',special:'frozen',levels:[
+    store   :{name:'便利商店',x:350,y:112,kind:'fight',stage:'store',special:'frozen',specialAt:'fridge',levels:[
       {enc:'defend',reward:{scrap:14,herb:1,decoy:1}},
       {enc:'defend',variant:'survive',reward:{scrap:20,herb:2}},
       {enc:'elite',reward:{scrap:26,herb:2,maxHp:1}}]},

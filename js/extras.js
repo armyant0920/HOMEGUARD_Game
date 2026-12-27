@@ -6,7 +6,7 @@
    數值在 data/arena.js：monsters 裡各怪自己的欄位（oil、ice、pin、tanker、shield），以及 decoy、mine、trap、phases。 */
 const X_FIRE = ['molotov', 'barrel', 'lamp', 'fire', 'tanker']; // 這些來源的傷害算「火」
 const X_NAME = { decoy: '誘餌', mine: '絆線地雷', trap: '捕獸夾' };
-const xBig = m => m.kind === 'boss' || m.kind === 'brute' || !!m.M.tanker || !!m.M.nest;
+const xBig = m => m.kind === 'boss' || m.kind === 'brute' || !!m.M.tanker || !!m.M.nest || !!m.M.conductor;
 const xNear = (a, b, ru, rz) => Math.abs(a.u - b.u) <= ru && Math.abs(a.z - b.z) <= rz;
 /* 有盾（菁英的持盾，或防暴警察還拿著盾） */
 const aShielded = m => m.elite === 'shield' || (!!m.M.shield && !m.noShield && !m.maimed);
@@ -69,6 +69,25 @@ function xPre(m, dt) {
     for (const o of A.oils) if (xNear(o, m, 0.2, 0.1)) o.lit = true; // 踩過的油也點著
     if (m.hp <= 0) aKill(m, { w: 'fire' });
   }
+  if (m.M.conductor && m.st !== 'enter') {
+    const C = m.M.conductor;
+    m.whT = (m.whT === undefined ? 3 : m.whT) - dt;
+    m.shT = (m.shT === undefined ? 2 : m.shT) - dt;
+    if (m.whT <= 0) {
+      m.whT = C.whistle;
+      const q = aPos(m);
+      for (let i = 0; i < C.pack.n; i++)
+        A.queue.push({ t: A.waveT + 0.5 + i * 0.25, at: i % 2 ? 'trainL' : 'trainR', k: aPick(C.pack.kinds) });
+      A.queue.sort((a, b) => a.t - b.t);
+      A.fx.push({ kind: 'pop', x: q.x, y: q.y - m.M.h * q.s * 0.85, r: 70, t: 0, life: 0.5, c: '#ffe060' });
+      aText(q.x, q.y - m.M.h * q.s - 16, '吹哨：下一節車廂進站', '#ffe060', true);
+      sfxAtA(m, 'alert');
+    }
+    if (m.shT <= 0 && m.st === 'walk') {
+      m.shT = C.shoot;
+      aLaunch(m, 'rock'); // 丟剪票鉗（可以打下來）
+    }
+  }
   if (m.M.tanker && m.st !== 'dead') {
     const T = m.M.tanker;
     m.leak = m.leak || 0;
@@ -88,6 +107,7 @@ function xPre(m, dt) {
 }
 /* 怪走完這一步之後：被夾住／釘住的不能前進；誘餌把還沒走過它的怪留在它旁邊 */
 function xMoved(m, z0, u0, dt) {
+  if (m.M.conductor) m.z = Math.min(m.z, m.M.conductor.holdZ); // 列車長不靠近
   if (m.rootT > 0) {
     m.rootT -= dt;
     m.z = Math.min(m.z, z0);
@@ -110,6 +130,13 @@ function xMoved(m, z0, u0, dt) {
 }
 function xKill(m, o, p) {
   o = o || {};
+  if (m.M.ice && m.ice > 0) {
+    aFreezeAt(m.u, m.z, m.M.ice.shatter); // 還凍著就被殺：冰殼碎裂，旁邊的怪結冰
+    aText(p.x, p.y - m.M.h * p.s - 22, '冰殼碎了 — 旁邊的怪結冰！', '#9ad8ff', true);
+  }
+  if (m.M.conductor) A.queue.length = 0; // 後面的車廂不來了
+  if (m.M.conductor)
+    for (const o2 of A.mons) if (o2 !== m && o2.st !== 'dead') aHit(o2, 9999, { w: 'boss', gib: true, raw: true }); // 列車長倒了，其他的跟著倒
   if (m.M.oil) A.oils.push({ u: m.u, z: m.z, t: AR.oilLife, lit: m.ablaze > 0 });
   if (m.M.ammoDrop) aText(p.x, p.y - m.M.h * p.s - 22, aGiveAmmo() || '子彈都是滿的', '#9cff7a', true);
   if (m.M.pin) {
@@ -207,9 +234,83 @@ function xGadgets(dt) {
   }
 }
 
+/* ---------- 場景機關：壁爐、瓦斯爐、衣櫃 ---------- */
+/* 回傳 true＝這一下由機關自己處理（不扣耐久） */
+function xPropHit(p, by) {
+  const E = p.P.ember;
+  if (!E) return false;
+  if ((p.cd || 0) <= 0 && AR.weapons[by]) {
+    p.cd = E.cd;
+    A.fires.push({ u: p.u, z: p.z + E.dz, t: E.fire });
+    const q = aProj(p.u, p.z);
+    aDebris(q.x, q.y - 10 * q.ps, 18, q.y, ['#ff6a1e', '#ffd85a', '#3a2a20']);
+    aText(q.x, q.y - 34 * q.ps, '火星濺出來了', '#ffb040', true);
+    sfx.boom();
+  }
+  return true;
+}
+function xPropDead(p, q) {
+  if (p.P.gas) {
+    A.gas = { t: p.P.gas.t, dmg: p.P.gas.dmg };
+    A.banner = '瓦斯外洩！';
+    A.bannerSub = p.P.gas.t + ' 秒後整個房間會爆炸';
+    A.bannerT = 1.6;
+    sfx.alert();
+  }
+  if (p.P.ambush && !p.out) xAmbush(p, true);
+}
+/* 衣櫃裡的東西出來了。early＝是你先把衣櫃打爛的：牠摔出來暈著，還掉一樣東西 */
+function xAmbush(p, early) {
+  const B = p.P.ambush,
+    q = aProj(p.u, p.z);
+  p.out = true;
+  if ((A.enc.depth || 0) < B.from && !A.ui.lights) return;
+  const m = aSpawn(B.kind, 'door');
+  m.elite = null;
+  m.u = m.tu = p.u;
+  m.z = p.z + 0.04;
+  m.ein = null;
+  m.st = 'hurt';
+  m.hf = 0;
+  m.t = early ? B.stun : 0.4;
+  aDebris(q.x, q.y - 20 * q.ps, 16, q.y, ['#4a3626', '#7a5a3c']);
+  aText(q.x, q.y - 54 * q.ps, early ? '衣櫃裡躲著一隻 — 摔出來了' : '衣櫃裡有東西衝出來！', early ? '#7fe0c0' : '#ff8070', true);
+  if (early) aLoot(q.x, q.y - 30 * q.ps);
+  else sfx.breach();
+}
+function xFixtures(dt) {
+  for (const p of A.props) {
+    if (p.cd > 0) p.cd -= dt;
+    if (p.P.ambush && !p.dead && !p.out && A.phase === 'wave') {
+      if (p.amb === undefined) p.amb = rand(p.P.ambush.amb[0], p.P.ambush.amb[1]);
+      p.amb -= dt;
+      if (p.amb <= 0) xAmbush(p, false);
+    }
+  }
+  if (!A.gas) return;
+  A.gas.t -= dt;
+  if (A.gas.t > 0) return;
+  const G = A.gas;
+  A.gas = null;
+  A.shake = Math.max(A.shake, 2);
+  A.hurtFlash = 0.6;
+  sfx.boom();
+  for (const m of aAlive())
+    if (!m.away && m.kind !== 'core') aHit(m, G.dmg * aThrowMul(), { w: 'gas', knock: 0.2, stun: 0.8, gib: true, raw: true });
+  for (const u of [-0.6, 0, 0.6]) {
+    const q = aProj(u, 0.45);
+    A.fx.push({ kind: 'boom', x: q.x, y: q.y - 30, r: 110, t: 0, life: 0.45 });
+    A.fires.push({ u, z: 0.4, t: 3 });
+  }
+  const n = Math.min(1, A.hearts - 0.5);
+  if (n > 0) aPlayerHurt(n, 'gas');
+  aText(240, 150, '轟！整個房間都炸了', '#ffb040', true);
+}
+
 /* ---------- 每幀 ---------- */
 function xUpdate(dt) {
   xGadgets(dt);
+  xFixtures(dt);
   // 地上的油：碰到火就燒起來（火會沿著相鄰的油一路燒過去）
   for (let i = A.oils.length - 1; i >= 0; i--) {
     const o = A.oils[i];
@@ -253,7 +354,7 @@ function xPhases() {
       TL.ev('phase', { k: who });
     };
   for (const m of A.mons) {
-    if (m.st === 'dead' || !(m.kind === 'boss' || m.M.nest || m.M.tanker)) continue;
+    if (m.st === 'dead' || !(m.kind === 'boss' || m.M.nest || m.M.tanker || m.M.conductor)) continue;
     m.ph = m.ph || 0;
     if (m.ph < P.at.length && m.hp <= m.maxHp * P.at[m.ph]) {
       m.ph++;
@@ -376,6 +477,14 @@ function xDrawTop() {
       ar(ax, q.x - hw, q.y - 3 * s, hw * 2, Math.max(1, 2 * s), '#a8aec0');
       for (let i = 0; i < 4; i++) ar(ax, q.x - hw + (i * hw * 2) / 3 - 1, q.y - 6 * s, Math.max(1, s), 4 * s, '#d8dce8');
     }
+  }
+  if (A.gas) {
+    ax.fillStyle = 'rgba(190,220,120,' + (0.12 + Math.sin(A.t * 10) * 0.05) + ')'; // 瓦斯：整個房間發黃
+    ax.fillRect(0, 0, LW, FLOOR1);
+    ax.fillStyle = '#ffe060';
+    ax.font = 'bold 14px monospace';
+    ax.textAlign = 'center';
+    ax.fillText('瓦斯 ' + A.gas.t.toFixed(1), 240, 60);
   }
   for (const b of A.screenBlood) {
     const k = b.t / b.life,

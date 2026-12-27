@@ -222,10 +222,12 @@ function hvEnter(o) {
   const u = clamp(aEntPos(aStageEnt(AR.stages[r.stage], E.at)).u + rand(-0.2, 0.2), -0.85, 0.85),
     m = aSpawnPart('tentacle', u, rand(0.3, 0.46));
   m.fromE = E;
+  m.look = 'tentacle_lunge'; // 細的、頂端是一根骨刺
   m.lungeDmg = HVX.out.dmg;
   if (Math.random() < HVX.out.creep) {
     // 爬過來的粗觸手：不射刺、不縮回去，慢慢爬到你面前再砸
     m.creep = true;
+    m.look = 'tentacle_creep'; // 粗的、一節一節、頂端是一張嘴
     m.fromE = null;
     m.size = HVX.out.creepSize;
     m.maxHp *= HVX.out.creepHp;

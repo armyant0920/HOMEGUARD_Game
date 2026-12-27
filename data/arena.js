@@ -66,6 +66,7 @@ HG_DATA.arena={
     eye     :{name:'巢母的眼',hp:99999,spd:0,dmg:1,kb:0,hw:14,h:20,score:0,scrap:0,part:true},   // 守家最後一夜牆上的中眼（js/house_hive.js）
     spike   :{name:'尖刺',hp:9, spd:0,dmg:1,kb:0,hw:14,h:30,score:20,scrap:0,part:true},
     core    :{name:'巢母之眼',hp:9999,spd:0,dmg:0,kb:0,hw:40,h:84,score:800,scrap:0,part:true},
+    thief   :{name:'竊賊',  hp:14,spd:0.16,dmg:0,kb:0.8,hw:8, h:48,score:60,scrap:4,thief:true},   // 不咬人，專偷槍。行為見下面的 thief
     wrecker :{name:'拆除者',hp:22,spd:0.1, dmg:1,kb:0.6,hw:13,h:56,score:35,scrap:3,wrecker:true,propDmg:16},   // 專拆工事：先去打沙包、砲塔、掩體（每下 propDmg），拆光了才來找你
     necro   :{name:'喚屍者',hp:70,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
     nest    :{name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
@@ -121,7 +122,7 @@ HG_DATA.arena={
   goals:{survive:{time:[40,6]},hunt:{appear:5,hpMul:5,necro:{from:2,chance:0.55},   // necro：從第幾排起、多少機率首領是喚屍者
     deep:{from:4,kind:'brute',hpMul:2.2},kind:'spitter'},endlessRate:[1.5,0.11]},   // endlessRate＝每 1 成本隔幾秒＝[0]-[1]×排數
   /* 菁英詞綴（路線的菁英節點）：血量 ×hpMul、零件 ×scrapMul */
-  elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫',eater:'啃屍',shade:'暗影',thief:'小偷'},
+  elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫',eater:'啃屍',shade:'暗影'},
     /* 新詞綴的數值。commander：ru/rz 範圍內的其他怪速度 ×spd、受到的傷害 ×dmg
        shield：正面傷害 ×block（貫穿、爆炸、火焰、牠出手的瞬間不受影響）
        grabber：抓住玩家 hold 秒，這段時間不能開槍，推擊(F)可以掙脫；沒掙脫就扣 dmg 心
@@ -130,8 +131,6 @@ HG_DATA.arena={
              吃到第 dmgAt 具起攻擊多扣 1 心，最多長 max 次。火可以把屍體燒掉 */
     /* shade 暗影：只在有燈光系統的模式出現。在黑暗裡受到的傷害 ×dark；被燈或閃光彈照到時每秒燒掉 burn 比例的血 */
     shade:{dark:0.2,burn:0.12,hpMul:1.5},
-    /* thief 小偷：跑得快（spd）。碰到你不咬人，而是搶走你一把沒拿在手上的槍然後逃。逃走前殺掉牠槍就掉回來；逃掉的話這一場（這一夜）結束才還你 */
-    thief:{spd:1.5},
     commander:{ru:0.5,rz:0.3,spd:1.3,dmg:0.6},shield:{block:0.1},grabber:{hold:2.2,dmg:2},screamer:{holdZ:0.3,every:4.5,n:2,kind:'crawler'},eater:{spd:0.8,time:2.4,hp:1.5,size:0.22,grow:1.12,dmgAt:2,max:4}},
   /* 場景主題：各地點的配色、入口、有沒有燈、擺哪些物件。props＝[種類,u,z] */
   /* 場景。可以用 editor.html 的「場景」分頁用拖的編輯。
@@ -165,6 +164,10 @@ HG_DATA.arena={
   /* 喚屍者（獵殺目標）：站在遠處（holdZ）不靠近。每 every 秒舉手施法 cast 秒，把最多 raise 具屍體叫起來（血量 hpFrac）；
      沒有屍體就叫 summon。施法時打掉牠 breakDmg 的血可以打斷。牠叫起來的只要還有活著的，牠受到的傷害 ×guardMul。每損失 fleeAt 比例的血就逃出去，過 back 秒從門回來。 */
   necro:{holdZ:0.24,every:5,guardMul:0.2,cast:1.8,raise:2,hpFrac:0.6,breakDmg:8,fleeAt:0.34,maxFlee:2,back:[5,8],summon:{kind:'crawler',n:2}},
+  /* 竊賊：走到 holdZ 就停下來盯著你，蓄力 wind 秒後伸出舌頭捲走一把你沒拿在手上的槍（蓄力時打掉牠 breakDmg 的血可以打斷，retry 秒後再來）。
+     得手之後不再攻擊，只會躲：守家時逃到別的方向（優先挑沒開燈的）；其他模式縮到場外 away 秒再回來躲在遠處。
+     每被打掉 fleeAt 比例的血就再逃一次。殺掉牠槍就掉回來；一場（一夜）結束時還沒殺掉，牠會丟下槍逃走。同時最多一隻。 */
+  thief:{holdZ:0.3,wind:1.7,breakDmg:5,retry:3,fleeAt:0.25,away:[4,6]},
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
   /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。
@@ -177,7 +180,7 @@ HG_DATA.arena={
      lurk＝潛伏者（這些怪種）：先躲到掩體後面再撲出來；被打到剩 lurkFlee 血以下而且硬直過，就逃出去，lurkBack 秒後從別的入口回來，最多逃 lurkRetreats 次 */
   heavy:{
     scale:[1.05,3.6],maxAlive:5,hpMul:4,dropChance:0.16,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
-    hp:{nest:1.6,necro:2.2,wrecker:2.5,runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
+    hp:{nest:1.6,necro:2.2,wrecker:2.5,thief:3,runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
     refill:0.1,lootAmmo:0.2,
     // 手槍子彈無限（但最弱）；其他槍的子彈很少，要省著用、或花零件買
     startWeapons:['pistol','shotgun'],

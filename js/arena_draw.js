@@ -288,6 +288,13 @@ function aDrawMon(m) {
     if (hid) ax.restore();
   }
   ax.globalAlpha = 1;
+  if (m.loot && m.st !== 'dead') {
+    // 竊賊身上背著你的槍：頭上一個黃色的標記
+    const yy = q.y - m.M.h * s - 10;
+    ar(ax, q.x - 5, yy - 2, 10, 4, '#0b0a10');
+    ar(ax, q.x - 4, yy - 1, 8, 2, '#ffd24a');
+    ar(ax, q.x + 1, yy + 1, 2, 3, '#ffd24a');
+  }
   if (m.st === 'dead' || (m.elite === 'cloaked' && al < 0.5)) return;
   const topY = q.flip ? q.y + m.M.h * s + 6 : m.kind === 'core' ? q.y - 84 : q.y - m.M.h * s - 8;
   // 蓄力警示
@@ -800,6 +807,18 @@ function arenaRender() {
       ax.arc(f.x, f.y, f.r * k, 0, 6.28);
       ax.stroke();
       ax.globalAlpha = 1;
+    } else if (f.kind === 'tongue') {
+      // 竊賊的舌頭：一條粉紅色的線從嘴巴甩到你的槍上
+      const e = Math.min(1, k * 2.5);
+      ax.strokeStyle = '#0b0a10';
+      ax.lineWidth = 4;
+      ax.beginPath();
+      ax.moveTo(f.x0, f.y0);
+      ax.lineTo(lerp(f.x0, f.x1, e), lerp(f.y0, f.y1, e));
+      ax.stroke();
+      ax.strokeStyle = '#ff7a9a';
+      ax.lineWidth = 2;
+      ax.stroke();
     } else if (f.kind === 'tracer') {
       ax.strokeStyle = 'rgba(255,240,160,' + (1 - k) + ')'; // 砲塔的彈道
       ax.lineWidth = 1;
@@ -983,7 +1002,7 @@ function aDrawStatus() {
     ctx.textAlign = 'center';
     ctx.font = '14px monospace';
     ctx.fillStyle = '#ffd24a';
-    ctx.fillText('被搶走：' + A.stolen.map(k => aWbase(k).name).join('、') + '（殺掉小偷拿回來）', 480, 114);
+    ctx.fillText('被搶走：' + A.stolen.map(k => aWbase(k).name).join('、') + '（殺掉竊賊拿回來）', 480, 114);
   }
   if (A.buddy) {
     ctx.textAlign = 'left';

@@ -26,8 +26,23 @@ const HOUSE_HOOKS = {
   onRetreat(m) {
     const others = HS.rooms.filter(r => r.i !== HS.cur),
       r = others.find(x => !hLit(x)) || others[(Math.random() * others.length) | 0],
-      S = AR.stages[r.stage],
-      n = aMkMon(m.kind, S.ents.find(e => e.type === 'door').id, S);
+      S = AR.stages[r.stage];
+    if (m.M.thief) {
+      // 竊賊：整隻搬到別的方向躲（優先沒開燈的），身上的槍跟著走
+      if (m.cover) ((m.cover.occ = null), (m.cover = null));
+      A.mons.splice(A.mons.indexOf(m), 1);
+      m.st = 'walk';
+      m.z = 0.14;
+      m.u = m.tu = rand(-0.6, 0.6);
+      m.fleeHp = m.hp - m.maxHp * AR.thief.fleeAt;
+      r.store.mons.push(m);
+      A.banner = '竊賊逃到' + r.name.split(' · ')[1] + '去了';
+      A.bannerSub = hLit(r) ? '' : '那邊沒開燈';
+      A.bannerT = 2;
+      TL.ev('lurk', { to: r.i, dark: !hLit(r), thief: 1 });
+      return true;
+    }
+    const n = aMkMon(m.kind, S.ents.find(e => e.type === 'door').id, S);
     n.hp = m.hp;
     n.retreats = m.retreats + 1;
     n.st = 'walk';
@@ -47,6 +62,7 @@ const HOUSE_HOOKS = {
     if (!sv.dead) list.push({ k: sv.z, draw: () => hSvDraw(sv) });
   },
   panelChips: () => housePanelChips(),
+  thiefStay: () => !HS.dawn, // 守家：竊賊會一直躲到天快亮才丟下槍逃走
   shotMiss: (px, py, dmg) => hvShotMiss(px, py, dmg),
   autoReload: () => HS.rooms[HS.cur].sv.kind === 'kid', // 小孩在你身邊：收著的槍會自己裝填
   drawEntrances: () => houseDrawEnts(),
@@ -680,7 +696,7 @@ function houseUpdate(dt) {
         if (m.t > 2) L.splice(i, 1);
         continue;
       }
-      if (m.M.part || m.kind === 'boss') continue;
+      if (m.M.part || m.kind === 'boss' || m.loot) continue; // 背著槍躲起來的竊賊不會過來打人
       if (m.z < AR.atkZ) {
         m.z = Math.min(AR.atkZ, m.z + ((Math.max(0.05, m.M.spd) * dt) / BK.slow) * (hLit(r) ? 1 : AR.dark.spd));
         m.backT = BK.firstHit;
@@ -703,6 +719,8 @@ function houseUpdate(dt) {
           if (m.hp <= 0) {
             m.st = 'dead';
             m.t = 1.5;
+            if (m.loot) aLootBack(m); // 別的方向的砲塔打死了竊賊
+            if (m.M.thief) A.thiefN = Math.max(0, A.thiefN - 1);
             A.kills++;
             A.scrap += m.M.scrap || 0;
             A.score += m.M.score;
@@ -712,6 +730,17 @@ function houseUpdate(dt) {
       }
     }
   }
+  // 天快亮了：還躲在別的方向的竊賊丟下槍逃走
+  if (HS.dawn)
+    for (const r of HS.rooms)
+      if (r.i !== HS.cur)
+        for (const m of r.store.mons)
+          if (m.M.thief && m.st !== 'dead') {
+            if (m.loot) aLootBack(m);
+            m.st = 'dead';
+            m.gone = true;
+            A.thiefN = Math.max(0, A.thiefN - 1);
+          }
   // 最後一夜：那一夜的怪清完之後，巢母才登場
   const nightClear =
     HS.dawn &&

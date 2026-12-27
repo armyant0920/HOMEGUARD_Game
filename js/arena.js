@@ -474,6 +474,8 @@ function aSpawn(kind, at) {
 }
 /* 造一隻從入口 at 出現的怪（不放進場上）。stage 省略＝目前的場景；守家替不在場的房間造怪時會指定 */
 function aMkMon(kind, at, stage) {
+  // 竊賊：你只有一把槍、或場上已經有一隻的時候不出，換成衝刺者
+  if (AR.monsters[kind].thief && (A.owned.length < 2 || A.thiefN > 0)) kind = 'runner';
   const M = AR.monsters[kind],
     big = kind === 'boss' || !!M.nest,
     E = aStageEnt(stage || A.stage, at),
@@ -530,7 +532,6 @@ function aMkMon(kind, at, stage) {
     m.elite = ks[(Math.random() * ks.length) | 0];
     m.hp = m.maxHp = M.hp * AR.elite.hpMul;
     if (m.elite === 'frenzy') m.spdMul = 1.5;
-    if (m.elite === 'thief') m.spdMul = AR.elite.thief.spd;
     if (m.elite === 'shade') m.hp = m.maxHp = m.maxHp * AR.elite.shade.hpMul;
     if (m.elite === 'eater') m.spdMul = AR.elite.eater.spd;
     m.scrT = 2.5; // 尖叫者：多久後叫第一次
@@ -566,6 +567,11 @@ function aMkMon(kind, at, stage) {
   ) {
     m.tg = A.obj.gen;
     m.tu = m.tg.u + rand(-0.14, 0.14);
+  }
+  if (M.thief) {
+    A.thiefN = (A.thiefN || 0) + 1;
+    m.tu = rand(-0.6, 0.6);
+    m.retryT = 0.5;
   }
   if (M.necro) {
     m.castT = AR.necro.every * 0.25; // 一進場很快就先叫一批
@@ -690,14 +696,8 @@ function aPlayerHurt(n, by) {
 }
 function aKill(m, o) {
   const p = aProj(m.u, m.z);
-  if (m.loot) {
-    // 小偷死了：槍掉回來
-    A.stolen.splice(A.stolen.indexOf(m.loot), 1);
-    if (A.owned.indexOf(m.loot) < 0) A.owned.push(m.loot);
-    A.owned.sort((x, y) => AR.weaponOrder.indexOf(x) - AR.weaponOrder.indexOf(y));
-    aText(p.x, p.y - 40 * p.s, '拿回' + aWbase(m.loot).name, '#9cff7a', true);
-    m.loot = null;
-  }
+  if (m.loot) aLootBack(m, p.x, p.y - 40 * p.s); // 竊賊死了：槍掉回來
+  if (m.M.thief) A.thiefN = Math.max(0, (A.thiefN || 0) - 1);
   if (m.st === 'ceil' || m.st === 'wallup') {
     m.z = clamp(m.c * 0.9, 0, 0.85);
   }
@@ -1081,7 +1081,7 @@ function aHitProp(p, dmg, by) {
 }
 /* ---------------- 位置與判定（畫面像素） ---------------- */
 function aFrame(m) {
-  const S = ASPR[m.kind],
+  const S = ASPR[m.look || m.kind], // look＝同一種怪的另一套造型（例如不同的觸手）
     t = m.t;
   if (m.kind === 'spike' && (m.st === 'walk' || m.st === 'enter')) return S.walk[Math.min(3, Math.floor(m.g * 4))];
   if (m.kind === 'core') {
@@ -1645,17 +1645,6 @@ function aBehave(m, dt) {
         A.banner = '發電機被毀了';
         A.bannerT = 1.8;
       }
-    } else if (m.elite === 'thief' && !m.loot && A.owned.length > 1) {
-      // 小偷：搶走一把沒拿在手上的槍，轉身就跑
-      const k = aPick(A.owned.filter(x => x !== A.weapon));
-      A.owned.splice(A.owned.indexOf(k), 1);
-      m.loot = k;
-      A.stolen.push(k);
-      m.st = 'flee';
-      aText(240, 130, aWbase(k).name + '被搶走了！殺掉牠拿回來', '#ffd24a', true);
-      sfx.alert();
-      TL.ev('steal', { k });
-      return;
     } else if (m.elite === 'grabber' && !A.grab) {
       A.grab = { m, t: AR.elite.grabber.hold }; // 抓住玩家：不能開槍，要推開
       m.t = AR.elite.grabber.hold + 0.1;
@@ -2654,6 +2643,7 @@ function aUpdMonsters(dt) {
     else if (m.kind === 'boss' && m.st !== 'enter') aBoss(m, dt);
     else if (m.M.nest) aNest(m, dt);
     else if (m.M.necro) aNecro(m, dt);
+    else if (m.M.thief) aThief(m, dt);
     else if (m.frozen > 0)
       m.frozen -= dt; // 結冰：站在原地
     else if (!aHeavy(m, dt) && !aEat(m, dt)) {
@@ -2757,6 +2747,116 @@ function aRevive(c, frac, text, by) {
   if (text) aText(p.x, p.y - 44 * p.s, text, '#9cff7a', true);
   TL.ev('revive', { k: kind });
   return m;
+}
+/* 竊賊：盯著你蓄力，伸舌頭捲走一把槍；得手之後只會躲和逃 */
+function aThief(m, dt) {
+  const N = AR.thief,
+    q = aPos(m),
+    top = q.y - m.M.h * q.s - 12;
+  if (m.away) {
+    m.t -= dt; // 縮在場外
+    if (m.t <= 0) {
+      m.away = false;
+      m.st = 'walk';
+      m.z = 0.03;
+      m.u = m.tu = rand(-0.7, 0.7);
+      m.fleeHp = m.hp - m.maxHp * N.fleeAt;
+    }
+    return;
+  }
+  m.anim += dt * 1.6;
+  // 只剩牠了：丟下槍逃走（不然這一波結束不了）
+  if (m.loot && !A.queue.length && aFoes().every(x => x.M.thief) && !aHook('thiefStay', m)) {
+    aLootBack(m, q.x, top);
+    aText(q.x, top - 14, '牠丟下槍逃了', '#ffb0a0', true);
+    m.st = 'dead';
+    m.t = 0;
+    m.gone = true;
+    A.thiefN = Math.max(0, A.thiefN - 1);
+    return;
+  }
+  if (m.st === 'enter' || m.st === 'hurt') {
+    m.t -= dt;
+    if (m.t <= 0) m.st = 'walk';
+    return;
+  }
+  if (m.st === 'retreat') {
+    m.z -= dt * 0.5; // 往入口逃
+    if (m.z <= 0.02) {
+      if (!aHook('onRetreat', m)) {
+        m.away = true; // 模式沒有別的地方讓牠躲：縮到場外，過一陣子回來
+        m.t = rand(N.away[0], N.away[1]);
+        m.u = 9;
+      }
+    }
+    return;
+  }
+  if (m.loot) {
+    // 得手了：躲在遠處，被打痛就逃
+    if (m.hp <= m.fleeHp) {
+      m.st = 'retreat';
+      aText(q.x, top, '牠要逃了！', '#ffd24a', true);
+      return;
+    }
+    if (!m.cover) {
+      const c = aFreeCover(); // 有掩體就躲到後面
+      if (c) ((m.cover = c), (c.occ = m), (m.tu = c.u));
+    }
+    const tz = m.cover && !m.cover.dead ? m.cover.z - 0.045 : 0.16;
+    m.u += clamp(m.tu - m.u, -dt * 0.4, dt * 0.4);
+    m.z += clamp(tz - m.z, -dt * 0.2, dt * 0.2);
+    if (!m.cover && Math.abs(m.tu - m.u) < 0.03) m.tu = rand(-0.75, 0.75);
+    return;
+  }
+  if (m.st === 'windup') {
+    m.t -= dt;
+    if (m.hp <= m.windHp - N.breakDmg) {
+      m.st = 'hurt';
+      m.t = 0.9;
+      m.retryT = N.retry;
+      aText(q.x, top, '打斷！', '#7fe0c0', true);
+      sfx.stagger();
+    } else if (m.t <= 0) {
+      const pool = A.owned.filter(x => x !== A.weapon);
+      if (!pool.length) {
+        m.st = 'walk';
+        m.retryT = N.retry;
+        return;
+      }
+      const k = aPick(pool),
+        f = aFrame(m);
+      A.owned.splice(A.owned.indexOf(k), 1);
+      m.loot = k;
+      A.stolen.push(k);
+      m.fleeHp = m.hp - m.maxHp * N.fleeAt;
+      A.fx.push({
+        kind: 'tongue',
+        x0: q.x + (f.head ? f.head.x * q.s : 0),
+        y0: q.y + (f.head ? f.head.y * q.s : -40 * q.s),
+        x1: 360,
+        y1: 250,
+        t: 0,
+        life: 0.3,
+      });
+      aText(240, 130, aWbase(k).name + '被捲走了！殺掉牠拿回來', '#ffd24a', true);
+      sfx.alert();
+      A.shake = Math.max(A.shake, 0.5);
+      TL.ev('steal', { k });
+      m.st = 'retreat';
+    }
+    return;
+  }
+  // 還沒得手：走到定點，盯著你蓄力
+  if (m.z < N.holdZ) m.z = Math.min(N.holdZ, m.z + Math.max(0.05, m.M.spd) * m.spdMul * dt);
+  m.u += clamp(m.tu - m.u, -dt * 0.3, dt * 0.3);
+  m.retryT -= dt;
+  if (m.retryT <= 0 && m.z >= N.holdZ - 0.02 && A.owned.length > 1) {
+    m.st = 'windup';
+    m.t = N.wind;
+    m.windHp = m.hp;
+    aText(q.x, top, '牠盯上你的槍 — 打斷牠！', '#ffd24a', true);
+    sfxAtA(m, 'alert');
+  }
 }
 /* 喚屍者：站在遠處，舉手把屍體叫起來；受傷到一定程度就逃出去，過一陣子再回來 */
 function aNecro(m, dt) {
@@ -3198,6 +3298,18 @@ function aApplyPerk(k) {
     const d = aWdef(w);
     A.ws[w].mag = d.mag;
   }
+}
+/* 竊賊身上的槍回到玩家手上（牠死了、或丟下槍逃走） */
+function aLootBack(m, x, y) {
+  const k = m.loot;
+  if (!k) return;
+  m.loot = null;
+  const i = A.stolen.indexOf(k);
+  if (i >= 0) A.stolen.splice(i, 1);
+  if (A.owned.indexOf(k) < 0) A.owned.push(k);
+  A.owned.sort((x2, y2) => AR.weaponOrder.indexOf(x2) - AR.weaponOrder.indexOf(y2));
+  aText(x == null ? 240 : x, y == null ? 140 : y, '拿回' + aWbase(k).name, '#9cff7a', true);
+  sfx.pickup();
 }
 /* 被搶走的槍還回來（一場遭遇或一夜結束時） */
 function aReturnStolen() {

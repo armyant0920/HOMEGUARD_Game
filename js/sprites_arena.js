@@ -1012,6 +1012,62 @@ const ASPR = {};
     line(b, x - 4, y - 5, x - 1, y - 6, 12);
   };
   KIT.sniper = { armY: 13, lift: 2.6, sway: 1.4 };
+  /* 竊賊：瘦小、蹲得很低、兩顆突出的大眼睛，嘴巴咧到耳邊，舌頭掛在外面 */
+  PAL.thief = PX.hexs([
+    null,
+    '#0e120e',
+    '#6c7862',
+    '#a0ac90',
+    '#d0dcc0',
+    '#3a2a4a',
+    '#5c4470',
+    '#8a6aa0',
+    '#2a0818',
+    '#f6f8e0',
+    '#e0507a',
+    '#ff9ab0',
+    '#7a1838',
+    '#30362c',
+    '#485040',
+    '#687258',
+  ]);
+  SP.thief = {
+    leg: 17,
+    torso: 13,
+    hipW: 3.4,
+    stance: 6.5,
+    shW: 6.4,
+    chest: 5.6,
+    belly: 4.2,
+    legR: 1.9,
+    armR: 1.5,
+    hand: 2.6,
+    claws: 3,
+    head: 7.8,
+    headW: 1.15,
+    neck: 1,
+    hunch: 6.5,
+    headX: 5,
+    jaw: 6,
+    torsoFx(b, cx, cy) {
+      for (let k = 0; k < 3; k++) line(b, cx - 4, cy + 3 + k * 2.6, cx + 3, cy + 3.6 + k * 2.6, 13); // 瘦到看得見肋骨
+      rectf(b, cx - 6, cy + 9, 12, 3, 5); // 腰上纏著的布袋
+      rectf(b, cx + 3, cy + 11, 5, 6, 6);
+    },
+  };
+  FACE.thief = function (b, x, y, S, P) {
+    const j = P.jaw || 0;
+    for (const d of [-1, 1]) {
+      ell(b, x + d * 3.4, y - 2.2, 3, 3, 1); // 兩顆突出的大眼睛
+      ell(b, x + d * 3.4, y - 2.2, 2.2, 2.2, 9);
+      set(b, x + d * 3.4 + 0.6, y - 2, 8);
+    }
+    line(b, x - 5, y + 3, x + 5, y + 3, 8); // 咧到耳邊的嘴
+    for (let k = -2; k <= 2; k++) set(b, x + k * 2, y + 3, 9);
+    line(b, x + 1, y + 4, x + 2, y + 8 + j * 9, 10); // 掛在外面的舌頭，蓄力時垂得更長
+    line(b, x + 2, y + 4, x + 3, y + 8 + j * 9, 11);
+  };
+  KIT.thief = { armY: 10, lift: 4, crouch: 3, sway: 2.6 };
   /* 拆除者：矮壯、兩條手臂特別粗，專門拆工事 */
   PAL.wrecker = PX.hexs([
     null,
@@ -1114,7 +1170,8 @@ const ASPR = {};
   };
   KIT.necro = { armY: 11, lift: 7, sway: 1 };
   /* 巢母的部位 */
-  function tentacle(b, sway, len, bend, tipOpen) {
+  /* style：省略＝一般的觸手（有吸盤、頂端兩片爪）｜'creep' 粗的、一節一節、頂端是一張有牙的嘴｜'lunge' 細的、有倒鉤、頂端是一根長骨刺 */
+  function tentacle(b, sway, len, bend, tipOpen, style) {
     const ox = b.w / 2,
       gy = b.h - 3,
       n = 16,
@@ -1123,7 +1180,7 @@ const ASPR = {};
       const k = i / n,
         y = gy - k * len,
         x = ox + Math.sin(k * 3.2 + sway) * 7 * k + bend * k * k * 18;
-      pts.push([x, y, 7.2 - k * 5]);
+      pts.push([x, y, style === 'creep' ? 10.5 - k * 5.5 : style === 'lunge' ? 4.6 - k * 3.4 : 7.2 - k * 5]);
     }
     for (let i = 0; i < n; i++) caps(b, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], pts[i][2] + 1, pts[i + 1][2] + 1, 1);
     for (let i = 0; i < n; i++) caps(b, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], pts[i][2], pts[i + 1][2], 2);
@@ -1131,14 +1188,33 @@ const ASPR = {};
       caps(b, pts[i][0] - 1.2, pts[i][1], pts[i + 1][0] - 1.2, pts[i + 1][1], pts[i][2] * 0.55, pts[i + 1][2] * 0.55, 3);
     for (let i = 1; i < n; i += 2) {
       const p = pts[i];
-      ell(b, p[0] + p[2] * 0.5, p[1], 1.5, 1.5, 1);
-      ell(b, p[0] + p[2] * 0.5, p[1], 0.9, 0.9, 4);
+      if (style === 'creep')
+        line(b, p[0] - p[2], p[1], p[0] + p[2], p[1], 1); // 一節一節的環
+      else if (style === 'lunge') {
+        tri(b, p[0] + p[2], p[1], p[0] + p[2] + 4, p[1] + 3, p[0] + p[2], p[1] + 3, 9); // 倒鉤
+      } else {
+        ell(b, p[0] + p[2] * 0.5, p[1], 1.5, 1.5, 1);
+        ell(b, p[0] + p[2] * 0.5, p[1], 0.9, 0.9, 4);
+      }
     } // 吸盤
     const t = pts[n],
       o = tipOpen ? 3.4 : 1.2;
-    tri(b, t[0] - o, t[1], t[0] - 0.4, t[1] - 1, t[0] - o - 1, t[1] - 8, 9);
-    tri(b, t[0] + o, t[1], t[0] + 0.4, t[1] - 1, t[0] + o + 1, t[1] - 8, 9);
-    if (tipOpen) ell(b, t[0], t[1] - 2, 1.6, 2, 12);
+    if (style === 'creep') {
+      // 頂端一張嘴：張開時露出一圈牙和紅色的喉嚨
+      const r = tipOpen ? 7 : 5;
+      ell(b, t[0], t[1] - 2, r + 1, r + 1, 1);
+      ell(b, t[0], t[1] - 2, r, r, 2);
+      ell(b, t[0], t[1] - 2, r - 2, r - 2, tipOpen ? 10 : 8);
+      if (tipOpen) for (let k2 = 0; k2 < 6; k2++) set(b, t[0] + Math.cos(k2) * (r - 2), t[1] - 2 + Math.sin(k2) * (r - 2), 9);
+    } else if (style === 'lunge') {
+      const L2 = tipOpen ? 18 : 12; // 長骨刺
+      tri(b, t[0] - 2.4, t[1] + 1, t[0] + 2.4, t[1] + 1, t[0], t[1] - L2 - 1, 1);
+      tri(b, t[0] - 1.4, t[1], t[0] + 1.4, t[1], t[0], t[1] - L2, 9);
+    } else {
+      tri(b, t[0] - o, t[1], t[0] - 0.4, t[1] - 1, t[0] - o - 1, t[1] - 8, 9);
+      tri(b, t[0] + o, t[1], t[0] + 0.4, t[1] - 1, t[0] + o + 1, t[1] - 8, 9);
+      if (tipOpen) ell(b, t[0], t[1] - 2, 1.6, 2, 12);
+    }
     ell(b, ox, gy, 10, 2.4, 1);
     ell(b, ox, gy, 8.5, 1.6, 13);
     return { head: { x: t[0], y: t[1] - 3, r: 5 } };
@@ -1152,17 +1228,25 @@ const ASPR = {};
         return frameOf(b, pal, fn(b));
       },
       T = {};
-    T.rise = [0.2, 0.5, 0.8].map(k => mk(b => tentacle(b, 0, 78 * k, 0, false)));
-    T.walk = [];
-    for (let i = 0; i < 8; i++) T.walk.push(mk(b => tentacle(b, (i / 8) * TAU, 78, Math.sin((i / 8) * TAU) * 0.12, false)));
-    T.attack = [
-      mk(b => tentacle(b, 0.5, 90, -0.5, true)),
-      mk(b => tentacle(b, 1.2, 98, -0.8, true)),
-      mk(b => tentacle(b, 0, 70, 1.1, true)),
-      mk(b => tentacle(b, 0.4, 74, 0.5, false)),
-    ];
-    T.hurt = [mk(b => tentacle(b, 2, 70, -0.7, true)), mk(b => tentacle(b, 4, 70, 0.7, true))];
-    T.death = [0.8, 0.55, 0.3, 0.12, 0.05].map((k, i) => mk(b => tentacle(b, i, 78 * k, 0.6, i < 2)));
+    const tset = style => {
+      const T = {};
+      T.rise = [0.2, 0.5, 0.8].map(k => mk(b => tentacle(b, 0, 78 * k, 0, false, style)));
+      T.walk = [];
+      for (let i = 0; i < 8; i++)
+        T.walk.push(mk(b => tentacle(b, (i / 8) * TAU, 78, Math.sin((i / 8) * TAU) * 0.12, false, style)));
+      T.attack = [
+        mk(b => tentacle(b, 0.5, 90, -0.5, true, style)),
+        mk(b => tentacle(b, 1.2, 98, -0.8, true, style)),
+        mk(b => tentacle(b, 0, 70, 1.1, true, style)),
+        mk(b => tentacle(b, 0.4, 74, 0.5, false, style)),
+      ];
+      T.hurt = [mk(b => tentacle(b, 2, 70, -0.7, true, style)), mk(b => tentacle(b, 4, 70, 0.7, true, style))];
+      T.death = [0.8, 0.55, 0.3, 0.12, 0.05].map((k, i) => mk(b => tentacle(b, i, 78 * k, 0.6, i < 2, style)));
+      return T;
+    };
+    Object.assign(T, tset());
+    ASPR.tentacle_creep = tset('creep');
+    ASPR.tentacle_lunge = tset('lunge');
     ASPR.tentacle = T;
     // 尖刺：從地板竄出的骨刺叢，分四個生長階段
     const S = {},
@@ -1592,6 +1676,7 @@ const ASPR = {};
     ASPR.climber = buildCrawler(PAL.climber);
     ASPR.sniper = buildHumanoid('sniper', 76, 84);
     ASPR.wrecker = buildHumanoid('wrecker', 96, 84);
+    ASPR.thief = buildHumanoid('thief', 76, 84);
     ASPR.necro = buildHumanoid('necro', 76, 96);
     for (const id in SURVIVOR_LOOKS) ASPR[id] = buildHumanoid(id, 76, 84);
     buildHive();

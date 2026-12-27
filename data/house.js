@@ -24,7 +24,7 @@ window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
   rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner',fixtures:[['ext',0.55,0.5]]},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門',fixtures:[['lamp',0,0.42]]},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門',fixtures:[['barrel',-0.55,0.32],['barrel',0.6,0.36]]}],
   startScrap:8,
-  bossLull:0.45,   // 巨口在場時，平常出怪的速度倍率
+  bossLull:1,   // 巨口在場時，平常出怪的速度倍率（1＝不變；玩家希望保留牠的威脅）
   /* 屍變：從第 from 夜起，躺在沒開燈的方向超過 time 秒的屍體會站起來（血量 hpFrac）。開燈或用火燒掉屍體就不會 */
   rise:{from:3,time:22,hpFrac:0.7},
   /* surge＝猛攻：夜晚進行到這些比例時，一群怪同時衝上來；size＝[基本數量, 每夜多幾隻]；天快亮時還有最後一波 dawn 隻；lull＝猛攻之後每隻換來幾秒的平靜（暫停平常的出怪），所以怪的總數大致不變，只是變成一陣一陣的 */

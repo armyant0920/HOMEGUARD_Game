@@ -22,8 +22,8 @@ HG_DATA.route={
     waves:{},crates:{}},
   bosses:{nest:{name:'蟲巢',desc:'本體躲在飛蟲後面。飛蟲會擋子彈：用麥格農貫穿、散彈或爆炸。'},maw:{name:'巨口',desc:'蓄力重砸可用重擊打斷；咆哮時射牠體內發光的核心。'},hive:{name:'巢母',desc:'整個房間都是牠的身體。打觸手和尖刺扣共同血條，逼牠睜眼後集火眼睛。'}},
   /* 波次產生器：cost 每隻怪的成本｜from 第幾排開始出現｜max 單一批的上限｜budget＝[基礎, 每排加多少, 每波加多少] */
-  waveGen:{cost:{shambler:1,runner:1.5,crawler:0.6,spitter:2.2,climber:1.6,bloater:2.2,sniper:2.6,wrecker:2.4,brute:6},
-    from:{shambler:1,runner:1,crawler:2,climber:2,spitter:3,sniper:3,wrecker:3,bloater:4,brute:5},
+  waveGen:{cost:{shambler:1,runner:1.5,crawler:0.6,spitter:2.2,climber:1.6,bloater:2.2,sniper:2.6,wrecker:2.4,thief:2.6,brute:6},
+    from:{shambler:1,runner:1,crawler:2,climber:2,spitter:3,sniper:3,wrecker:3,thief:4,bloater:4,brute:5},
     max:{spitter:2,sniper:2,bloater:3,brute:2,climber:4,crawler:8},budget:[9,3,3]},
   /* 各遭遇的基礎參數 */
   defendDuration:[50,6],        // 秒＝[0]+[1]×排數

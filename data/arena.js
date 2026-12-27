@@ -170,6 +170,12 @@ HG_DATA.arena={
      得手之後不再攻擊，只會躲：守家時逃到別的方向（優先挑沒開燈的）；其他模式縮到場外 away 秒再回來躲在遠處。
      每被打掉 fleeAt 比例的血就再逃一次。殺掉牠槍就掉回來；一場（一夜）結束時還沒殺掉，牠會丟下槍逃走。同時最多一隻。 */
   thief:{holdZ:0.3,wind:1.7,breakDmg:5,retry:3,fleeAt:0.25,away:[4,6]},
+  /* 巨口（BOSS）的行為。三招不再固定輪流，依狀況挑：
+     slam 重砸：震波打到牠面前所有的工事（propDmg）；手被打廢之後蓄力時間 ×maimWind、傷害 -maimDmg
+     throw：場上有東西（油桶、沙包、掩體…）就抓起來丟，沒有才丟石塊
+     roar 咆哮：露出核心、叫小怪，並且把燈震滅 dark 秒（守家：那個方向的燈被關掉，要自己再打開）
+     limb＝腿／手累積多少傷害（血量比例）會瘸／廢｜move＝血量掉到這些比例時撞破牆換到隔壁的方向（守家；腿瘸了就換不了） */
+  maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33]},
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
   /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。

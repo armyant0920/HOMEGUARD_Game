@@ -62,6 +62,28 @@ const HOUSE_HOOKS = {
     if (!sv.dead) list.push({ k: sv.z, draw: () => hSvDraw(sv) });
   },
   panelChips: () => housePanelChips(),
+  // 巨口咆哮：把這個方向的燈震滅（要自己再打開）
+  bossRoar() {
+    const r = HS.rooms[HS.cur];
+    r.lamps = [false, false, false];
+    return true;
+  },
+  // 巨口血量掉過門檻：撞破牆換到隔壁的方向，你不追過去牠就拆那邊的工事
+  bossMove(m) {
+    const to = HS.rooms[HS.cur + (HS.cur === 0 ? 1 : HS.cur === HS.rooms.length - 1 ? -1 : Math.random() < 0.5 ? 1 : -1)];
+    A.mons.splice(A.mons.indexOf(m), 1);
+    m.st = 'b_idle';
+    m.t = 1.5;
+    m.backT = 2.5;
+    to.store.mons.push(m);
+    A.banner = '巨口撞破牆，到' + to.name.split(' · ')[1] + '去了';
+    A.bannerSub = '追過去 — 不然牠會拆那邊的工事';
+    A.bannerT = 2.6;
+    A.shake = 1.8;
+    sfx.boom();
+    TL.ev('bossmove', { to: to.i });
+    return true;
+  },
   thiefStay: () => !HS.dawn, // 守家：竊賊會一直躲到天快亮才丟下槍逃走
   shotMiss: (px, py, dmg) => hvShotMiss(px, py, dmg),
   autoReload: () => HS.rooms[HS.cur].sv.kind === 'kid', // 小孩在你身邊：收著的槍會自己裝填

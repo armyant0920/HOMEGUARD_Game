@@ -955,6 +955,21 @@ function aHit(m, dmg, o) {
   else sfx.hit();
   // 打斷 / 硬直
   if (m.kind === 'boss') {
+    if (A.rules && A.rules.limbs && (o.zone === 'leg' || o.zone === 'arm')) {
+      // 巨口的腿和手也打得壞
+      const part = o.zone,
+        need = m.maxHp * AR.maw.limb;
+      m[part] = (m[part] || 0) + dmg;
+      if (part === 'leg' && !m.crippled && m.leg >= need) {
+        m.crippled = true;
+        aText(hx, hy - 16, '腿瘸了 — 牠換不了方向', '#7fe0c0', true);
+        TL.ev('limb', { k: 'boss', part });
+      } else if (part === 'arm' && !m.maimed && m.arm >= need) {
+        m.maimed = true;
+        aText(hx, hy - 16, '手廢了 — 重砸變慢變弱', '#7fe0c0', true);
+        TL.ev('limb', { k: 'boss', part });
+      }
+    }
     if (m.st === 'b_wind') {
       m.poise += knock * (o.crit ? 2 : 1) + dmg * 0.012;
       if (m.poise >= 0.5) {
@@ -1952,6 +1967,14 @@ function aBehave(m, dt) {
     m.t = 0.55;
   }
 }
+/* 巨口抓得起來丟的東西 */
+const aBossGrab = p =>
+  p.kind === 'barrel' ||
+  p.kind === 'sandbag' ||
+  p.kind === 'cover' ||
+  p.kind === 'pew' ||
+  p.kind === 'rack' ||
+  p.kind === 'locker';
 function aBoss(m, dt) {
   const M = m.M,
     p2 = m.hp < m.maxHp * 0.5;
@@ -1968,10 +1991,32 @@ function aBoss(m, dt) {
     case 'b_idle':
       m.t -= dt;
       if (m.t <= 0) {
-        const c = m.cyc++ % 3;
+        // 血量掉過門檻：換到隔壁的方向（有模式接手才會發生；腿瘸了就換不了）
+        const MW = AR.maw,
+          th = MW.move[m.moved || 0];
+        if (th !== undefined && m.hp <= m.maxHp * th && !m.crippled) {
+          m.moved = (m.moved || 0) + 1;
+          if (aHook('bossMove', m)) return;
+        }
+        // 挑招：不連續出同一招；場上有東西可以丟就比較愛丟；很久沒咆哮就咆哮
+        m.cyc++;
+        const canThrow = A.props.some(p => !p.dead && aBossGrab(p)),
+          opts = [0, 1, 2].filter(x => x !== m.last),
+          wts = opts.map(x => (x === 0 ? 1.2 : x === 1 ? 0.6 + (m.cyc - (m.roarAt || 0)) * 0.35 : canThrow ? 1.6 : 0.8));
+        let rr = Math.random() * wts.reduce((s, x) => s + x, 0),
+          c = opts[0];
+        for (let i = 0; i < opts.length; i++) {
+          rr -= wts[i];
+          if (rr <= 0) {
+            c = opts[i];
+            break;
+          }
+        }
+        m.last = c;
+        if (c === 1) m.roarAt = m.cyc;
         if (c === 0) {
           m.st = 'b_wind';
-          m.t = p2 ? 1.0 : 1.3;
+          m.t = (p2 ? 1.0 : 1.3) * (m.maimed ? MW.maimWind : 1);
           m.poise = 0;
           sfx.alert();
         } else if (c === 1) {
@@ -1979,6 +2024,9 @@ function aBoss(m, dt) {
           m.t = 2.9;
           sfx.scream();
           A.shake = 1;
+          // 把燈震滅：模式有自己的燈就交給它（守家），否則場景暗幾秒
+          if (!aHook('bossRoar', m)) ((A.darkTarget = 1), (A.roarDark = AR.maw.dark));
+          aText(240, 110, '燈被震滅了', '#ffb0a0', true);
           for (let i = 0; i < (p2 ? 6 : 4); i++) A.queue.push({ t: A.waveT + 0.3 + i * 0.35, at: 'vent', k: 'crawler' });
           A.queue.push(
             { t: A.waveT + 0.8, at: 'winL', k: p2 ? 'runner' : 'shambler' },
@@ -1999,7 +2047,9 @@ function aBoss(m, dt) {
         m.t = 0.7;
         A.shake = 1.6;
         sfx.boom();
-        aPlayerHurt(p2 ? M.dmg2 : M.dmg, 'boss');
+        aPlayerHurt(Math.max(0.5, (p2 ? M.dmg2 : M.dmg) - (m.maimed ? AR.maw.maimDmg : 0)), 'boss');
+        // 震波：牠面前的工事都挨一下
+        for (const pr of A.props) if (!pr.dead && pr.P.block && pr.z > m.z) aHitProp(pr, AR.maw.propDmg, 'boss');
         A.fx.push({ kind: 'boom', x: 240, y: 250, r: 200, t: 0, life: 0.3 });
       }
       return;
@@ -2016,7 +2066,26 @@ function aBoss(m, dt) {
       m.t -= dt;
       if (m.threw === 0 && m.t <= 0.45) {
         m.threw = 1;
+        const grab = A.props.filter(p => !p.dead && aBossGrab(p)).sort((x, y) => Math.abs(x.u - m.u) - Math.abs(y.u - m.u))[0];
         aLaunch(m, 'rock');
+        if (grab) {
+          // 抓起場上的東西丟過來
+          const pj = A.projs[A.projs.length - 1],
+            gp = aProj(grab.u, grab.z);
+          pj.x0 = gp.x;
+          pj.y0 = gp.y - 20;
+          aText(
+            gp.x,
+            gp.y - 40,
+            '牠抓起' + ({ barrel: '油桶', sandbag: '沙包', turret: '砲塔', locker: '櫃子' }[grab.kind] || '掩體') + '丟過來！',
+            '#ffd24a',
+            true,
+          );
+          if (grab.kind === 'barrel') pj.dmg = 2; // 油桶砸到更痛
+          grab.hp = 0;
+          grab.dead = true;
+          aHook('onPropDead', grab);
+        }
         if (p2) {
           const k = A.projs[A.projs.length - 1];
           A.projs.push(Object.assign({}, k, { x1: k.x1 + (k.x1 < 240 ? 90 : -90), t: -0.25 }));
@@ -2215,6 +2284,10 @@ function arenaUpdate(dt) {
         aHitProp(cr, 999, 'open');
       }
     }
+  }
+  if (A.roarDark > 0) {
+    A.roarDark -= dt; // 被巨口震滅的燈：過一陣子才亮回來
+    if (A.roarDark <= 0) A.darkTarget = Math.max(A.stage.dark || 0, 0);
   }
   A.rootT = Math.max(0, A.rootT - dt);
   A.lightT = Math.max(0, A.lightT - dt);

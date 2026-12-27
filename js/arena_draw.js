@@ -1034,9 +1034,11 @@ function aDrawBossBars() {
     ctx.font = '12px monospace';
     ctx.fillStyle = h.stun > 0 ? '#000' : '#fff';
     ctx.fillText(
-      h.stun > 0
-        ? '巢母 — 眼睛睜開了！射眼睛 ' + h.stun.toFixed(1) + 's'
-        : '巢母 — 打觸手和尖刺都會扣血；再打斷 ' + (AR.hive.stunEvery - (h.tk % AR.hive.stunEvery)) + ' 根觸手逼牠睜眼',
+      h.note
+        ? h.note
+        : h.stun > 0
+          ? '巢母 — 眼睛睜開了！射眼睛 ' + h.stun.toFixed(1) + 's'
+          : '巢母 — 打觸手和尖刺都會扣血；再打斷 ' + (AR.hive.stunEvery - (h.tk % AR.hive.stunEvery)) + ' 根觸手逼牠睜眼',
       480,
       69,
     );

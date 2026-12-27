@@ -148,7 +148,7 @@ function hSvWork(r, sv, dt, viewing, mons) {
   sv.busy = false; // 這一幀有沒有真的在做事（畫圖示、介面顯示用）
   sv.fixing = false;
   sv.beam = null;
-  if (sv.kind === 'fixer' && !HS.dawn) {
+  if (sv.kind === 'fixer' && (!HS.dawn || HS.hv)) {
     // 天快亮時門外的怪發狂，修也沒用
     const E = r.ents.filter(e => e.open || e.hp < e.maxHp).sort((a, b) => (b.open ? 1 : 0) - (a.open ? 1 : 0) || a.hp - b.hp)[0]; // 先補破口
     if (E) {

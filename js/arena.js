@@ -673,7 +673,7 @@ function aKill(m, o) {
   if (m.kind === 'tentacle' && A.hive && A.hive.hp > 0) {
     const h = A.hive;
     h.tk++;
-    if (h.tk % AR.hive.stunEvery === 0) {
+    if (!h.manual && h.tk % AR.hive.stunEvery === 0) {
       h.stun = AR.hive.stun;
       A.banner = '牠痛得睜開眼了 — 射眼睛！';
       A.bannerT = 1.8;
@@ -835,7 +835,8 @@ function aHit(m, dmg, o) {
   if (m.M.part && A.hive && !A.hive.dead) {
     const h = A.hive;
     if (m.kind === 'core') dmg *= h.stun > 0 ? AR.hive.openMul : AR.hive.closedMul;
-    h.hp -= dmg;
+    if (!h.coreOnly || m.kind === 'core') h.hp -= dmg; // coreOnly＝只有打本體才扣血
+    if (m.kind === 'eye' && m.st !== 'windup' && Math.random() < 0.4) aText(hx, hy - 14, '閉著 — 等牠睜開', '#dc8ea0');
     if (m.kind === 'core' && h.stun <= 0 && Math.random() < 0.3) aText(hx, hy - 18, '眼睛閉著 — 先打觸手', '#dc8ea0');
   }
   m.hp -= dmg;
@@ -991,6 +992,12 @@ function aFrame(m) {
     if (m.flash > 0 && A.hive && A.hive.stun > 0) return S.hurt[0];
     return A.hive && A.hive.stun > 0 ? S.roar[Math.floor(A.t * 4) % 4] : S.walk[Math.floor(A.t * 1.5) % 4];
   }
+  if (m.kind === 'eye')
+    return m.st === 'windup'
+      ? S.attack[Math.min(3, Math.floor((1 - m.t / m.t0) * 4))]
+      : m.flash > 0
+        ? S.hurt[0]
+        : S.walk[Math.floor(A.t * 0.8 + m.id) % 2];
   if (m.kind === 'tentacle' && m.st === 'enter') return S.rise[Math.min(2, Math.floor((1 - m.t / m.t0) * 3))];
   switch (m.st) {
     case 'lwind':
@@ -1029,6 +1036,7 @@ function aCeilPos(m, c) {
 }
 function aPos(m) {
   if (m.kind === 'core') return { x: A.hive ? A.hive.x : 232, y: 138, s: 1 };
+  if (m.kind === 'eye') return { x: m.wx, y: m.wy, s: 1.5 }; // 長在牆上的眼睛
   if (m.st === 'wallup') {
     const k = 1 - m.t / m.t0;
     return { x: aProj(m.u, 0).x, y: lerp(112, CEIL_Y + 10, k), s: 0.5 };
@@ -1966,6 +1974,7 @@ function aHiveUpdate(dt) {
   }
 }
 function aPart(m, dt) {
+  if (m.kind === 'eye') return; // 由模式自己管
   if (m.kind === 'core') {
     m.anim += dt;
     return;
@@ -2110,7 +2119,7 @@ function arenaUpdate(dt) {
   aUpdReload(dt);
   if (A.hold) aFire();
   aUpdWaves(dt);
-  if (A.hive) aHiveUpdate(dt);
+  if (A.hive && !A.hive.manual) aHiveUpdate(dt); // manual＝模式自己安排巢母的行動
   aExtrasUpdate(dt);
   aUpdFires(dt);
   aUpdBarrels(dt);

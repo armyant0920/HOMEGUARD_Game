@@ -352,13 +352,19 @@ function runHouse(noise, react, easy) {
         danger = HS.rooms
           .filter(r => r.i !== HS.cur && (r.near || 0) > 0.55 && r.near > hereNear)
           .sort((a, b) => b.near - a.near)[0];
-      const eye =
-        HS.hiveOpen && A.hive && A.hive.hp > 0 && A.hive.stun > 0 && HS.hiveOpen.room !== HS.cur ? HS.hiveOpen.room : -1;
+      const V = HS.hv && !HS.hv.done ? HS.hv : null,
+        charging = V ? HS.rooms.find(r => r.i !== HS.cur && V.mids[r.i] && V.mids[r.i].st === 'windup') : null,
+        eye =
+          V && V.giant && V.giant.room !== HS.cur
+            ? V.giant.room
+            : V && !V.giant && charging && !(V.mids[HS.cur] && V.mids[HS.cur].st === 'windup')
+              ? charging.i
+              : -1;
       if (eye >= 0)
         houseGo(eye); // 巢母睜眼了但不在這個方向：追過去
       else if (danger)
         houseGo(danger.i); // 背後的怪比眼前的更近：轉身
-      else if (!here && !A.hive) {
+      else if (!here && (!A.hive || V)) {
         const other = HS.rooms
           .filter(r => r.i !== HS.cur)
           .map(r => ({ r, n: r.store.mons.filter(m => m.st !== 'dead').length }))
@@ -381,6 +387,27 @@ function runHouse(noise, react, easy) {
         }
       }
       houseUpdate(DT);
+    }
+    if (HS.hv && !HS.hv.done && A.phase === 'wave') {
+      // 巢母：巨眼在這裡就打巨眼；中眼在蓄力就打中眼
+      const V = HS.hv,
+        m = V.mids[HS.cur],
+        core = A.mons.find(x => x.kind === 'core' && x.st !== 'dead'),
+        tgt = core
+          ? { x: A.hive.x * 2, y: 210, w: 'magnum' }
+          : m && m.st === 'windup'
+            ? { x: m.wx * 2, y: (m.wy - 14) * 2, w: 'smg' }
+            : null;
+      if (tgt) {
+        const w = A.owned.indexOf(tgt.w) >= 0 && (A.ws[tgt.w].mag > 0 || A.ws[tgt.w].reserve !== 0) ? tgt.w : 'pistol';
+        if (A.weapon !== w) aSwitch(w);
+        G.mouse = { x: tgt.x, y: tgt.y };
+        aFire();
+        houseUpdate(DT);
+        arenaUpdate(DT);
+        st.t += DT;
+        continue;
+      }
     }
     if (!step('smart', noise, react, st)) break;
   }

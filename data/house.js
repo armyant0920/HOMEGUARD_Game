@@ -30,7 +30,16 @@ HG_DATA.house={
   surge:{at:[0.38,0.72],size:[3,1],dawn:[2,0.5],lull:1.6},
   nightHp:0.18,   // 每過一夜，怪的血量多這麼多（比例）
   nightAmmo:0.1,nightAmmoEasy:0.6,   // 簡單難度每晚補比較多   // 每晚開始補多少備彈（比例）
-  hive:{fleeDmg:0.1,backEvery:7},   // 巢母夜：眼睛睜開時受到血量上限 fleeDmg 的傷害就閉眼逃到別的方向；沒看著的方向每 backEvery 秒被觸手打一下
+  /* 最後一夜的巢母（js/house_hive.js）。hp 本體血量（簡單難度 ×easyHp）
+     siege＝觸手每秒打每個入口多少（破門之後 ×siegeLater）｜siegeTime 包圍最多幾秒就進入下一階段
+     eyes：rate 每個破口每秒長幾顆小眼睛、darkMul 暗的方向倍率、mid 幾顆合成一顆中眼、max 上限
+     mid 中眼：openEvery 每幾秒睜開、charge 蓄力幾秒（亮處 ×litCharge）、breakDmg 蓄力時打掉多少就閉眼、dmg 扣幾心
+     closes 逼閉幾次本體才露面｜giant.time 露面幾秒｜tent：每個破口 per 根、最多 max 根、每 every 秒長一根
+     backEvery 沒看著又有破口的方向每幾秒被打一下 */
+  hiveX:{hp:800,easyHp:0.6,siege:1.4,siegeLater:0.4,siegeTime:25,
+    eyes:{rate:0.14,darkMul:2,mid:6,max:14},
+    mid:{openEvery:9,charge:2.8,litCharge:1.5,breakDmg:9,dmg:1},
+    closes:3,giant:{time:7},tent:{per:1,max:2,every:5},backEvery:11},
   dawnRage:4,   // 天快亮時還在門外的怪不會消失，而是發狂：打入口的力道 ×這個倍率（不能靠拖時間過關）
   scrapMul:0.5,   // 殺怪拿到的零件倍率（守家一局很長，不打折會多到花不完）
   nightUpgradeTime:1.6,   // 夜裡對著滿耐久的入口按住 E 幾秒可以直接升級（價格同白天的 day.upgrade）

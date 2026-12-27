@@ -151,7 +151,6 @@ function houseStart() {
     team: AR_H.survivors.team.map(k => hSvNew(k, 1)), // 隊上的倖存者；每晚帶一個上場
     comp: 0, // 今晚帶誰（team 的索引）
     perksBought: 0,
-    hiveOpen: null, // 巢母夜：{ room 眼睛在哪個方向, hp0 睜眼時的血量, backT }
     backT: 0, // 剛被背後打到：畫面那一側閃紅
     backSide: 0,
   };
@@ -269,6 +268,7 @@ function houseNight() {
   HS.dawn = false;
   HS.spawnT = 3;
   HS.bossDone = false;
+  HS.hv = null;
   HS.surgeI = 0;
   HS.nail = false;
   HS.nailT = 0;
@@ -352,51 +352,6 @@ function hEnter(o) {
     HS.rooms[E.room].store.mons.push(m);
   }
 }
-/* 巢母夜（三個方向同時進行）：觸手在每個方向都會長；眼睛只在一個方向。
-   眼睛睜開時受到夠多傷害就閉上，逃到另一個方向。沒看著的方向每隔幾秒被觸手打一下。 */
-function hHiveUpdate(dt, cur) {
-  const H = HS.hiveOpen,
-    hv = A.hive;
-  if (hv && hv.hp <= 0) {
-    // 本體死了：每個方向的觸手和眼睛都消失（每一幀都清，免得有漏網的讓這一夜結束不了）
-    for (const r of HS.rooms) if (r.i !== HS.cur) r.store.mons = r.store.mons.filter(m => !m.M.part);
-    for (const m of A.mons) if (m.M.part && m.st !== 'dead') ((m.st = 'dead'), (m.t = 0));
-    HS.hiveOpen = null;
-    return;
-  }
-  if (!H || !hv) return;
-  const side = i => HS.rooms[i].name.split(' · ')[1],
-    open = hv.stun > 0;
-  if (open && !H.wasOpen) {
-    H.hp0 = hv.hp;
-    if (H.room !== HS.cur) {
-      A.banner = '牠在' + side(H.room) + '睜開眼了！';
-      A.bannerSub = '眼睛不在這個方向';
-      A.bannerT = 2.2;
-    }
-  }
-  H.wasOpen = open;
-  if (open && H.room === HS.cur && H.hp0 - hv.hp >= hv.maxHp * AR_H.hive.fleeDmg) {
-    // 眼睛被打痛：閉上，逃到另一個方向
-    hv.stun = 0;
-    const core = A.mons.find(m => m.kind === 'core'),
-      to = aPick(HS.rooms.filter(r => r.i !== HS.cur));
-    if (core) {
-      A.mons.splice(A.mons.indexOf(core), 1);
-      to.store.mons.push(core);
-    }
-    H.room = to.i;
-    A.banner = '牠閉上眼，逃到' + side(to.i) + '去了';
-    A.bannerSub = '';
-    A.bannerT = 2.2;
-    sfx.scream();
-  }
-  H.backT -= dt;
-  if (H.backT <= 0) {
-    H.backT = AR_H.hive.backEvery;
-    for (const r of HS.rooms) if (r.i !== HS.cur) hBackHit(r); // 沒看著的方向：觸手在破壞
-  }
-}
 /* 猛攻：n 隻怪在幾秒內同時抵達各個入口（厚血規則下數量少一些） */
 function hSurge(n, text) {
   const WG = ROUTE.waveGen,
@@ -453,22 +408,14 @@ function houseUpdate(dt) {
       HS.surgeI++;
       HS.spawnT += hSurge(SG.size[0] + SG.size[1] * (HS.night - 1), '牠們一起衝上來了！') * SG.lull; // 猛攻之後安靜一陣子
     }
-    if (N.boss && !HS.bossDone && HS.clock <= N.dur * 0.55) {
+    if (N.boss === 'maw' && !HS.bossDone && HS.clock <= N.dur * 0.55) {
       HS.bossDone = true;
       A.enc.waves[0].boss = true;
-      if (N.boss === 'hive') {
-        aHiveStart();
-        A.hive.hp = A.hive.maxHp = A.hive.maxHp * (N.bossHp || 1);
-        // 巢母盤據整棟屋子：三個方向共用同一條血，眼睛只在其中一個方向
-        for (const r of HS.rooms) r.store.hive = A.hive;
-        HS.hiveOpen = { room: HS.cur, hp0: A.hive.hp, backT: AR_H.hive.backEvery, wasOpen: false };
-      } else {
-        const gate = cur.ents.find(e => e.type === 'door'); // BOSS 從門進來：對外的門會被撞開
-        if (gate) ((gate.open = true), (gate.hp = 0));
-        const bm = aSpawn('boss', 'door');
-        bm.hp = bm.maxHp = bm.maxHp * (N.bossHp || 1);
-      }
-      A.banner = '!! ' + (N.boss === 'hive' ? '巢母' : '巨口') + ' 在' + cur.name + '現身 !!';
+      const gate = cur.ents.find(e => e.type === 'door'); // BOSS 從門進來：對外的門會被撞開
+      if (gate) ((gate.open = true), (gate.hp = 0));
+      const bm = aSpawn('boss', 'door');
+      bm.hp = bm.maxHp = bm.maxHp * (N.bossHp || 1);
+      A.banner = '!! 巨口 在' + cur.name + '現身 !!';
       A.bannerT = 2.4;
     }
     if (HS.clock <= 0) {
@@ -479,7 +426,7 @@ function houseUpdate(dt) {
       A.bannerT = 2.2;
     }
   }
-  hHiveUpdate(dt, cur);
+  hvUpdate(dt, cur);
   // 門外的怪：打入口；太久沒進展就改找更弱的
   for (const E of hEnts()) {
     E.shake = Math.max(0, E.shake - dt);
@@ -567,7 +514,7 @@ function houseUpdate(dt) {
   }
   // 入口與群戰引擎的入口狀態同步
   for (const E of cur.ents) {
-    if (E.type === 'door' && A.hive) continue; // 巢母的眼睛長在門裡，門要開著
+    if (E.type === 'door' && HS.hv && HS.hv.giant && HS.hv.giant.room === HS.cur) continue; // 巨眼正從這扇門探進來
     A.ent[E.at].broken = E.open;
     A.ent[E.at].open = E.open ? 1 : 0;
   }
@@ -750,8 +697,19 @@ function houseUpdate(dt) {
       }
     }
   }
+  // 最後一夜：那一夜的怪清完之後，巢母才登場
+  const nightClear =
+    HS.dawn &&
+    !HS.out.length &&
+    !aAlive().length &&
+    HS.rooms.every(r => r.i === HS.cur || !r.store.mons.some(m => m.st !== 'dead'));
+  if (nightClear && AR_H.nights[HS.night - 1].boss === 'hive' && !HS.hv) {
+    hvStart();
+    return;
+  }
   // 天亮
   if (
+    (!HS.hv || HS.hv.done) &&
     HS.dawn &&
     !HS.out.length &&
     !aAlive().length &&
@@ -996,6 +954,7 @@ function houseBackWarn() {
 }
 function houseDrawWorld() {
   const r = HS.rooms[HS.cur];
+  hvDrawEyes(); // 巢母的小眼睛長在牆上
   for (let i = 0; i < 3; i++) {
     const on = hPow(r) && r.lamps[i]; // 天花板上的三盞燈
     ar(ax, LAMP_X[i] - 1, 30, 2, 5, '#2a2e3a');
@@ -1721,7 +1680,11 @@ function houseDrawDay() {
   ctx.fillStyle = '#cbb';
   ctx.font = '12px monospace';
   wrapText(
-    (N.boss ? 'BOSS「' + (N.boss === 'hive' ? '巢母' : '巨口') + '」會在你當時面對的方向現身。' : '') +
+    (N.boss === 'hive'
+      ? '清完這一夜的怪之後，BOSS「巢母」才登場：觸手打每一個入口，破口越多、越暗，牠長得越快。'
+      : N.boss
+        ? 'BOSS「巨口」會在你當時面對的方向現身。'
+        : '') +
       (N.dark ? '停電夜：開場有一段時間全屋沒電（燈、砲塔、設備都停），只有電工所在的方向有電。' : '') +
       '夜晚 ' +
       N.dur +

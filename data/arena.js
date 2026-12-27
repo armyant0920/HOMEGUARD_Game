@@ -54,6 +54,7 @@ HG_DATA.arena={
     sniper  :{name:'掩體射手',hp:8,spd:0.13,dmg:1,kb:1,  hw:8, h:54,score:30,scrap:2,holdZ:0.34,hide:[1.6,2.6],peek:1.5},
     /* 巢母的身體部位：打任何一個都扣共同血條（見 hive） */
     tentacle:{name:'觸手',hp:16,spd:0,dmg:1,kb:0,hw:9, h:64,score:30,scrap:0,part:true},
+    eye     :{name:'巢母的眼',hp:99999,spd:0,dmg:1,kb:0,hw:14,h:20,score:0,scrap:0,part:true},   // 守家最後一夜牆上的中眼（js/house_hive.js）
     spike   :{name:'尖刺',hp:9, spd:0,dmg:1,kb:0,hw:14,h:30,score:20,scrap:0,part:true},
     core    :{name:'巢母之眼',hp:9999,spd:0,dmg:0,kb:0,hw:40,h:84,score:800,scrap:0,part:true},
     wrecker :{name:'拆除者',hp:22,spd:0.1, dmg:1,kb:0.6,hw:13,h:56,score:35,scrap:3,wrecker:true,propDmg:16},   // 專拆工事：先去打沙包、砲塔、掩體（每下 propDmg），拆光了才來找你

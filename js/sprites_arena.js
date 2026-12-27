@@ -1257,6 +1257,39 @@ const ASPR = {};
       f.ay = f.h / 2 + 36;
     } // 錨點放在眼睛下方，讓它貼在牆上而不是站在地上
     ASPR.core = C;
+    // 牆上的中眼：閉著（一條縫）、睜開蓄力（瞳孔越來越亮）、受傷、消失
+    const eyeF = (open, glow, squint) => {
+      const b = buf(36, 30),
+        cx = 18,
+        cy = 15;
+      for (const [dx, dy] of [
+        [-15, -6],
+        [15, -5],
+        [-13, 8],
+        [14, 9],
+        [0, -13],
+        [2, 13],
+      ])
+        line(b, cx, cy, cx + dx, cy + dy, 2); // 扎進牆裡的肉絲
+      sEll(b, cx, cy, 13, 9, 2);
+      if (open <= 0) {
+        line(b, cx - 9, cy, cx + 9, cy, 1);
+        line(b, cx - 8, cy + 1, cx + 8, cy + 1, 8);
+      } else {
+        ell(b, cx, cy, 10, 6.5 * open * (squint ? 0.5 : 1) + 0.5, 1);
+        ell(b, cx, cy, 9, 5.5 * open * (squint ? 0.5 : 1), 9);
+        ell(b, cx, cy, 4 + glow, Math.min(5.5 * open, 4 + glow), 10);
+        ell(b, cx, cy, 2 + glow * 0.6, 2 + glow * 0.6, glow > 0.9 ? 11 : 8);
+        if (glow > 1.6) set(b, cx, cy, 9);
+      }
+      return frameOf(b, PAL.hive, { head: { x: cx, y: cy, r: 12 } });
+    };
+    ASPR.eye = {
+      walk: [eyeF(0, 0), eyeF(0, 0)],
+      attack: [eyeF(0.5, 0), eyeF(1, 0.6), eyeF(1, 1.3), eyeF(1, 2)],
+      hurt: [eyeF(1, 0, true), eyeF(0.4, 0, true)],
+      death: [eyeF(0.6, 0, true), eyeF(0.3, 0, true), eyeF(0, 0), eyeF(0, 0), eyeF(0, 0)],
+    };
   }
   /* 場景物件 */
   function buildProps() {

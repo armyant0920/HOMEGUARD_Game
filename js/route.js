@@ -316,7 +316,7 @@ function openCamp(nd) {
 function openShop(nd) {
   const S = ROUTE.shop,
     items = [];
-  for (const k of A.owned.length >= 3 ? [] : ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0)) // 最多帶三把
+  for (const k of ['shotgun', 'smg', 'magnum'].filter(k => A.arsenal.indexOf(k) < 0))
     items.push({
       label: '武器：' + aWbase(k).name,
       cost: S.weapon,

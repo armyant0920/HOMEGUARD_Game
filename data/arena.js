@@ -34,7 +34,7 @@ HG_DATA.arena={
   /* 閃光彈（F／右鍵）：全場的怪暈 t 秒，並把場景照亮 light 秒｜冰霜彈（B）：丟到準心，範圍內結冰 t 秒｜草藥（N）：回 heal 心 */
   flash:{start:2,max:4,t:3,light:5},
   frost:{start:0,max:3,ru:0.36,rz:0.28,t:3.5},
-  herb:{start:1,max:3,heal:2},
+  herb:{start:1,max:3,heal:2,auto:1},   // auto＝倒下時自動吃只回這麼多
   grenade:{start:1,max:4,fuse:0.9,boom:{ru:0.36,rz:0.28,dmg:24}},
   /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
      green＝這些怪種流綠色的血 */

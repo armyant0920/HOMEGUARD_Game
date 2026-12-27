@@ -118,7 +118,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v40', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v41', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -189,7 +189,7 @@ const HELP = [
   '• 守家：每個活著的倖存者讓你白天多 1 個行動。Z 感應器、X 探照燈、C 通電鐵網都耗電，可以個別關掉省電。',
   '• 燈和砲塔都耗電。黑暗中怪更快，準心也不會變色提示。',
   '• 一般難度：打頭最痛、打腳變慢到斷腿、打舉起的手可以打斷。麥格農幾乎一槍硬直，散彈貼臉才有用。子彈有限。',
-  '• B 可以標記「這一刻」，之後下載遊玩紀錄時會留在裡面。M 靜音。',
+  '• K 可以標記「這一刻」，之後下載遊玩紀錄時會留在裡面。M 靜音。',
 ];
 function pauseSummary() {
   return (A && aHook('summary')) || '';

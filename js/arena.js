@@ -86,7 +86,8 @@ function aNewRun(mode, hooks) {
     kills: 0,
     cleared: 0,
     weapon: 'pistol',
-    owned: ['pistol'],
+    owned: ['pistol'], // 帶在身上的槍（最多三把）
+    arsenal: ['pistol'], // 擁有的槍（可以超過三把，在改裝畫面選要帶哪些）
     ws,
     mod: { mag: 1, reload: 1, dmg: 1, crit: 0, holster: false },
     spots: [], // 這一幀額外的光源 { x, y, r }（模式每幀填，畫完就清掉）
@@ -148,6 +149,7 @@ function aNewRun(mode, hooks) {
   aSetScale(R && R.scale ? R.scale[0] : 0.45, R && R.scale ? R.scale[1] : 1.8);
   for (const k of AR.weaponOrder) ((A.ws[k].mag = aWbase(k).mag), (A.ws[k].reserve = aWbase(k).reserve));
   if (R && R.startWeapons) A.owned = R.startWeapons.slice();
+  A.arsenal = A.owned.slice();
 }
 function aHook(name, a, b, c) {
   const f = A && A.hooks[name];
@@ -608,9 +610,9 @@ function aPlayerHurt(n, by) {
   if (A.hearts <= 0 && A.herb > 0) {
     // 身上有草藥：倒下的那一刻自動吃掉，撿回一條命
     A.herb--;
-    A.hearts = AR.herb.heal;
+    A.hearts = AR.herb.auto; // 來不及自己吃：只撿回一點點
     A.hitstop = 0.3;
-    aText(240, 140, '草藥救了你一命', '#9cff7a', true);
+    aText(240, 140, '草藥救了你一命（自己按 N 吃回得比較多）', '#9cff7a', true);
     sfx.pickup();
     TL.ev('herb', { auto: 1 });
   }
@@ -2484,8 +2486,14 @@ function aBlocked(m, dt) {
       m.blkT = B.every * 0.6;
     }
     if (m.detour) {
-      const side = m.u >= p.u ? 1 : -1;
-      m.tu = clamp(p.u + side * (p.P.block + 0.14), -0.9, 0.9);
+      const side = m.u >= p.u ? 1 : -1,
+        to = clamp(p.u + side * (p.P.block + 0.14), -0.9, 0.9);
+      // 要繞過去的那一邊也被別的障礙物擋住：繞不了，只能拆
+      if (A.props.some(o => o !== p && !o.dead && o.P.block && Math.abs(o.z - p.z) < 0.08 && Math.abs(to - o.u) < o.P.block)) {
+        m.detour = false;
+        return;
+      }
+      m.tu = to;
       m.u += side * dt * 0.35;
     } else {
       m.blkT -= dt;
@@ -2940,7 +2948,7 @@ function aAfterClear() {
 }
 /* ---------------- 三選一 ---------------- */
 function aOfferPerks(then) {
-  const weps = A.owned.length >= 3 ? [] : ['shotgun', 'smg', 'magnum'].filter(k => A.owned.indexOf(k) < 0), // 最多帶三把
+  const weps = ['shotgun', 'smg', 'magnum'].filter(k => A.arsenal.indexOf(k) < 0),
     pool = ['ammo', 'crit', 'molotov', 'part', 'scrap', 'scrap']; // 傷害、彈匣、裝填改成每把槍各自花零件升級
   if (!A.ui.noKits) pool.push('turret');
   if (!A.mod.holster && A.owned.length > 1) pool.push('holster');
@@ -2966,11 +2974,12 @@ function aApplyPerk(k) {
   const P = AR.perks[k];
   TL.ev('perk', { k, wave: A.wave });
   if (P.weapon) {
-    if (A.owned.indexOf(P.weapon) < 0) {
+    if (A.arsenal.indexOf(P.weapon) < 0) A.arsenal.push(P.weapon);
+    if (A.owned.indexOf(P.weapon) < 0 && A.owned.length < 3) {
       A.owned.push(P.weapon);
       A.owned.sort((a, b) => AR.weaponOrder.indexOf(a) - AR.weaponOrder.indexOf(b));
     }
-    A.weapon = P.weapon;
+    if (A.owned.indexOf(P.weapon) >= 0) A.weapon = P.weapon; // 已經帶滿三把：先放著，到改裝畫面換
   } else if (k === 'heal') A.hearts = Math.min(A.maxHearts, A.hearts + 3);
   else if (k === 'ammo') {
     for (const w of AR.weaponOrder) A.ws[w].reserve = aWbase(w).reserve;
@@ -2991,6 +3000,16 @@ function aApplyPerk(k) {
     const d = aWdef(w);
     A.ws[w].mag = d.mag;
   }
+}
+/* 帶／不帶這把槍（最多三把、至少一把）。回傳有沒有成功 */
+function aCarryToggle(k) {
+  const i = A.owned.indexOf(k);
+  if (i >= 0 && A.owned.length > 1) A.owned.splice(i, 1);
+  else if (i < 0 && A.owned.length < 3 && A.arsenal.indexOf(k) >= 0) A.owned.push(k);
+  else return false;
+  A.owned.sort((x, y) => AR.weaponOrder.indexOf(x) - AR.weaponOrder.indexOf(y));
+  if (A.owned.indexOf(A.weapon) < 0) A.weapon = A.owned[0];
+  return true;
 }
 /* 給一份子彈：帶著的槍裡備彈比例最低的那一把，補一次「買子彈」的量。回傳訊息；都滿了回傳 null */
 function aGiveAmmo() {
@@ -3120,7 +3139,7 @@ function arenaKey(e) {
     if (n >= 1 && n <= 3 && A.perks[n - 1]) aTakePerk(A.perks[n - 1]);
     return;
   }
-  if (k === 'b') {
+  if (k === 'k') {
     TL.mark();
     aText(aMouse().x, aMouse().y - 20, '已標記', '#7ad0ff');
     return;

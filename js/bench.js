@@ -21,7 +21,10 @@ function benchBag() {
 function benchRects() {
   const R = { weapons: [], slots: [], bag: [], ups: [], back: { x: 712, y: 478, w: 224, h: 46 } };
   Object.keys(AR.mods.upgrades).forEach((u, i) => R.ups.push({ x: 250 + i * 106, y: 482, w: 102, h: 44, u }));
-  A.owned.forEach((k, i) => R.weapons.push({ x: 24, y: 96 + i * 56, w: 200, h: 48, k }));
+  A.arsenal
+    .slice()
+    .sort((x, y) => AR.weaponOrder.indexOf(x) - AR.weaponOrder.indexOf(y))
+    .forEach((k, i) => R.weapons.push({ x: 24, y: 96 + i * 56, w: 200, h: 48, k }));
   R.ammo = { x: 568, y: 482, w: 102, h: 44 };
   Object.keys(AR.mods.slots).forEach((slot, i) => R.slots.push({ x: 250, y: 326 + i * 48, w: 420, h: 42, slot }));
   A.partsBag
@@ -62,6 +65,12 @@ function benchClick(mx, my) {
     }
   for (const r of R.weapons)
     if (inBox(mx, my, r)) {
+      if (mx > r.x + r.w - 44) {
+        if (aCarryToggle(r.k))
+          sfx.toggle(); // 右邊那一小格：帶／不帶
+        else sfx.empty();
+        return;
+      }
       BENCH.weapon = r.k;
       sfx.toggle();
       return;
@@ -113,7 +122,7 @@ function benchDraw() {
   ctx.fillText('改裝槍枝', 24, 46);
   ctx.fillStyle = '#9ab';
   ctx.font = '14px monospace';
-  ctx.fillText('每把槍各自升級、各自裝插件，只對那把槍有效。', 190, 44);
+  ctx.fillText('每把槍各自升級、各自裝插件。左邊每把槍右側可以選帶不帶（最多三把）。', 190, 44);
   ctx.fillStyle = '#ffd24a';
   ctx.font = 'bold 18px monospace';
   ctx.fillText('零件 ' + Math.floor(A.scrap), 800, 46);
@@ -131,7 +140,12 @@ function benchDraw() {
     ctx.fillText(aWbase(r.k).name, r.x + 12, r.y + 22);
     ctx.fillStyle = '#7ad0ff';
     ctx.font = '12px monospace';
-    ctx.fillText('插件 ' + n + '/3　升級 ' + lv + ' 級', r.x + 12, r.y + 40);
+    ctx.fillText('插件 ' + n + '/3　升級 ' + lv, r.x + 12, r.y + 40);
+    const car = A.owned.indexOf(r.k) >= 0;
+    rect(r.x + r.w - 44, r.y, 44, r.h, car ? '#1c3a24' : '#1a1c24');
+    ctx.fillStyle = car ? '#9cff7a' : '#778';
+    ctx.font = '13px monospace';
+    ctx.fillText(car ? '✓帶' : '不帶', r.x + r.w - 40, r.y + 29);
   }
   // 中：槍的樣子與數值
   rect(250, 96, 420, 220, '#12161f');

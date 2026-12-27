@@ -67,5 +67,6 @@ HG_DATA.house={
     hiveSpike:1.6},   // 守家的巢母夜要顧三個方向：牠射尖刺的間隔乘上這個倍率
   turret:[[0,0],[3,0.8],[4.5,0.6],[6,0.45]],
   back:{slow:1.25,firstHit:1.0,hitEvery:2.2},
-  day:{apBase:2,rest:2,turretFix:5,flood:12,fence:8,sandbag:6,locker:8,scavenge:{again:0.65,scrap:[5,9],hurt:0.15,weapon:0.35},upgrade:[8,20,48],turret:[14,30,60],generator:[12,32],barrels:4,perk:8,perkGrow:1.45,nailUp:[7,10],lootUp:[7,10]},
+  day:{apBase:2,rest:2,turretFix:5,flood:12,fence:8,sandbag:6,locker:8,scavenge:{again:0.65,scrap:[5,9],hurt:0.3,minHp:1.5,   // hurt＝回程被咬的機率（-1 心）｜minHp＝血少於這個不能出門
+    weapon:0.35},upgrade:[8,20,48],turret:[14,30,60],generator:[12,32],barrels:4,perk:8,perkGrow:1.45,nailUp:[7,10],lootUp:[7,10]},
 };

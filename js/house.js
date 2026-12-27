@@ -157,6 +157,7 @@ function houseStart() {
   };
   A.scrap = AR_H.startScrap;
   HS.carry = ['pistol', 'shotgun', 'smg']; // 四把槍一開始都有，每晚帶三把（白天上方選）
+  A.arsenal = AR.weaponOrder.slice();
   A.owned = HS.carry.slice();
   HS.night = 0; // 先到白天的畫面選同伴，按「入夜」才是第一夜
   houseDay();
@@ -1246,7 +1247,7 @@ function houseDayButtons() {
     bs.push(Object.assign({ x, y, w, h: 40, label, sub, on, act }, extra || {}));
   // 今晚帶哪三把槍
   AR.weaponOrder.forEach((k, i) => {
-    const inC = HS.carry.indexOf(k) >= 0,
+    const inC = A.owned.indexOf(k) >= 0,
       s = A.ws[k];
     bs.push({
       x: 470 + i * 106,
@@ -1259,12 +1260,8 @@ function houseDayButtons() {
       label: (inC ? '✓' : '　') + aWbase(k).name + ' ' + (s.reserve < 0 ? '∞' : s.mag + s.reserve),
       tip: '今晚帶不帶' + aWbase(k).name + '（最多三把；數字是剩下的子彈）',
       act: () => {
-        if (inC && HS.carry.length > 1) HS.carry.splice(HS.carry.indexOf(k), 1);
-        else if (!inC && HS.carry.length < 3) HS.carry.push(k);
-        else return sfx.empty();
-        A.owned = AR.weaponOrder.filter(w => HS.carry.indexOf(w) >= 0);
-        if (A.owned.indexOf(A.weapon) < 0) A.weapon = A.owned[0];
-        sfx.toggle();
+        if (aCarryToggle(k)) sfx.toggle();
+        else sfx.empty();
       },
     });
   });
@@ -1278,7 +1275,8 @@ function houseDayButtons() {
     sfx.barricade();
     hLog('所有入口修好了。');
   });
-  add(24, 144, 256, '外出搜刮', '1 行動 · 可能受傷', ap, () => {
+  const fit = A.hearts >= D.scavenge.minHp; // 傷太重不能出門
+  add(24, 144, 256, '外出搜刮', fit ? '1 行動 · 三成機率被咬（-1 心）' : '傷太重，先休息', ap && fit, () => {
     HS.ap--;
     const S = D.scavenge,
       got = [],
@@ -1313,7 +1311,7 @@ function houseDayButtons() {
       }
     }
     let msg = '搜刮：' + got.join('、') + '。';
-    if (A.hearts > 1 && Math.random() < S.hurt) {
+    if (Math.random() < S.hurt) {
       A.hearts--;
       msg += ' 回程被咬了一口（-1 心）。';
       sfx.hurt();

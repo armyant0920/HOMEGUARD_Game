@@ -209,6 +209,7 @@ function routeEnc(nd, d, bossKind) {
   }
   enc.hpMul = 1 + (d - 1) * 0.08; // 越深的節點怪越硬
   enc.twists = d >= 4 && nd.type !== 'boss' ? AR.twists.chance.route : 0;
+  enc.events = d >= 2 && nd.type !== 'boss' ? AR.events.chance.route : 0; // 關卡中途的突發事件
   return enc;
 }
 function enterNode(nd) {

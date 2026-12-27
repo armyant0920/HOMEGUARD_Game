@@ -958,6 +958,12 @@ function aDrawStatus() {
   rect(0, PANEL_Y, W, H - PANEL_Y, 'rgba(8,10,16,0.88)'); // 底部面板的底（模式自己的東西，例如小地圖，畫在它上面）
   rect(0, PANEL_Y, W, 2, '#2a3246');
   aHook('drawHud');
+  if (A.buddy) {
+    ctx.textAlign = 'left';
+    ctx.font = '13px monospace';
+    ctx.fillStyle = '#9cff7a';
+    ctx.fillText('同行者在掩護你', 20, 78);
+  }
   const W0 = A.enc.waves[A.wave],
     left = A.queue.length + aFoes().length,
     obj = A.obj,

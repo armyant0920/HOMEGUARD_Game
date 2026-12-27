@@ -95,6 +95,13 @@ HG_DATA.arena={
        blackout 停電｜fog 濃霧（遠處的怪看不清楚）｜frenzy 狂暴（怪更快 spd 倍，分數 score 倍）
      arenaScenes＝群戰一局會經過幾個場景（每 2 波換一個） */
   twists:{chance:{arena:0.5,route:0.25},kinds:{blackout:{name:'停電',desc:'燈全滅了'},fog:{name:'濃霧',desc:'遠處的怪看不清楚'},frenzy:{name:'狂暴',desc:'怪物更快 · 分數加倍',spd:1.25,score:2}}},
+  /* 關卡中途的突發事件（一波裡最多一次，BOSS 波沒有）。chance＝各模式每一波發生的機率｜at＝這一波開始後第幾秒發生
+     crash 一輛車撞破正門：門口的怪被撞飛，跟著湧進 n 隻（kinds）｜spiders 天花板掉下 n 隻 kind，落在你附近 */
+  events:{chance:{arena:0.45,route:0.4},at:[6,14],
+    kinds:{crash:{name:'一輛車撞破了門！',sub:'一大群跟著湧進來',n:6,gap:0.3,kinds:['shambler','shambler','runner','wrecker']},
+           spiders:{name:'天花板上有東西！',sub:'一大群掉下來了',n:7,kind:'crawler'}}},
+  /* 同行者（逃離小鎮路上救的人）：每 every 秒朝最靠近你的怪開一槍，傷害 dmg（跟著怪的血量成長） */
+  buddy:{every:2.2,dmg:3},
   arenaScenes:3,
   /* 關卡中的補給來源。
      bird：不時飛過畫面的烏鴉（中立），射中會掉東西。every＝間隔秒數範圍；speed＝橫越速度(px/s)

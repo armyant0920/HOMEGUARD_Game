@@ -310,6 +310,7 @@ function arenaStart() {
     final: true,
     perksBetween: true,
     twists: AR.twists.chance.arena,
+    events: AR.events.chance.arena,
     waveHp: AR.scaling.waveHp,
   });
 }
@@ -343,6 +344,11 @@ function aNextWave() {
     (A.twist ? (moved ? '　·　' : '') + '異變「' + TW.kinds[A.twist].name + '」' + TW.kinds[A.twist].desc : '');
   A.bannerT = A.bannerSub ? 3.2 : 2.4;
   A.darkTarget = Math.max(A.stage.dark || 0, W.fx === 'dark' || A.twist === 'blackout' ? 1 : 0);
+  // 這一波會不會有突發事件
+  A.evt =
+    !W.boss && Math.random() < (A.enc.events || 0)
+      ? { k: aPick(Object.keys(AR.events.kinds)), t: rand(AR.events.at[0], AR.events.at[1]) }
+      : null;
   A.phase = 'wave';
   if (W.fx === 'shatter') A.shatterT = 1.2;
   if (W.hive) aHiveStart();
@@ -384,6 +390,44 @@ function aShatter(at) {
 /* 這個場景沒有的入口就換一個最接近的 */
 /* 波次表寫的出怪位置（入口 id 或角色名）→ 這個場景實際的入口 id */
 /* 封住的入口被撞開（加油站：一輛車撞破牆），之後怪可以從這裡進來 */
+/* 關卡中途的突發事件 */
+function aLevelEvent(k) {
+  const E = AR.events.kinds[k];
+  A.banner = E.name;
+  A.bannerSub = E.sub;
+  A.bannerT = 2.2;
+  TL.ev('event', { k });
+  if (k === 'crash') {
+    const door = A.stage.ents.find(e => e.type === 'door'),
+      R = aEntRect(door),
+      cx = R.x + R.w / 2,
+      u = aEntPos(door).u;
+    A.ent[door.id].open = 1;
+    A.shake = Math.max(A.shake, 1.6);
+    sfx.boom();
+    aDebris(cx, R.y + R.h * 0.5, 40, FLOOR0 + 6, ['#5a4a3a', '#8a7a66', '#2a2620', '#c8ccd8']);
+    A.fx.push({ kind: 'flash', t: 0, life: 0.25 }); // 車頭燈閃一下
+    for (const m of A.mons)
+      if (m.st !== 'dead' && !m.M.part && m.z < 0.25 && Math.abs(m.u - u) < 0.35)
+        aHit(m, 8 * aThrowMul(), { w: 'barrel', knock: 0.25, stun: 0.8, raw: true });
+    for (let i = 0; i < E.n; i++) A.queue.push({ t: A.waveT + 0.5 + i * E.gap, at: door.id, k: aPick(E.kinds) });
+    A.queue.sort((x, y) => x.t - y.t);
+  } else if (k === 'spiders') {
+    sfx.scream();
+    for (let i = 0; i < E.n; i++) {
+      const m = aSpawn(E.kind, 'door');
+      m.elite = null;
+      m.u = m.tu = rand(-0.75, 0.75);
+      m.z = rand(0.45, 0.82);
+      m.st = 'cfall'; // 從天花板掉下來
+      m.soft = true; // 自己跳下來的，不會摔傷
+      m.c0 = m.z * 0.9;
+      m.c = m.c0;
+      m.air = -i * 0.22; // 一隻接一隻
+      m.hf = i % 2;
+    }
+  }
+}
 function aCrashOpen(id) {
   const E = A.ent[id],
     R = aEntRect(aStageEnt(A.stage, id)),
@@ -1749,8 +1793,9 @@ function aBehave(m, dt) {
       if (m.air >= 1) {
         m.air = 0;
         m.st = 'hurt';
-        m.t = 1.0;
-        m.hp -= 2;
+        m.t = m.soft ? 0.35 : 1.0;
+        if (!m.soft) m.hp -= 2;
+        m.soft = false;
         A.shake = Math.max(A.shake, 0.3);
         if (m.hp <= 0) aKill(m, { w: 'fall' });
       }
@@ -2285,6 +2330,29 @@ function aUpdReload(dt) {
 /* 依時間表出怪；兩扇窗同時破的事件 */
 function aUpdWaves(dt) {
   A.waveT += dt;
+  if (A.evt && A.waveT >= A.evt.t && A.phase === 'wave') {
+    aLevelEvent(A.evt.k);
+    A.evt = null;
+  }
+  // 同行者：朝最靠近你的怪開槍
+  if (A.buddy && A.phase === 'wave') {
+    A.buddy.t -= dt;
+    if (A.buddy.t <= 0) {
+      const m = aFoes()
+        .filter(x => x.st !== 'enter' && x.st !== 'hide' && !x.away)
+        .sort((x, y) => y.z - x.z)[0];
+      A.buddy.t = m ? AR.buddy.every : 0.3;
+      if (m) {
+        const q = aPos(m),
+          hy = q.y - m.M.h * q.s * 0.6;
+        A.fx.push({ kind: 'tracer', x0: 30, y0: 262, x1: q.x, y1: hy, t: 0, life: 0.09 });
+        aHit(m, AR.buddy.dmg * aThrowMul(), { w: 'buddy', knock: 0.03, stun: 0.15, hx: q.x, hy });
+        SND.vol = 0.5;
+        sfx.shot();
+        SND.vol = 1;
+      }
+    }
+  }
   if (A.shatterT > 0) {
     A.shatterT -= dt;
     if (A.shatterT <= 0) {

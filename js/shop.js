@@ -71,7 +71,7 @@ function shopRects() {
       desc: P[it.id].desc,
       sub: '[' + AR.mods.slots[P[it.id].slot] + ']',
       rare: P[it.id].rare,
-      price: S.part[P[it.id].rare - 1],
+      price: Math.round(S.part[P[it.id].rare - 1] * (A.priceMul || 1)),
       gone: it.sold,
     }),
   );
@@ -83,7 +83,7 @@ function shopRects() {
       desc: S.items[it.k].desc,
       sub: '剩 ' + it.left,
       rare: S.items[it.k].rare,
-      price: S.items[it.k].price,
+      price: Math.round(S.items[it.k].price * (A.priceMul || 1)),
       gone: it.left <= 0,
     }),
   );

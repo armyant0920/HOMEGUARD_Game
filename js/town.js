@@ -20,7 +20,7 @@ registerMode({
   rulesToggle: true,
   lines: [
     '一張固定的小鎮地圖。每個地點有固定的東西：槍械行有散彈槍、警察局有麥格農、軍用卡車有衝鋒槍…',
-    '總共 10 步，每走一步怪都更強。在步數用完前走到三個出口之一，打贏守在那裡的 BOSS。',
+    '總共 10 步，每走一步怪都更強。三個出口都鎖著：要先去別的地點拿到鑰匙之類的東西，再打贏守在那裡的 BOSS。',
     '出口：火車站（蟲巢）、醫院頂樓（巨口與喚屍者）、下水道（巢母，全黑）。先想好要拿什麼再出發。',
   ],
   start: () => townStart(),
@@ -38,14 +38,18 @@ function townStart() {
     at: TOWN.start,
     steps: TOWN.steps,
     done: {},
+    keys: {}, // 拿到了哪些開出口用的東西
     lost: false,
-    log: '點相鄰的地點移動。每走一步怪都更強；步數用完前要打贏一個出口的 BOSS。',
+    log: '點相鄰的地點移動。出口都鎖著：把滑鼠移到出口上看缺什麼、在哪裡。步數用完前要打贏一個出口的 BOSS。',
   };
   G.town.done[TOWN.start] = true;
   TL.start('town', {});
   state = 'town';
 }
 const townPlace = id => TOWN.places[id];
+/* 這個出口還缺哪些東西；某樣東西在哪個地點 */
+const townMissing = P => (P.needs || []).filter(k => !G.town.keys[k]);
+const townKeyAt = k => Object.values(TOWN.places).find(p => p.reward && p.reward.key === k).name;
 /* 現在的危險程度（遭遇的深度） */
 const townDepth = () => Math.min(TOWN.depth[2], Math.round(TOWN.depth[0] + (TOWN.steps - G.town.steps) * TOWN.depth[1]));
 /* 獎勵寫成一句話 */
@@ -63,12 +67,14 @@ function townRewardText(R) {
       heal: '回血',
     },
     out = [];
+  if (R.key) out.push('【' + TOWN.keys[R.key] + '】');
   if (R.weapon) out.push(aWbase(R.weapon).name);
   for (const k in N) if (R[k]) out.push(N[k] + (k === 'heal' ? ' ' : ' ×') + R[k]);
   return out.join('、');
 }
 function townGive(R) {
   if (!R) return;
+  if (R.key) G.town.keys[R.key] = true;
   if (R.weapon) aApplyPerk(R.weapon);
   if (R.scrap) A.scrap += R.scrap;
   for (let i = 0; i < (R.ammo || 0); i++) aGiveAmmo();
@@ -81,6 +87,12 @@ function townGo(id) {
   const T = G.town,
     P = townPlace(id);
   if (T.lost || T.steps <= 0 || townPlace(T.at).links.indexOf(id) < 0) return;
+  const miss = townMissing(P);
+  if (miss.length) {
+    T.log = P.name + '鎖著。還缺：' + miss.map(k => '【' + TOWN.keys[k] + '】（在' + townKeyAt(k) + '）').join('、') + '。';
+    sfx.empty();
+    return;
+  }
   T.steps--;
   T.at = id;
   sfx.wave();
@@ -234,7 +246,12 @@ function townDraw() {
     ctx.fillStyle = done ? '#556' : P.kind === 'exit' ? '#ff8090' : '#9cff7a';
     ctx.fillText(
       P.kind === 'exit'
-        ? TOWN_BOSS[P.boss] + (P.extra ? '＋' + AR.monsters[P.extra].name : '') + (P.dark ? '（全黑）' : '')
+        ? townMissing(P).length
+          ? '鎖著：缺' +
+            townMissing(P)
+              .map(k => TOWN.keys[k])
+              .join('、')
+          : '可以進去：' + TOWN_BOSS[P.boss] + (P.extra ? '＋' + AR.monsters[P.extra].name : '') + (P.dark ? '（全黑）' : '')
         : P.kind === 'shop'
           ? '買賣'
           : P.kind === 'camp'
@@ -261,7 +278,18 @@ function townDraw() {
       P.name +
       '：' +
       (P.kind === 'exit'
-        ? '出口。守著的是' + TOWN_BOSS[P.boss] + (P.extra ? '和' + AR.monsters[P.extra].name : '') + '，打贏就逃出去了。'
+        ? '出口。守著的是' +
+          TOWN_BOSS[P.boss] +
+          (P.extra ? '和' + AR.monsters[P.extra].name : '') +
+          (P.dark ? '（全黑）' : '') +
+          '。' +
+          (townMissing(P).length
+            ? '鎖著，還缺：' +
+              townMissing(P)
+                .map(k => '【' + TOWN.keys[k] + '】（在' + townKeyAt(k) + '）')
+                .join('、') +
+              '。'
+            : '打贏就逃出去了。')
         : P.kind === 'shop'
           ? '可以買賣插件和消耗品，不用打。'
           : P.kind === 'camp'

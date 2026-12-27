@@ -520,7 +520,7 @@ function aMkMon(kind, at, stage) {
     m.tu = m.tg.u + rand(-0.14, 0.14);
   }
   if (M.necro) {
-    m.castT = AR.necro.every * 0.6;
+    m.castT = AR.necro.every * 0.25; // 一進場很快就先叫一批
     m.fleeHp = m.hp - m.maxHp * AR.necro.fleeAt;
   }
   if (M.nest) {
@@ -852,6 +852,10 @@ function aHit(m, dmg, o) {
   if (m.elite === 'shade' && !(m.lit > 0 || A.lightT > 0)) {
     dmg *= AR.elite.shade.dark;
     if (Math.random() < 0.35) aText(hx, hy - 16, '暗影 — 用光照牠', '#b0a0ff');
+  }
+  if (m.M.necro && A.mons.some(x => x.raisedBy === m.id && x.st !== 'dead')) {
+    dmg *= AR.necro.guardMul; // 牠叫起來的還活著：替牠擋掉大部分傷害
+    if (Math.random() < 0.4) aText(hx, hy - 16, '死者護著牠 — 先殺牠叫起來的', '#9cff7a');
   }
   if (m.elite === 'armored' && !o.crit && !o.raw) {
     dmg *= 0.25;
@@ -2629,7 +2633,7 @@ function aWreckTarget(m) {
   if (best) ((m.tg = best), (m.tu = best.u));
 }
 /* 把一具屍體叫起來：原本是什麼怪就是什麼怪（大型的變成遊蕩者），血量是 frac 比例 */
-function aRevive(c, frac, text) {
+function aRevive(c, frac, text, by) {
   const i = A.corpses.indexOf(c);
   if (i < 0) return null;
   A.corpses.splice(i, 1);
@@ -2645,6 +2649,7 @@ function aRevive(c, frac, text) {
   m.z = c.z;
   m.hp = Math.max(1, m.maxHp * frac);
   m.revived = true;
+  m.raisedBy = by || 0; // 是誰叫起來的（喚屍者靠牠們擋子彈）
   const p = aProj(c.u, c.z);
   A.fx.push({ kind: 'pop', x: p.x, y: p.y - 10 * p.s, r: 26 * p.s, t: 0, life: 0.4, c: '#9cff7a' });
   if (text) aText(p.x, p.y - 44 * p.s, text, '#9cff7a', true);
@@ -2686,10 +2691,8 @@ function aNecro(m, dt) {
     return;
   }
   if (m.st === 'hurt' || m.st === 'enter') {
-    if (m.st === 'hurt') {
-      m.t -= dt;
-      if (m.t <= 0) m.st = 'walk';
-    }
+    m.t -= dt; // 進門的動作、或被打到的硬直：時間到就回到平常的狀態（之前進門沒有倒數，牠會卡在門口）
+    if (m.t <= 0) m.st = 'walk';
     return;
   }
   if (m.st === 'windup') {
@@ -2717,8 +2720,12 @@ function aNecro(m, dt) {
     } else if (m.t <= 0) {
       const near = A.corpses.slice().sort((x, y) => Math.abs(x.u - m.u) + x.z - (Math.abs(y.u - m.u) + y.z));
       let n = 0;
-      for (const c of near.slice(0, N.raise)) if (aRevive(c, N.hpFrac, n++ ? '' : '屍體站起來了')) sfxAtA(m, 'alert');
-      if (!n) for (let i = 0; i < N.summon.n; i++) A.queue.unshift({ t: A.waveT + 0.3 + i * 0.4, at: 'vent', k: N.summon.kind });
+      for (const c of near.slice(0, N.raise)) if (aRevive(c, N.hpFrac, n++ ? '' : '屍體站起來了', m.id)) sfxAtA(m, 'alert');
+      if (!n)
+        for (let i = 0; i < N.summon.n; i++) {
+          const s = aSpawn(N.summon.kind, 'door'); // 沒有屍體可以叫：直接叫幾隻小的出來
+          s.raisedBy = m.id;
+        }
       m.st = 'walk';
       m.castT = N.every;
     }

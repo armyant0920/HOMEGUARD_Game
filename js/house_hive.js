@@ -66,7 +66,14 @@ function hvUpdate(dt, cur) {
   if (V.outT <= 0) {
     V.outT = V.outEvery;
     V.outEvery = Math.max(HVX.out.min, V.outEvery * HVX.out.mul);
-    HS.out.push({ kind: 'tentacle', E: hEntFor('tentacle'), t: 0, arr: rand(1, 3), hp: AR.monsters.tentacle.hp });
+    HS.out.push({
+      kind: 'tentacle',
+      E: hEntFor('tentacle'),
+      t: 0,
+      arr: rand(1, 3),
+      hp: AR.monsters.tentacle.hp * HVX.out.hp,
+      fresh: true,
+    });
   }
   // 破口開太久會長出尖刺：要先打掉才能補
   for (const E of hEnts()) {
@@ -213,7 +220,9 @@ function hvEnter(o) {
     m = aSpawnPart('tentacle', u, rand(0.3, 0.46));
   m.fromE = E;
   m.lungeDmg = HVX.out.dmg;
-  m.hp = Math.max(1, Math.min(m.maxHp, o.hp || m.maxHp));
+  m.maxHp *= HVX.out.hp;
+  m.hp = Math.max(1, Math.min(m.maxHp, o.fresh ? m.maxHp : o.hp));
+  m.swayT = rand(HVX.out.wind[0], HVX.out.wind[1]); // 伸進來很快就出手
   if (E.room !== HS.cur) {
     A.mons.splice(A.mons.indexOf(m), 1);
     mons.push(m);

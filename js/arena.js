@@ -817,6 +817,7 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
       if (m.cover) ((m.cover.occ = null), (m.cover = null)); // 躲不回掩體
       if (m.st === 'hide' || m.st === 'peek') m.st = 'walk';
       aText(hx, hy - 14, KD.legText, '#7fe0c0', true);
+      TL.ev('limb', { k: m.kind, part: 'leg' });
       aBlood(hx, hy, 12, aProj(m.u, m.z).y);
     }
   } else if (zone === 'arm') {
@@ -829,6 +830,7 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
         if (m.st === 'hide' || m.st === 'peek') m.st = 'walk';
       }
       aText(hx, hy - 14, KD.armText, '#7fe0c0', true);
+      TL.ev('limb', { k: m.kind, part: 'arm' });
       aBlood(hx, hy, 8, aProj(m.u, m.z).y);
     }
     if (m.st === 'windup') add = 1; // 正要打下來的那隻手被打中：一定打斷
@@ -838,6 +840,7 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
       m.mute = true; // 頭部的能力廢了（吐酸者吐不出來）
       if (m.st === 'spit') m.st = 'walk';
       aText(hx, hy - 14, KD.headText, '#7fe0c0', true);
+      TL.ev('limb', { k: m.kind, part: 'head' });
       aBlood(hx, hy, 10, aProj(m.u, m.z).y);
     }
   }

@@ -24,6 +24,7 @@ window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
   rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner'},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門'},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門'}],
   startScrap:8,
+  bossLull:0.45,   // 巨口在場時，平常出怪的速度倍率
   /* 屍變：從第 from 夜起，躺在沒開燈的方向超過 time 秒的屍體會站起來（血量 hpFrac）。開燈或用火燒掉屍體就不會 */
   rise:{from:3,time:22,hpFrac:0.7},
   /* surge＝猛攻：夜晚進行到這些比例時，一群怪同時衝上來；size＝[基本數量, 每夜多幾隻]；天快亮時還有最後一波 dawn 隻；lull＝猛攻之後每隻換來幾秒的平靜（暫停平常的出怪），所以怪的總數大致不變，只是變成一陣一陣的 */
@@ -37,7 +38,7 @@ HG_DATA.house={
      closes 逼閉幾次本體才露面｜giant.time 露面幾秒
      backEvery 沒看著又有破口的方向每幾秒被打一下 */
 hiveX:{hp:650,easyHp:0.6,
-    out:{every:5,mul:0.97,min:2.2,back:[6,10],dmg:0.5},   // 門外的觸手：一開始每 every 秒來一根，之後每根的間隔 ×mul（最短 min）；伸進來打完縮回去，過 back 秒再來；刺中扣 dmg 心
+    out:{every:5,mul:0.97,min:2.2,back:[6,10],dmg:0.5,hp:1.6,wind:[1,1.8]},   // 門外的觸手：一開始每 every 秒來一根，之後每根的間隔 ×mul（最短 min）；伸進來打完縮回去，過 back 秒再來；刺中扣 dmg 心；hp＝血量倍率；wind＝伸進來之後幾秒就出手
     roomMax:3,   // 一個方向屋內最多幾根觸手
     spike:{after:8,hp:12},   // 破口開著超過 after 秒會長出尖刺（血 hp），要先打掉才能補
     eyes:{rate:0.14,darkMul:2,mid:6,max:14},

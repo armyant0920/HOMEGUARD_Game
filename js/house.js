@@ -390,7 +390,12 @@ function houseUpdate(dt) {
   // 夜晚時鐘、出怪、BOSS
   if (!HS.dawn) {
     HS.clock -= dt;
-    HS.spawnT -= dt;
+    // BOSS（巨口）在場時，平常的怪來得比較慢：讓你專心對付牠
+    const bossHere =
+      HS.bossDone &&
+      (A.mons.some(m => m.kind === 'boss' && m.st !== 'dead') ||
+        HS.rooms.some(r => r.i !== HS.cur && r.store.mons.some(m => m.kind === 'boss' && m.st !== 'dead')));
+    HS.spawnT -= dt * (bossHere ? AR_H.bossLull : 1);
     if (HS.spawnT <= 0) {
       const WG = ROUTE.waveGen,
         d = HS.night + 1,

@@ -117,7 +117,8 @@ function aNewRun(mode, hooks) {
     wup: Object.fromEntries(AR.weaponOrder.map(k => [k, { dmg: 0, mag: 0, reload: 0, carry: 0 }])), // 每把槍各自買的升級等級
     partsBag: [], // 還沒裝上去的插件
     burstLeft: 0,
-    stolen: [], // 被小偷搶走、還沒拿回來的槍
+    order: AR.weaponOrder.slice(), // 槍的排列順序（1、2、3 鍵）
+    stolen: [], // 被竊賊捲走、還沒拿回來的槍
     rootT: 0, // 被蛛網黏住還剩幾秒
     drag: null, // 正在從面板拖出來的道具 { k }
     burstT: 0,
@@ -634,6 +635,7 @@ function aText(x, y, text, c, big) {
   A.texts.push({ x, y, text, c: c || '#fff', t: 0, life: 0.7, big });
 }
 function aBlood(x, y, n, floorY, spread) {
+  n = Math.round(n * AR.gore.blood);
   for (let i = 0; i < n; i++)
     A.parts.push({
       x,
@@ -645,7 +647,7 @@ function aBlood(x, y, n, floorY, spread) {
       life: rand(0.4, 0.9),
       t: 0,
       c: Math.random() < 0.7 ? '#b01018' : '#6a0a10',
-      s: 1,
+      s: Math.random() < 0.3 ? 2 : 1,
       blood: true,
     });
 }
@@ -940,6 +942,12 @@ function aHit(m, dmg, o) {
   m.flash = 0.09;
   if (o.slow) m.slow = Math.min(0.72, m.slow + o.slow);
   aBlood(hx, hy, o.crit ? 7 : 3, fy);
+  if (!m.M.part && dmg >= 1) {
+    // 血濺到地上；偶爾噴到後牆上
+    const gr = AR.gore.green.indexOf(m.kind) >= 0;
+    if (Math.random() < AR.gore.hitSplat) aDecalSplat(q.x + rand(-10, 10) * q.s, fy + rand(-2, 4), rand(3, 6) * q.s, gr, false);
+    if (m.z < 0.35 && Math.random() < AR.gore.wallSplat) aDecalSplat(hx + rand(-14, 14), hy + rand(-10, 6), rand(4, 8), gr, true);
+  }
   aText(hx + rand(-4, 4), hy - 6, '' + Math.round(dmg * 10) / 10, o.crit ? '#ffd24a' : '#fff', o.crit);
   const kz = knock * m.M.kb;
   if (kz > 0) m.vz = Math.min(m.vz, -kz * 7);
@@ -1283,7 +1291,7 @@ function aSwitch(k) {
 function aDmgFor(m, ht, w, base) {
   const hard = m.kind === 'boss' || m.kind === 'brute' || m.M.part || m.M.nest || m.M.necro || m.elite;
   if (w.heavyMul && hard) base *= w.heavyMul;
-  if (w.name === AR.weapons.pistol.name && hard) base *= AR.pistolHard; // 手槍打硬的東西打折
+  if (w.name === AR.weapons.pistol.name && hard && m.kind !== 'tentacle' && m.kind !== 'eye') base *= AR.pistolHard; // 手槍打硬的東西打折（觸手和牆上的眼睛不算）
   if (m.kind === 'boss') return base * (ht.weak ? m.M.weakMul : m.M.bodyMul);
   return ht.crit && m.kind !== 'core' ? base * w.crit : base;
 }
@@ -2199,7 +2207,7 @@ function aPart(m, dt) {
           aHitProp(bag, AR.blocking.dmg * 2, 'monster');
           aText(aProj(bag.u, bag.z).x, aProj(bag.u, bag.z).y - 26, '擋住了', '#7fe0c0');
         } else if (m.fromE) {
-          aLaunch(m, 'spike'); // 從破口伸進來的觸手：射出一根刺（可以打下來）
+          aLaunch(m, 'acid'); // 從破口伸進來的觸手：噴一團酸液（可以打下來）
           A.projs[A.projs.length - 1].dmg = m.lungeDmg || 1;
         } else if (m.z >= 0.6) {
           sfxAtA(m, 'melee');
@@ -3357,7 +3365,7 @@ function aApplyPerk(k) {
     if (A.arsenal.indexOf(P.weapon) < 0) A.arsenal.push(P.weapon);
     if (A.owned.indexOf(P.weapon) < 0 && A.owned.length < 3) {
       A.owned.push(P.weapon);
-      A.owned.sort((a, b) => AR.weaponOrder.indexOf(a) - AR.weaponOrder.indexOf(b));
+      aSortOwned();
     }
     if (A.owned.indexOf(P.weapon) >= 0) A.weapon = P.weapon; // 已經帶滿三把：先放著，到改裝畫面換
   } else if (k === 'heal') A.hearts = Math.min(A.maxHearts, A.hearts + 3);
@@ -3381,6 +3389,10 @@ function aApplyPerk(k) {
     A.ws[w].mag = d.mag;
   }
 }
+/* 帶著的槍照玩家排的順序排（改裝畫面可以調；決定 1、2、3 鍵各是哪一把） */
+function aSortOwned() {
+  A.owned.sort((x, y) => A.order.indexOf(x) - A.order.indexOf(y));
+}
 /* 竊賊身上的槍回到玩家手上（牠死了、或丟下槍逃走） */
 function aLootBack(m, x, y) {
   const k = m.loot;
@@ -3389,14 +3401,14 @@ function aLootBack(m, x, y) {
   const i = A.stolen.indexOf(k);
   if (i >= 0) A.stolen.splice(i, 1);
   if (A.owned.indexOf(k) < 0) A.owned.push(k);
-  A.owned.sort((x2, y2) => AR.weaponOrder.indexOf(x2) - AR.weaponOrder.indexOf(y2));
+  aSortOwned();
   aText(x == null ? 240 : x, y == null ? 140 : y, '拿回' + aWbase(k).name, '#9cff7a', true);
   sfx.pickup();
 }
 /* 被搶走的槍還回來（一場遭遇或一夜結束時） */
 function aReturnStolen() {
   for (const k of A.stolen) if (A.owned.indexOf(k) < 0 && A.owned.length < 3) A.owned.push(k);
-  A.owned.sort((x, y) => AR.weaponOrder.indexOf(x) - AR.weaponOrder.indexOf(y));
+  aSortOwned();
   A.stolen = [];
 }
 /* 帶／不帶這把槍（最多三把、至少一把）。回傳有沒有成功 */
@@ -3405,7 +3417,7 @@ function aCarryToggle(k) {
   if (i >= 0 && A.owned.length > 1) A.owned.splice(i, 1);
   else if (i < 0 && A.owned.length < 3 && A.arsenal.indexOf(k) >= 0) A.owned.push(k);
   else return false;
-  A.owned.sort((x, y) => AR.weaponOrder.indexOf(x) - AR.weaponOrder.indexOf(y));
+  aSortOwned();
   if (A.owned.indexOf(A.weapon) < 0) A.weapon = A.owned[0];
   return true;
 }

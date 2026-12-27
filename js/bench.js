@@ -20,10 +20,12 @@ function benchBag() {
 }
 function benchRects() {
   const R = { weapons: [], slots: [], bag: [], ups: [], back: { x: 712, y: 478, w: 224, h: 46 } };
-  Object.keys(AR.mods.upgrades).forEach((u, i) => R.ups.push({ x: 250 + i * 85, y: 482, w: 81, h: 44, u }));
+  Object.keys(AR.mods.upgrades)
+    .filter(u => !(u === 'carry' && aWbase(BENCH.weapon).reserve < 0)) // 子彈無限的槍沒有「攜彈」可以升
+    .forEach((u, i) => R.ups.push({ x: 250 + i * 85, y: 482, w: 81, h: 44, u }));
   A.arsenal
     .slice()
-    .sort((x, y) => AR.weaponOrder.indexOf(x) - AR.weaponOrder.indexOf(y))
+    .sort((x, y) => A.order.indexOf(x) - A.order.indexOf(y))
     .forEach((k, i) => R.weapons.push({ x: 24, y: 96 + i * 56, w: 200, h: 48, k }));
   R.ammo = { x: 590, y: 482, w: 80, h: 44 };
   Object.keys(AR.mods.slots).forEach((slot, i) => R.slots.push({ x: 250, y: 326 + i * 48, w: 420, h: 42, slot }));
@@ -65,6 +67,18 @@ function benchClick(mx, my) {
     }
   for (const r of R.weapons)
     if (inBox(mx, my, r)) {
+      if (mx > r.x + r.w - 68 && mx <= r.x + r.w - 44) {
+        // 上移／下移：決定 1、2、3 鍵各是哪一把
+        const i = A.order.indexOf(r.k),
+          j = i + (my < r.y + r.h / 2 ? -1 : 1);
+        if (j >= 0 && j < A.order.length) {
+          A.order.splice(i, 1);
+          A.order.splice(j, 0, r.k);
+          aSortOwned();
+          sfx.toggle();
+        }
+        return;
+      }
       if (mx > r.x + r.w - 44) {
         if (aCarryToggle(r.k))
           sfx.toggle(); // 右邊那一小格：帶／不帶
@@ -122,7 +136,7 @@ function benchDraw() {
   ctx.fillText('改裝槍枝', 24, 46);
   ctx.fillStyle = '#9ab';
   ctx.font = '14px monospace';
-  ctx.fillText('每把槍各自升級、各自裝插件。左邊每把槍右側可以選帶不帶（最多三把）。', 190, 44);
+  ctx.fillText('每把槍各自升級、各自裝插件。左邊：▲▼ 調順序（1、2、3 鍵）、最右邊選帶不帶（最多三把）。', 190, 44);
   ctx.fillStyle = '#ffd24a';
   ctx.font = 'bold 18px monospace';
   ctx.fillText('零件 ' + Math.floor(A.scrap), 800, 46);
@@ -142,6 +156,15 @@ function benchDraw() {
     ctx.font = '12px monospace';
     ctx.fillText('插件 ' + n + '/3　升級 ' + lv, r.x + 12, r.y + 40);
     const car = A.owned.indexOf(r.k) >= 0;
+    ctx.fillStyle = '#9ab';
+    ctx.font = '12px monospace';
+    ctx.fillText('▲', r.x + r.w - 62, r.y + 18);
+    ctx.fillText('▼', r.x + r.w - 62, r.y + 40);
+    if (car) {
+      ctx.fillStyle = '#ffd24a';
+      ctx.font = 'bold 13px monospace';
+      ctx.fillText(A.owned.indexOf(r.k) + 1 + '', r.x + r.w - 84, r.y + 30); // 這把槍現在是第幾鍵
+    }
     rect(r.x + r.w - 44, r.y, 44, r.h, car ? '#1c3a24' : '#1a1c24');
     ctx.fillStyle = car ? '#9cff7a' : '#778';
     ctx.font = '13px monospace';

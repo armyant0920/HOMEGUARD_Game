@@ -1258,6 +1258,21 @@ function aDrawActionBar() {
       ctx.textAlign = 'left';
     }
   }
+  // 被捲走的槍：在武器格後面顯示一個上鎖的格子，看得出少了哪一把
+  A.stolen.forEach((k, i) => {
+    const x = 8 + (A.owned.length + i) * 84;
+    rect(x, 484, 80, 50, '#1a0c0c');
+    ctx.strokeStyle = '#a03030';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(x, 484, 80, 50);
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#c06060';
+    ctx.font = '13px monospace';
+    ctx.fillText(aWbase(k).name, x + 6, 502);
+    ctx.fillStyle = '#ff8070';
+    ctx.fillText('被偷走了', x + 6, 522);
+  });
   // 正在拖的道具：跟著滑鼠，並標出會落在哪裡
   if (A.drag) {
     if (m.y < PANEL_Y && A.drag.k !== 'flash' && A.drag.k !== 'herb') {

@@ -1013,7 +1013,7 @@ const ASPR = {};
   };
   KIT.sniper = { armY: 13, lift: 2.6, sway: 1.4 };
   /* 竊賊：瘦小、蹲得很低、兩顆突出的大眼睛，嘴巴咧到耳邊，舌頭掛在外面 */
-  PAL.thief = PX.hexs([
+  PAL.thief = PAL.runner.slice(); // 和其他怪同一套蒼白的膚色與紅眼
     null,
     '#0e120e',
     '#6c7862',
@@ -1051,17 +1051,14 @@ const ASPR = {};
     jaw: 6,
     torsoFx(b, cx, cy) {
       for (let k = 0; k < 3; k++) line(b, cx - 4, cy + 3 + k * 2.6, cx + 3, cy + 3.6 + k * 2.6, 13); // 瘦到看得見肋骨
-      rectf(b, cx - 6, cy + 9, 12, 3, 5); // 腰上纏著的布袋
-      rectf(b, cx + 3, cy + 11, 5, 6, 6);
+      wound(b, cx - 1, cy + 6, 2.4, 3, 2); // 和其他怪一樣的外露傷口
+      rectf(b, cx - 6, cy + 10, 12, 2, 13); // 腰上纏著的布袋
+      rectf(b, cx + 3, cy + 11, 5, 6, 14);
     },
   };
   FACE.thief = function (b, x, y, S, P) {
     const j = P.jaw || 0;
-    for (const d of [-1, 1]) {
-      ell(b, x + d * 3.4, y - 2.2, 3, 3, 1); // 兩顆突出的大眼睛
-      ell(b, x + d * 3.4, y - 2.2, 2.2, 2.2, 9);
-      set(b, x + d * 3.4 + 0.6, y - 2, 8);
-    }
+    for (let k = 0; k < 3; k++) eye(b, x - 3.4 + k * 3.2, y - 2.4 + (k === 1 ? -1.4 : 0.2), k === 1 ? 1.2 : 1.5); // 和其他怪一樣的三隻紅眼，只是瞪得比較大
     line(b, x - 5, y + 3, x + 5, y + 3, 8); // 咧到耳邊的嘴
     for (let k = -2; k <= 2; k++) set(b, x + k * 2, y + 3, 9);
     line(b, x + 1, y + 4, x + 2, y + 8 + j * 9, 10); // 掛在外面的舌頭，蓄力時垂得更長

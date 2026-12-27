@@ -38,7 +38,7 @@ HG_DATA.house={
      closes 逼閉幾次本體才露面｜giant.time 露面幾秒
      backEvery 沒看著又有破口的方向每幾秒被打一下 */
 hiveX:{hp:650,easyHp:0.6,
-    out:{every:5,mul:0.97,min:2.2,back:[6,10],dmg:0.5,hp:1.6,wind:[1,1.8],
+    out:{every:5,mul:0.97,min:2.2,back:[6,10],dmg:0.5,hp:1.15,wind:[1,1.8],
       creep:0.3,creepHp:1.6,creepSpd:0.045,creepSize:1.3},   // creep＝多少比例是「爬過來的粗觸手」：不縮回去，慢慢爬到你面前再砸（血 ×creepHp）   // 門外的觸手：一開始每 every 秒來一根，之後每根的間隔 ×mul（最短 min）；伸進來打完縮回去，過 back 秒再來；刺中扣 dmg 心；hp＝血量倍率；wind＝伸進來之後幾秒就出手
     roomMax:3,   // 一個方向屋內最多幾根觸手
     spike:{after:8,hp:12},   // 破口開著超過 after 秒會長出尖刺（血 hp），要先打掉才能補

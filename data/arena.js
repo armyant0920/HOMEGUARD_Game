@@ -49,7 +49,8 @@ HG_DATA.arena={
   grenade:{start:1,max:4,fuse:0.9,boom:{ru:0.36,rz:0.28,dmg:24}},
   /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
      green＝這些怪種流綠色的血 */
-  gore:{corpseStay:9,pool:1.7,maxCorpses:14,green:['spitter','bloater','crawler']},
+  /* blood＝每次命中噴幾倍的血｜hitSplat＝每次命中在地上留下一小灘血的機率｜wallSplat＝命中時噴到後牆上的機率 */
+  gore:{blood:2.2,hitSplat:0.45,wallSplat:0.2,corpseStay:9,pool:2.3,maxCorpses:14,green:['spitter','bloater','crawler']},
   molotov:{start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
   /* 怪物：hp｜spd 每秒前進的 z｜dmg 攻擊扣幾心｜kb 擊退抗性(1 正常)｜hw/h 判定框(造型像素，半寬/高)｜score */
   monsters:{
@@ -169,7 +170,7 @@ HG_DATA.arena={
   /* 竊賊：走到 holdZ 就停下來盯著你，蓄力 wind 秒後伸出舌頭捲走一把你沒拿在手上的槍（蓄力時打掉牠 breakDmg 的血可以打斷，retry 秒後再來）。
      得手之後不再攻擊，只會躲：守家時逃到別的方向（優先挑沒開燈的）；其他模式縮到場外 away 秒再回來躲在遠處。
      每被打掉 fleeAt 比例的血就再逃一次。殺掉牠槍就掉回來；一場（一夜）結束時還沒殺掉，牠會丟下槍逃走。同時最多一隻。 */
-  thief:{holdZ:0.3,wind:1.7,breakDmg:5,retry:3,fleeAt:0.25,away:[4,6]},
+  thief:{holdZ:0.3,wind:1.7,breakDmg:5,retry:3,fleeAt:0.03,away:[4,6]},   // fleeAt 很小＝得手之後一被打到就逃
   /* 巨口（BOSS）的行為。三招不再固定輪流，依狀況挑：
      slam 重砸：震波打到牠面前所有的工事（propDmg）；手被打廢之後蓄力時間 ×maimWind、傷害 -maimDmg
      throw：場上有東西（油桶、沙包、掩體…）就抓起來丟，沒有才丟石塊

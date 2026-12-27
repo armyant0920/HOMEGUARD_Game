@@ -680,7 +680,7 @@ function houseUpdate(dt) {
       sfx.powerDown();
     }
   }
-  if (!A.hive) A.darkTarget = hLitAll(cur) ? 0 : 1;
+  A.darkTarget = hLitAll(cur) ? 0 : 1;
   // 只開部分的燈：整體是暗的，亮著的那幾盞各照亮自己那一段
   if (!hLitAll(cur) && hPow(cur)) cur.lamps.forEach((on, i) => on && A.spots.push({ x: LAMP_X[i], y: 118, r: 118 }));
   // 砲塔（亮燈才會動）：目前這間
@@ -733,7 +733,7 @@ function houseUpdate(dt) {
         r.near = 1;
         continue;
       }
-      if (m.M.part || m.loot) continue; // 背著槍躲起來的竊賊不會過來打人
+      if (m.M.part || m.M.thief) continue; // 竊賊從不打人（不管有沒有偷到槍）
       if (m.z < AR.atkZ) {
         m.z = Math.min(AR.atkZ, m.z + ((Math.max(0.05, m.M.spd) * dt) / BK.slow) * (hLit(r) ? 1 : AR.dark.spd));
         m.backT = BK.firstHit;

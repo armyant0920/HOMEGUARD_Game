@@ -1382,6 +1382,7 @@ function aFire(burstShot) {
     }
     if (w.pierce > 0 && hits > 1) aText(px, py - 22, '貫穿 ×' + hits, '#7ad0ff', true);
   }
+  if (!hits && aHook('shotMiss', px, py, w.dmg)) hits = 1; // 沒打到東西：問模式這一槍有沒有打到它自己的東西
   if (!hits) {
     const bk = A.breaks.find(b => !b.broken && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
     if (bk) {
@@ -2017,7 +2018,15 @@ function aPart(m, dt) {
       if (m.t <= 0) {
         m.st = 'attack';
         m.t = 0.5;
-        if (m.z >= 0.6) {
+        const bag = A.props.find(p => !p.dead && p.P.block && p.z > m.z && Math.abs(p.u - m.u) < p.P.block + 0.08); // 前面有沙包之類的擋著
+        if (bag) {
+          sfxAtA(m, 'thud');
+          aHitProp(bag, AR.blocking.dmg * 2, 'monster');
+          aText(aProj(bag.u, bag.z).x, aProj(bag.u, bag.z).y - 26, '擋住了', '#7fe0c0');
+        } else if (m.fromE) {
+          aLaunch(m, 'spike'); // 從破口伸進來的觸手：射出一根刺（可以打下來）
+          A.projs[A.projs.length - 1].dmg = m.lungeDmg || 1;
+        } else if (m.z >= 0.6) {
           sfxAtA(m, 'melee');
           aPlayerHurt(1, 'tentacle');
           A.shake = Math.max(A.shake, 0.9);

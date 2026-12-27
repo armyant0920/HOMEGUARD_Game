@@ -47,6 +47,7 @@ const HOUSE_HOOKS = {
     if (!sv.dead) list.push({ k: sv.z, draw: () => hSvDraw(sv) });
   },
   panelChips: () => housePanelChips(),
+  shotMiss: (px, py, dmg) => hvShotMiss(px, py, dmg),
   autoReload: () => HS.rooms[HS.cur].sv.kind === 'kid', // 小孩在你身邊：收著的槍會自己裝填
   drawEntrances: () => houseDrawEnts(),
   drawWorld: () => houseDrawWorld(),
@@ -338,6 +339,7 @@ function hEntFor(kind, not) {
   return c[0];
 }
 function hEnter(o) {
+  if (o.kind === 'tentacle') return hvEnter(o);
   const E = o.E;
   E.came = (E.came || 0) + 1; // 今晚從這個入口進來幾隻（白天畫面會顯示）
   TL.ev('enter', { k: o.kind, room: E.room, at: E.at });
@@ -472,11 +474,12 @@ function houseUpdate(dt) {
     }
     E.braceT = Math.max(0, (E.braceT || 0) - dt);
     // 天快亮時怪發狂：力道加倍，而且修補的加成、鐵網、探照燈都擋不住（不然這一夜可能永遠結束不了）
-    const soften = HS.dawn
-      ? AR_H.dawnRage
-      : (E.braceT > 0 ? EN.brace[1] : 1) *
-        (fenced ? AR_H.devices.fence.breakMul : 1) *
-        (hDev('flood') ? AR_H.devices.flood.breakMul : 1);
+    const soften =
+      HS.dawn && !HS.hv
+        ? AR_H.dawnRage
+        : (E.braceT > 0 ? EN.brace[1] : 1) *
+          (fenced ? AR_H.devices.fence.breakMul : 1) *
+          (hDev('flood') ? AR_H.devices.flood.breakMul : 1);
     E.hp -= soften * EN.breakDps * (EN.kindMul[o.kind] || 1) * dt;
     E.shake = 0.15;
     o.t += dt;
@@ -526,7 +529,7 @@ function houseUpdate(dt) {
     if (mo.x >= R.x - 8 && mo.x <= R.x + R.w + 8 && mo.y >= R.y - 8 && mo.y <= R.y + R.h + 8) hov = E;
   }
   HS.hov = hov;
-  if (HS.nail && hov && A.scrap >= EN.nailCost && (hov.open || hov.hp < hov.maxHp)) {
+  if (HS.nail && hov && !(hov.spike > 0) && A.scrap >= EN.nailCost && (hov.open || hov.hp < hov.maxHp)) {
     if (HS.nailE !== hov) {
       HS.nailE = hov;
       HS.nailT = 0;
@@ -1049,9 +1052,11 @@ function houseHUD() {
       let msg, can;
       if (fix) {
         can = A.scrap >= EN.nailCost;
-        msg = can
-          ? '按住 E ' + (E.open ? '堵住破口' : '修補') + (EN.nailCost ? '（' + EN.nailCost + ' 零件）' : '（不花零件）')
-          : '零件不夠，無法修補';
+        if (E.spike > 0) ((can = false), (msg = '先打掉入口上的尖刺才能補'));
+        else
+          msg = can
+            ? '按住 E ' + (E.open ? '堵住破口' : '修補') + (EN.nailCost ? '（' + EN.nailCost + ' 零件）' : '（不花零件）')
+            : '零件不夠，無法修補';
       } else if (up !== undefined) {
         can = A.scrap >= up;
         msg = '按住 E 升級成' + EN.names[E.lvl + 1] + '（' + up + ' 零件）';

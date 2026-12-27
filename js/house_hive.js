@@ -1,6 +1,6 @@
 'use strict';
 /* 守家最後一夜的巢母（三個方向同時進行）。清完那一夜的怪之後牠才登場，之後不再有普通的怪。
-   1 包圍：觸手從外面打每一個入口。
+   1 包圍：觸手像普通的怪一樣從門外打入口（挑弱的打），越來越多；打穿了就伸進來、射一根刺、縮回去，過一陣子再來。
    2 入侵：有破口的方向，觸手伸進來；牆上長出小眼睛並蔓延（暗的方向更快），長夠多就合成一顆「中眼」。
      中眼閉著時打不動；睜開蓄力，蓄滿直接扣血。蓄力時打夠傷害就逼牠閉眼。閃光彈清掉這個方向的小眼睛並逼中眼閉上。
      把破口補起來，那個方向就不再長眼睛、觸手也會枯掉。
@@ -20,13 +20,14 @@ function hvStart() {
     giant: null,
     eyes: [0, 0, 0],
     mids: [null, null, null],
-    tentT: [2, 2, 2],
+    outT: 1,
+    outEvery: HVX.out.every,
     backT: HVX.backEvery,
     lastLight: 0,
   };
   A.enc.waves[0].boss = true;
   A.banner = '!! 巢母 !!';
-  A.bannerSub = '觸手在外面打每一個入口 — 修補它們';
+  A.bannerSub = '觸手在外面找最弱的入口打 — 修補，或在破口迎擊';
   A.bannerT = 3;
   sfx.boss();
   A.shake = 1.4;
@@ -41,7 +42,7 @@ function hvNote() {
     return V.giant.room === HS.cur
       ? '巨眼探進來了！集火 ' + V.giant.t.toFixed(1) + 's'
       : '巨眼在' + hvSide(V.giant.room) + '！快轉過去';
-  if (V.phase === 1) return '巢母 — 觸手在打入口。按住 E 修補；破了牠就進來';
+  if (V.phase === 1) return '巢母 — 觸手在打入口（挑弱的）。按住 E 修補；破了牠就伸進來';
   return '巢母 — 逼中眼閉上 ' + V.closes + '/' + HVX.closes + ' 次，本體才會露面（補起破口就不再長眼睛）';
 }
 function hvUpdate(dt, cur) {
@@ -60,21 +61,27 @@ function hvUpdate(dt, cur) {
   }
   V.t += dt;
   h.note = hvNote();
-  // 觸手從外面打還沒破的入口
+  // 觸手從門外來：和普通的怪一樣挑弱的入口打，越來越密
+  V.outT -= dt;
+  if (V.outT <= 0) {
+    V.outT = V.outEvery;
+    V.outEvery = Math.max(HVX.out.min, V.outEvery * HVX.out.mul);
+    HS.out.push({ kind: 'tentacle', E: hEntFor('tentacle'), t: 0, arr: rand(1, 3), hp: AR.monsters.tentacle.hp });
+  }
+  // 破口開太久會長出尖刺：要先打掉才能補
   for (const E of hEnts()) {
-    if (E.open) continue;
-    E.hp -= HVX.siege * (V.phase === 1 ? 1 : HVX.siegeLater) * (E.braceT > 0 ? AR_H.ent.brace[1] : 1) * dt;
-    E.n = 1; // 小地圖上顯示有東西在打
-    if (E.hp <= 0) {
-      E.hp = 0;
-      E.open = true;
-      sfx.breach();
-      TL.ev('breach', { room: E.room, at: E.at, by: 'hive' });
-      if (E.room !== HS.cur)
-        ((A.banner = hvSide(E.room) + '的' + E.name + '被觸手打穿了'), (A.bannerSub = ''), (A.bannerT = 1.6));
+    if (!E.open) {
+      E.openT = 0;
+      E.spike = 0;
+      continue;
+    }
+    E.openT = (E.openT || 0) + dt;
+    if (!(E.spike > 0) && E.openT >= HVX.spike.after) {
+      E.spike = HVX.spike.hp;
+      if (E.room === HS.cur) aText(hRect(E).x + hRect(E).w / 2, hRect(E).y - 4, '破口長出尖刺', '#dc8ea0', true);
     }
   }
-  if (V.phase === 1 && (V.t >= HVX.siegeTime || hEnts().some(e => e.open))) {
+  if (V.phase === 1 && hEnts().some(e => e.open)) {
     V.phase = 2;
     TL.ev('hive', { phase: 2 });
   }
@@ -129,20 +136,19 @@ function hvUpdate(dt, cur) {
         }
       } else if (m.st !== 'walk') m.st = 'walk'; // 被打到硬直之類的狀態：回到閉眼
     }
-    // 觸手：有破口才伸得進來；破口補起來就枯掉
+    // 觸手：破口補起來就枯掉；打完一次就縮回門外，過一陣子再來（受的傷會留著）
     const ten = mons.filter(x => x.kind === 'tentacle' && x.st !== 'dead');
-    if (!n) for (const x of ten) ((x.st = 'dead'), (x.t = 0.3));
-    else if (here && V.phase >= 2) {
-      V.tentT[r.i] -= dt;
-      if (V.tentT[r.i] <= 0 && ten.length < Math.min(HVX.tent.max, n * HVX.tent.per)) {
-        V.tentT[r.i] = HVX.tent.every;
-        const E = aPick(r.ents.filter(e => e.open)),
-          u = clamp(aEntPos(aStageEnt(AR.stages[r.stage], E.at)).u + rand(-0.25, 0.25), -0.8, 0.8),
-          z = rand(0.5, 0.86);
-        aSpawnPart('tentacle', u, z);
-        const p = aProj(u, z);
-        aDebris(p.x, p.y, 8, p.y, ['#33261f', '#443227', '#1b1412']);
-        sfx.breach();
+    for (const t of ten) {
+      if (!t.fromE) continue;
+      if (!t.fromE.open) ((t.st = 'dead'), (t.t = 0.3));
+      else if (here) {
+        if (t.st === 'attack') t.struck = true;
+        else if (t.struck && t.st === 'walk') {
+          t.st = 'dead';
+          t.t = 0;
+          t.gone = true;
+          HS.out.push({ kind: 'tentacle', E: t.fromE, t: 0, arr: rand(HVX.out.back[0], HVX.out.back[1]), hp: t.hp });
+        }
       }
     }
   }
@@ -150,7 +156,7 @@ function hvUpdate(dt, cur) {
   V.backT -= dt;
   if (V.backT <= 0 && V.phase >= 2) {
     V.backT = HVX.backEvery;
-    for (const r of HS.rooms) if (r.i !== HS.cur && hvOpen(r)) hBackHit(r);
+    for (const r of HS.rooms) if (r.i !== HS.cur && r.store.mons.some(m => m.kind === 'tentacle' && m.st !== 'dead')) hBackHit(r);
   }
   // 本體
   const core = A.mons.find(m => m.kind === 'core' && m.st !== 'dead');
@@ -194,6 +200,49 @@ function hvUpdate(dt, cur) {
     if (core) A.mons.splice(A.mons.indexOf(core), 1);
   }
 }
+/* 一根觸手打穿（或找到）破口伸進來 */
+function hvEnter(o) {
+  const E = o.E,
+    r = HS.rooms[E.room],
+    mons = hvMons(r);
+  if (mons.filter(m => m.kind === 'tentacle' && m.st !== 'dead').length >= HVX.roomMax) {
+    HS.out.push(Object.assign(o, { t: 0, arr: 2 })); // 屋裡擠不下：在門外等
+    return;
+  }
+  const u = clamp(aEntPos(aStageEnt(AR.stages[r.stage], E.at)).u + rand(-0.2, 0.2), -0.85, 0.85),
+    m = aSpawnPart('tentacle', u, rand(0.3, 0.46));
+  m.fromE = E;
+  m.lungeDmg = HVX.out.dmg;
+  m.hp = Math.max(1, Math.min(m.maxHp, o.hp || m.maxHp));
+  if (E.room !== HS.cur) {
+    A.mons.splice(A.mons.indexOf(m), 1);
+    mons.push(m);
+  } else {
+    const p = aProj(m.u, m.z);
+    aDebris(p.x, p.y, 8, p.y, ['#33261f', '#443227', '#1b1412']);
+    sfx.breach();
+  }
+  TL.ev('enter', { k: 'tentacle', room: E.room, at: E.at });
+}
+/* 沒打到怪的那一槍，有沒有打到破口上的尖刺 */
+function hvShotMiss(px, py, dmg) {
+  if (!HS.hv || HS.hv.done) return false;
+  for (const E of HS.rooms[HS.cur].ents) {
+    if (!(E.spike > 0)) continue;
+    const R = hRect(E);
+    if (px < R.x - 4 || px > R.x + R.w + 4 || py < R.y - 4 || py > R.y + R.h + 4) continue;
+    E.spike -= dmg;
+    aBlood(px, py, 3, R.y + R.h);
+    if (E.spike <= 0) {
+      E.spike = 0;
+      E.openT = 0;
+      aText(R.x + R.w / 2, R.y - 4, '尖刺清掉了 — 可以補了', '#7fe0c0', true);
+      sfx.crack();
+    }
+    return true;
+  }
+  return false;
+}
 /* 逼一顆中眼閉上 */
 function hvShut(m, room, text) {
   const V = HS.hv;
@@ -209,6 +258,25 @@ function hvShut(m, room, text) {
 function hvDrawEyes() {
   const V = HS.hv;
   if (!V || V.done) return;
+  // 破口上的尖刺
+  for (const E of HS.rooms[HS.cur].ents) {
+    if (!(E.spike > 0)) continue;
+    const R = hRect(E),
+      k = E.spike / HVX.spike.hp;
+    for (let i = 0; i < 5; i++) {
+      const sx = R.x + 2 + (i * (R.w - 4)) / 4,
+        up = i % 2 === 0,
+        len = (R.h * 0.55 + (i % 3) * 3) * (0.5 + k * 0.5);
+      ax.fillStyle = '#0b0a10';
+      ax.beginPath();
+      ax.moveTo(sx - 3, up ? R.y + R.h : R.y);
+      ax.lineTo(sx + 3, up ? R.y + R.h : R.y);
+      ax.lineTo(sx + (i - 2), up ? R.y + R.h - len : R.y + len);
+      ax.fill();
+      ax.fillStyle = '#e8dcd0';
+      ax.fillRect(Math.round(sx - 1), Math.round(up ? R.y + R.h - len * 0.8 : R.y + len * 0.2), 2, Math.round(len * 0.6));
+    }
+  }
   const n = Math.floor(V.eyes[HS.cur]);
   for (let i = 0; i < n; i++) {
     const x = 16 + ((i * 97 + HS.cur * 53) % 448),

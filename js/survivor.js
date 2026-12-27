@@ -150,7 +150,9 @@ function hSvWork(r, sv, dt, viewing, mons) {
   sv.beam = null;
   if (sv.kind === 'fixer' && (!HS.dawn || HS.hv)) {
     // 天快亮時門外的怪發狂，修也沒用
-    const E = r.ents.filter(e => e.open || e.hp < e.maxHp).sort((a, b) => (b.open ? 1 : 0) - (a.open ? 1 : 0) || a.hp - b.hp)[0]; // 先補破口
+    const E = r.ents
+      .filter(e => !(e.spike > 0) && (e.open || e.hp < e.maxHp))
+      .sort((a, b) => (b.open ? 1 : 0) - (a.open ? 1 : 0) || a.hp - b.hp)[0]; // 先補破口
     if (E) {
       sv.busy = true;
       E.fixT = 0.3; // 入口上顯示「修補中」

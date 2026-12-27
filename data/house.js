@@ -31,15 +31,18 @@ HG_DATA.house={
   nightHp:0.18,   // 每過一夜，怪的血量多這麼多（比例）
   nightAmmo:0.1,nightAmmoEasy:0.6,   // 簡單難度每晚補比較多   // 每晚開始補多少備彈（比例）
   /* 最後一夜的巢母（js/house_hive.js）。hp 本體血量（簡單難度 ×easyHp）
-     siege＝觸手每秒打每個入口多少（破門之後 ×siegeLater）｜siegeTime 包圍最多幾秒就進入下一階段
+     觸手像普通的怪一樣從門外打入口（挑弱的打；倒刺與通電鐵網會傷到牠），打穿了就伸進來
      eyes：rate 每個破口每秒長幾顆小眼睛、darkMul 暗的方向倍率、mid 幾顆合成一顆中眼、max 上限
      mid 中眼：openEvery 每幾秒睜開、charge 蓄力幾秒（亮處 ×litCharge）、breakDmg 蓄力時打掉多少就閉眼、dmg 扣幾心
-     closes 逼閉幾次本體才露面｜giant.time 露面幾秒｜tent：每個破口 per 根、最多 max 根、每 every 秒長一根
+     closes 逼閉幾次本體才露面｜giant.time 露面幾秒
      backEvery 沒看著又有破口的方向每幾秒被打一下 */
-  hiveX:{hp:800,easyHp:0.6,siege:1.4,siegeLater:0.4,siegeTime:25,
+hiveX:{hp:650,easyHp:0.6,
+    out:{every:5,mul:0.97,min:2.2,back:[6,10],dmg:0.5},   // 門外的觸手：一開始每 every 秒來一根，之後每根的間隔 ×mul（最短 min）；伸進來打完縮回去，過 back 秒再來；刺中扣 dmg 心
+    roomMax:3,   // 一個方向屋內最多幾根觸手
+    spike:{after:8,hp:12},   // 破口開著超過 after 秒會長出尖刺（血 hp），要先打掉才能補
     eyes:{rate:0.14,darkMul:2,mid:6,max:14},
     mid:{openEvery:9,charge:2.8,litCharge:1.5,breakDmg:9,dmg:1},
-    closes:3,giant:{time:7},tent:{per:1,max:2,every:5},backEvery:11},
+    closes:2,giant:{time:8},backEvery:11},
   dawnRage:4,   // 天快亮時還在門外的怪不會消失，而是發狂：打入口的力道 ×這個倍率（不能靠拖時間過關）
   scrapMul:0.5,   // 殺怪拿到的零件倍率（守家一局很長，不打折會多到花不完）
   nightUpgradeTime:1.6,   // 夜裡對著滿耐久的入口按住 E 幾秒可以直接升級（價格同白天的 day.upgrade）
@@ -60,7 +63,7 @@ HG_DATA.house={
   turretHp:4,
   devices:{sensor:{name:'感應器',key:'z',drain:0.25,tip:'看得到沒面對的方向的狀況'},flood:{name:'探照燈',key:'x',drain:0.5,breakMul:0.6,spawnMul:1.25,tip:'門外的怪破門慢 40%，但被光引來、出現得快 25%'},fence:{name:'鐵網',key:'c',drain:0.2,dps:2.2,breakMul:0.5,tip:'打入口的怪被電、破門慢一半'}},
   ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:0,brace:[3,0.4],doorMul:2,doorPrefer:{brute:4,bloater:3,shambler:1.5,runner:0.4,climber:0.2},   // doorMul＝對外的門耐久是窗的幾倍；doorPrefer＝各怪種選門的偏好倍率
-    nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5},bored:9},
+    nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5,tentacle:1},bored:9},
   nights:[
     {name:'第一夜',  dur:60, rate:1.7},
     {name:'騷動',    dur:70, rate:1.4},

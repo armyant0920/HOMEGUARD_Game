@@ -470,7 +470,22 @@ function aDrawProp(p) {
     ar(ax, q.x - 10, yy, 20, 2, '#221a10');
     ar(ax, q.x - 10, yy, 20 * (p.ammo / p.ammo0), 2, '#ffe060');
   }
-  if (!p.dead && (p.kind === 'gen' || p.kind === 'crate' || (p.P.cover && p.hp < p.maxHp))) {
+  if (!p.dead && p.kind === 'crate') {
+    // 物資箱：準心指著時提示按住 E，並顯示打開的進度
+    const mo = aMouse(),
+      yy = q.y - p.P.h * s - 6;
+    if (A.openP === p) {
+      ar(ax, q.x - 14, yy, 28, 3, '#221a10');
+      ar(ax, q.x - 14, yy, 28 * clamp(A.openT / AR.openTime, 0, 1), 3, '#ffd24a');
+    } else if (aPropHit(p, mo.x, mo.y, 10)) {
+      ax.fillStyle = '#ffd24a';
+      ax.font = '7px monospace';
+      ax.textAlign = 'center';
+      ax.fillText('按住 E 打開', q.x, yy - 12);
+      ax.textAlign = 'left';
+    }
+  }
+  if (!p.dead && (p.kind === 'gen' || (p.P.cover && p.hp < p.maxHp))) {
     const yy = q.y - p.P.h * s - 6;
     ar(ax, q.x - 12, yy, 24, 2, '#221a10');
     ar(

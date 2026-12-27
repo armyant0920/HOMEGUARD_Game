@@ -7,7 +7,7 @@ HG_DATA.route={
   rows:7,
   types:{
     defend:{name:'守夜',icon:'守',color:'#7fa8d8',w:30,fromRow:1,desc:'撐過三波。'},
-    search:{name:'搜索',icon:'搜',color:'#ffd24a',w:20,fromRow:1,desc:'場上有三個物資箱，邊打邊把它們打開（每個都有東西）。全部打開、清完怪才能走。'},
+    search:{name:'搜索',icon:'搜',color:'#ffd24a',w:20,fromRow:1,desc:'場上有三個物資箱，邊打邊把它們打開（準心指著按住 E）（每個都有東西）。全部打開、清完怪才能走。'},
     repair:{name:'護衛',icon:'護',color:'#7fe0c0',w:16,fromRow:2,desc:'保護房間中央的發電機：有些怪會去打它而不是打你。守住的話備彈回滿。'},
     elite :{name:'菁英',icon:'菁',color:'#ff7050',w:15,fromRow:3,desc:'會出現帶星號的強怪（裝甲／狂暴／隱形）。清完可以選兩次強化。'},
     camp  :{name:'營地',icon:'營',color:'#9cff7a',w:11,fromRow:3,desc:'沒有戰鬥。休息回血、整備（三選一強化）、或補彈藥。'},

@@ -26,6 +26,7 @@ HG_DATA.arena={
   /* 投擲物：傷害跟著怪的血量一起變強（難度的血量倍率 ^ throwPow，再乘上關卡與波次的血量倍率）；
      丟得越近範圍越大：範圍 × near[0]（最遠）到 near[1]（最近） */
   throwables:{throwPow:0.8,near:[0.8,1.3]},
+  openTime:1.3,   // 物資箱：準心指著它按住 E 幾秒打開（開的時候不能開槍）
   hurtGrace:0.7,   // 被打到之後有幾秒不會再受傷
   scaling:{waveHp:0.1},
   heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3},
@@ -168,7 +169,20 @@ HG_DATA.arena={
     // 手槍子彈無限（但最弱）；其他槍的子彈很少，要省著用、或花零件買
     startWeapons:['pistol','shotgun'],
     weapons:{pistol:{rate:0.34,dmg:3.4,mag:12,crit:2.2},shotgun:{reserve:18,dmg:4.4,nearZ:[0.18,0.62]},smg:{reserve:72,dmg:2.1},magnum:{reserve:12,dmg:15}},
-    limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.35,armBreak:0.25,maimDmg:0.5,legKinds:['shambler'],   // maimDmg＝手廢了之後的傷害倍率；legKinds＝哪些怪的腿可以打斷（斷了改用爬的，有專屬造型）
+    limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.35,armBreak:0.25,maimDmg:0.5,headBreak:0.35,limpSpd:0.6,   // maimDmg＝手廢了之後的傷害倍率｜headBreak＝頭部累積多少傷害（血量比例）會廢掉頭部的能力｜limpSpd＝瘸腿（不是用爬的）的速度倍率
+      /* 每種怪打壞哪個部位會怎樣。leg：'crawl' 斷腿改用爬的、'limp' 瘸著走｜arm：手廢了（傷害減半，另外各有後果）｜head：頭部的能力廢掉。
+         各怪的額外後果寫在程式裡：衝刺者斷腿不再飛撲｜吐酸者頭爛了吐不出酸｜掩體射手手廢了射不出骨刺、腿斷了躲不回掩體
+         ｜巨怪腿瘸了不能衝鋒、手廢了丟不了石塊｜拆除者手廢了拆東西只剩一半力氣｜喚屍者手廢了施法變慢 */
+      kinds:{
+        shambler:{leg:'crawl',legText:'腿斷了 — 牠只能用爬的',arm:1,armText:'手廢了 — 傷害減半'},
+        runner  :{leg:'crawl',legText:'腿斷了 — 不會再飛撲',arm:1,armText:'手廢了 — 傷害減半'},
+        spitter :{leg:'crawl',legText:'腿斷了 — 只能用爬的',head:1,headText:'喉嚨爛了 — 吐不出酸液'},
+        sniper  :{leg:'crawl',legText:'腿斷了 — 躲不回掩體',arm:1,armText:'手廢了 — 射不出骨刺'},
+        bloater :{leg:'crawl',legText:'腿斷了 — 只能用爬的'},
+        wrecker :{leg:'crawl',legText:'腿斷了 — 只能用爬的',arm:1,armText:'手廢了 — 拆東西只剩一半力氣'},
+        brute   :{leg:'limp',legText:'腿瘸了 — 不能衝鋒',arm:1,armText:'手廢了 — 丟不了石塊、傷害減半'},
+        necro   :{arm:1,armText:'手廢了 — 施法變慢'},
+      },
       
       poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.4,near:1.8},turret:{torso:0.3}},
       knock:{pistol:0.2,smg:0.2,magnum:1,shotgun:1}},

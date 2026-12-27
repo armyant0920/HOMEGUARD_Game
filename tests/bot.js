@@ -56,6 +56,7 @@ function act(policy, noise) {
     else L.push(core);
   }
   const cr = A.props.find(p => p.kind === 'crate' && !p.dead);
+  if (!cr || L.some(m => m.z > 0.45)) A.useKey = false; // 有怪靠近就先放手
   const ob = A.obj,
     ex = ob && ob.kind === 'breakout' && !ob.done ? ob.exit : null,
     ld = ob && ob.kind === 'hunt' && ob.leader && ob.leader.st !== 'dead' ? ob.leader : null;
@@ -127,11 +128,11 @@ function act(policy, noise) {
   if (!L.length || (cr && !L.some(m => m.z > 0.45))) {
     if (cr) {
       const q = aProj(cr.u, cr.z);
-      if (A.weapon !== 'pistol') aSwitch('pistol');
       G.mouse = { x: q.x * 2, y: (q.y - 6 * q.s) * 2 };
-      aFire();
+      A.useKey = true; // 按住 E 打開物資箱
       return;
     }
+    A.useKey = false;
     if (A.ws[A.weapon].mag < aWdef().mag) aStartReload();
     return;
   }

@@ -170,6 +170,7 @@ function aHook(name, a, b, c) {
 function aRelease() {
   if (!A) return;
   A.hold = false;
+  A.useKey = false;
   A.drag = null;
   aHook('release');
 }
@@ -757,25 +758,44 @@ function aBoom(m) {
 /* 慢節奏規則下，一槍打在某個部位的效果：累積硬直值、打腳變慢、打手打斷 */
 function aLimbHit(m, dmg, o, LB, hx, hy) {
   const W = LB.poise[o.w] || {},
+    KD = (LB.kinds && LB.kinds[m.kind]) || {},
     zone = o.zone || 'torso';
   let add = W.near != null ? lerp(W.far, W.near, o.near || 0) : W[zone] != null ? W[zone] : W.torso || 0;
   if (zone === 'leg') {
     m.leg += dmg;
     m.slow = Math.min(0.8, m.slow + LB.legSlow);
-    if (!m.crippled && LB.legKinds.indexOf(m.kind) >= 0 && m.leg >= m.maxHp * LB.legBreak) {
+    if (!m.crippled && KD.leg && m.leg >= m.maxHp * LB.legBreak) {
       m.crippled = true;
-      m.spd0 *= LB.crippleSpd;
+      m.noCrawl = KD.leg === 'limp'; // 瘸著走，不換成爬的造型
+      m.spd0 *= m.noCrawl ? LB.limpSpd : LB.crippleSpd;
       m.leapt = true; // 斷腿的不會再飛撲
-      aText(hx, hy - 14, '腿斷了 — 牠只能用爬的', '#7fe0c0', true);
+      m.charged = true; // 也不能衝鋒
+      if (m.cover) ((m.cover.occ = null), (m.cover = null)); // 躲不回掩體
+      if (m.st === 'hide' || m.st === 'peek') m.st = 'walk';
+      aText(hx, hy - 14, KD.legText, '#7fe0c0', true);
       aBlood(hx, hy, 12, aProj(m.u, m.z).y);
     }
   } else if (zone === 'arm') {
     m.arm += dmg;
-    if (!m.maimed && m.arm >= m.maxHp * LB.armBreak) {
+    if (!m.maimed && KD.arm && m.arm >= m.maxHp * LB.armBreak) {
       m.maimed = true;
-      aText(hx, hy - 14, '手廢了 — 傷害減半', '#7fe0c0', true);
+      if (m.kind === 'sniper') {
+        // 射不出骨刺：離開掩體走過來
+        if (m.cover) ((m.cover.occ = null), (m.cover = null));
+        if (m.st === 'hide' || m.st === 'peek') m.st = 'walk';
+      }
+      aText(hx, hy - 14, KD.armText, '#7fe0c0', true);
+      aBlood(hx, hy, 8, aProj(m.u, m.z).y);
     }
     if (m.st === 'windup') add = 1; // 正要打下來的那隻手被打中：一定打斷
+  } else if (zone === 'head' && KD.head) {
+    m.headDmg = (m.headDmg || 0) + dmg;
+    if (!m.mute && m.headDmg >= m.maxHp * LB.headBreak) {
+      m.mute = true; // 頭部的能力廢了（吐酸者吐不出來）
+      if (m.st === 'spit') m.st = 'walk';
+      aText(hx, hy - 14, KD.headText, '#7fe0c0', true);
+      aBlood(hx, hy, 10, aProj(m.u, m.z).y);
+    }
   }
   m.poise += add * (m.lit > 0 ? AR.dark.litPoise : 1) * (o.poiseMul || 1);
   const busy =
@@ -940,6 +960,7 @@ function aHit(m, dmg, o) {
 }
 function aHitProp(p, dmg, by) {
   if (p.dead || p.kind === 'gen') return;
+  if (p.kind === 'crate' && by !== 'open') return; // 物資箱打不壞，要按住 E 打開
   p.hp -= dmg;
   p.flash = 0.09;
   const q = aProj(p.u, p.z);
@@ -1041,7 +1062,7 @@ function aFrame(m) {
     case 'b_throw':
       return S.throw[t > 0.45 ? 0 : 1];
   }
-  if (m.crippled && S.crawl) return S.crawl[Math.floor(m.anim * S.crawl.length) % S.crawl.length]; // 斷腿：用爬的
+  if (m.crippled && !m.noCrawl && S.crawl) return S.crawl[Math.floor(m.anim * S.crawl.length) % S.crawl.length]; // 斷腿：用爬的
   return S.walk[Math.floor(m.anim * S.walk.length) % S.walk.length];
 }
 function aCeilPos(m, c) {
@@ -1545,7 +1566,7 @@ function aBehave(m, dt) {
     if (gen && gen.onHit)
       gen.onHit(m); // 目標是模式自己的東西（守家的倖存者）：由它決定挨打的後果
     else if (gen && M.wrecker)
-      aHitProp(gen, M.propDmg, m.kind); // 拆除者在拆工事
+      aHitProp(gen, M.propDmg * (m.maimed ? 0.5 : 1), m.kind); // 拆除者在拆工事（手廢了只剩一半力氣）
     else if (gen) {
       gen.hp -= 2;
       gen.flash = 0.1;
@@ -1796,7 +1817,7 @@ function aBehave(m, dt) {
       sfxAtA(m, 'alert');
       return;
     }
-  } else if (m.kind === 'spitter') {
+  } else if (m.kind === 'spitter' && !m.mute) {
     steer(0.7);
     if (m.z < M.holdZ) m.z += spd * dt;
     m.spitT -= dt;
@@ -1819,8 +1840,8 @@ function aBehave(m, dt) {
   } else if (m.kind === 'climber') {
     steer(0.5);
     m.z += spd * dt;
-  } else if (m.kind === 'sniper') {
-    if (!m.cover) {
+  } else if (m.kind === 'sniper' && !m.maimed) {
+    if (!m.cover && !m.crippled) {
       const c = aFreeCover();
       if (c && m.burn <= 0.2) {
         m.cover = c;
@@ -2104,6 +2125,25 @@ function arenaUpdate(dt) {
   A.heat = Math.max(0, A.heat - dt * 0.9);
   A.fireCd = Math.max(0, A.fireCd - dt);
   A.shoveCd = Math.max(0, A.shoveCd - dt);
+  // 按住 E 打開準心指著的物資箱
+  {
+    const mo = aMouse(),
+      cr =
+        A.useKey && A.phase === 'wave' && !A.grab
+          ? A.props.find(p => p.kind === 'crate' && !p.dead && aPropHit(p, mo.x, mo.y, 10))
+          : null;
+    if (cr !== A.openP) ((A.openP = cr || null), (A.openT = 0));
+    if (cr) {
+      A.openT += dt;
+      A.fireCd = Math.max(A.fireCd, 0.15); // 手在忙，不能開槍
+      A.hold = false;
+      if (A.openT >= AR.openTime) {
+        A.openP = null;
+        A.openT = 0;
+        aHitProp(cr, 999, 'open');
+      }
+    }
+  }
   A.lightT = Math.max(0, A.lightT - dt);
   // 被圍住而且身上有閃光彈：提醒一下（玩家常常忘了有這個）
   A.tipT = (A.tipT || 0) - dt;
@@ -2313,7 +2353,7 @@ function aHeavy(m, dt) {
 /* 巨怪在遠處會挖起一塊東西丟過來（可以打下來） */
 function aBruteThrow(m, dt) {
   const T = AR.monsters.brute.throwEvery;
-  if (m.kind !== 'brute' || m.st !== 'walk' || m.z > 0.4 || !T) return;
+  if (m.kind !== 'brute' || m.st !== 'walk' || m.z > 0.4 || !T || m.maimed) return; // 手廢了丟不了
   m.throwT = (m.throwT === undefined ? T * 0.5 : m.throwT) - dt;
   if (m.throwT > 0) return;
   m.throwT = T;
@@ -2691,7 +2731,7 @@ function aNecro(m, dt) {
   m.castT -= dt;
   if (m.castT <= 0 && m.z >= N.holdZ - 0.02) {
     m.st = 'windup';
-    m.t = N.cast;
+    m.t = N.cast * (m.maimed ? 1.6 : 1); // 手廢了施法變慢
     m.castHp = m.hp;
     aText(q.x, q.y - m.M.h * q.s - 12, '喚屍中 — 打斷牠！', '#ffd24a', true);
     sfxAtA(m, 'spit');
@@ -3200,6 +3240,7 @@ function arenaKey(e) {
     aSwitch(w);
     return;
   }
+  if (k === 'e') A.useKey = true; // 按住：打開準心指著的物資箱
   if (k === 'r') aStartReload();
   else if (k === 'f' || e.key === ' ') {
     e.preventDefault();
@@ -3215,5 +3256,6 @@ function arenaKey(e) {
   }
 }
 function arenaKeyUp(e) {
+  if (A && e.key.toLowerCase() === 'e') A.useKey = false;
   aHook('keyUp', e.key.toLowerCase());
 }

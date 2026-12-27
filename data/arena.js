@@ -73,7 +73,7 @@ HG_DATA.arena={
     wrecker :{name:'拆除者',hp:22,spd:0.1, dmg:1,kb:0.6,hw:13,h:56,score:35,scrap:3,wrecker:true,propDmg:16},   // 專拆工事：先去打沙包、砲塔、掩體（每下 propDmg），拆光了才來找你
     necro   :{name:'喚屍者',hp:70,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
     nest    :{name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
-    boss    :{name:'巨口',  hp:210,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:3},
+    boss    :{name:'巨口',  hp:210,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:2.2},
   },
   /* 波次：events＝{t 秒, at 入口(door/winL/winR/vent), k 怪種, n 數量, gap 間隔}；fx：'shatter' 兩扇窗同時破、'dark' 熄燈 */
   waves:[
@@ -87,7 +87,7 @@ HG_DATA.arena={
   ],
   /* 巨型 BOSS「巢母」：整個房間都是牠的身體。觸手、尖刺、眼睛共用一條血。
      眼睛平常閉著（傷害 ×closedMul）；每打斷 stunEvery 根觸手，牠會痛得睜眼 stun 秒（傷害 ×openMul）。 */
-  hive:{hp:420,closedMul:0.12,openMul:1.6,stunEvery:4,stun:5,tentacles:[3,5],tentacleEvery:[3.2,2.0],spikeEvery:[6.5,4],addEvery:9},
+  hive:{hp:520,closedMul:0.12,openMul:1.6,stunEvery:5,stun:3,tentacles:[3,5],tentacleEvery:[3.2,2.0],spikeEvery:[6.5,4],addEvery:9},
   /* 場景物件：cover 掩體（可打爛）｜barrel 油桶（打爆：範圍傷害＋留下火）｜crate 物資箱（搜索目標）｜gen 發電機（護衛目標，怪會去打它） */
   props:{exit:{hp:420,hw:25,h:88},cover:{hp:40,hw:27,h:24,cover:true},pew:{hp:55,hw:34,h:30,cover:true},rack:{hp:30,hw:22,h:50,cover:true},ext:{hp:1,hw:5,h:26,freeze:{ru:0.36,rz:0.28,t:3.5}},
     sandbag:{hp:70,hw:30,h:13,block:0.22},turret:{hp:16,hw:9,h:24,block:0.1},locker:{hp:45,hw:12,h:42,shelter:true},barrel:{hp:4,hw:8,h:20,boom:{ru:0.3,rz:0.2,dmg:13,fire:3}},crate:{hp:9,hw:11,h:15},gen:{hp:34,hw:15,h:30},lamp:{hp:1,hw:8,h:14,hang:true,light:95,boom:{ru:0.3,rz:0.22,dmg:12,fire:4}}},
@@ -107,7 +107,8 @@ HG_DATA.arena={
      crash 一輛車撞破正門：門口的怪被撞飛，跟著湧進 n 隻（kinds）｜spiders 天花板掉下 n 隻 kind，落在你附近 */
   events:{chance:{arena:0.45,route:0.4},at:[6,14],
     kinds:{crash:{name:'一輛車撞破了門！',sub:'一大群跟著湧進來',n:6,gap:0.3,kinds:['shambler','shambler','runner','wrecker']},
-           spiders:{name:'天花板上有東西！',sub:'一大群掉下來了',n:5,kind:'crawler',z:[0.22,0.5],stun:1.1}}},   // z＝落在多遠的地方（離你有一段距離）｜stun＝落地後暈幾秒才開始爬
+           spiders:{name:'天花板上有東西！',sub:'一大群掉下來了',n:6,kind:'crawler',z:[0.3,0.65],stun:0.7},
+           flank:{name:'兩邊同時衝進來！',sub:'左右都有',n:4,kinds:['runner','shambler','shambler']}}},   // flank＝左右兩側貼近的位置同時冒出一批   // z＝落在多遠的地方（離你有一段距離）｜stun＝落地後暈幾秒才開始爬
   /* 同行者（逃離小鎮路上救的人）：每 every 秒朝最靠近你的怪開一槍，傷害 dmg（跟著怪的血量成長） */
   buddy:{every:2.2,dmg:3},
   arenaScenes:3,

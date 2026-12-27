@@ -319,6 +319,8 @@ function houseNight() {
   HS.dawn = false;
   HS.spawnT = 3;
   HS.bossDone = false;
+  HS.ceilAt =
+    HS.night >= AR_H.ceiling.from && Math.random() < AR_H.ceiling.chance ? rand(AR_H.ceiling.at[0], AR_H.ceiling.at[1]) : 0;
   aReturnStolen(); // 昨晚被搶走沒拿回來的槍
   HS.hv = null;
   HS.surgeI = 0;
@@ -457,6 +459,11 @@ function houseUpdate(dt) {
         k = Math.random() < 0.4 ? 'shambler' : pool[(Math.random() * pool.length) | 0];
       HS.out.push({ kind: k, E: hEntFor(k), t: 0, arr: 1 });
       HS.spawnT = WG.cost[k] * N.rate * rand(0.8, 1.2) * ((A.rules && A.rules.houseRate) || 1);
+    }
+    // 天花板掉下一群（每晚最多一次）
+    if (HS.ceilAt && 1 - HS.clock / N.dur >= HS.ceilAt) {
+      HS.ceilAt = 0;
+      aLevelEvent('spiders');
     }
     // 猛攻：一群怪同時衝上來
     const SG = AR_H.surge;

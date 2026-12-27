@@ -227,6 +227,7 @@ function aRoomEnter(room) {
 }
 function aBegin(enc) {
   A.enc = enc;
+  A.wreck = null;
   A.phase = 'wave';
   A.wave = -1;
   A.waveT = 0;
@@ -407,6 +408,7 @@ function aLevelEvent(k) {
       cx = R.x + R.w / 2,
       u = aEntPos(door).u;
     A.ent[door.id].open = 1;
+    A.wreck = { x: cx, y: R.y + R.h, w: Math.max(40, R.w * 1.2), t: 0 }; // 卡在門口的車頭
     A.shake = Math.max(A.shake, 1.6);
     sfx.boom();
     aDebris(cx, R.y + R.h * 0.5, 40, FLOOR0 + 6, ['#5a4a3a', '#8a7a66', '#2a2620', '#c8ccd8']);
@@ -416,6 +418,19 @@ function aLevelEvent(k) {
         aHit(m, 8 * aThrowMul(), { w: 'barrel', knock: 0.25, stun: 0.8, raw: true });
     for (let i = 0; i < E.n; i++) A.queue.push({ t: A.waveT + 0.5 + i * E.gap, at: door.id, k: aPick(E.kinds) });
     A.queue.sort((x, y) => x.t - y.t);
+  } else if (k === 'flank') {
+    sfx.breach();
+    A.shake = Math.max(A.shake, 0.8);
+    for (let i = 0; i < E.n; i++) {
+      const m = aSpawn(aPick(E.kinds), 'door');
+      m.elite = null;
+      m.u = m.tu = (i % 2 ? 1 : -1) * rand(0.82, 0.95); // 左右兩側
+      m.z = rand(0.5, 0.68);
+      m.st = 'hurt'; // 先踉蹌一下再撲過來
+      m.t = 0.5 + i * 0.15;
+      const q = aProj(m.u, m.z);
+      aDebris(q.x, q.y - 20, 10, q.y, ['#5a4a3a', '#8a7a66', '#2a2620']);
+    }
   } else if (k === 'spiders') {
     sfx.scream();
     for (let i = 0; i < E.n; i++) {
@@ -1558,7 +1573,7 @@ function aFlash() {
 function aThrowFrost() {
   if (A.phase !== 'wave' || A.frost <= 0) return;
   const mo = aMouse(),
-    g = aUnproj(mo.x, Math.max(mo.y, FLOOR0 + 4));
+    g = aThrowAt();
   A.frost--;
   aFreezeAt(g.u, g.z, AR.frost);
   TL.ev('throw', { k: 'frost', u: +g.u.toFixed(2), z: +g.z.toFixed(2) });
@@ -1571,10 +1586,18 @@ function aHerb() {
   sfx.pickup();
   TL.ev('herb', { hp: A.hearts });
 }
+/* 投擲物要落在哪：準心指著怪的話就落在牠腳下（不然瞄著身體會被算成牠後面很遠的地板） */
+function aThrowAt(minY) {
+  const mo = aMouse(),
+    m = aAlive()
+      .filter(x => !x.away && x.st !== 'ceil' && aHitTest(x, mo.x, mo.y, 6, true))
+      .sort((x, y) => y.z - x.z)[0];
+  return m ? { u: m.u, z: m.z } : aUnproj(mo.x, Math.max(mo.y, FLOOR0 + (minY || 4)));
+}
 function aThrow() {
   if (A.phase !== 'wave' || A.molotov <= 0) return;
   const mo = aMouse(),
-    g = aUnproj(mo.x, Math.max(mo.y, FLOOR0 + 4));
+    g = aThrowAt();
   A.molotov--;
   A.fires.push({ u: g.u, z: g.z, t: AR.molotov.dur });
   sfx.ignite();
@@ -1597,7 +1620,7 @@ function aDeployTurret() {
 function aThrowGrenade() {
   if (A.phase !== 'wave' || A.grenade <= 0) return;
   const mo = aMouse(),
-    g = aUnproj(mo.x, Math.max(mo.y, FLOOR0 + 4));
+    g = aThrowAt();
   A.grenade--;
   A.bombs.push({ u: g.u, z: g.z, t: AR.grenade.fuse, t0: AR.grenade.fuse });
   sfx.swap();
@@ -2030,7 +2053,7 @@ function aBoss(m, dt) {
           sfx.alert();
         } else if (c === 1) {
           m.st = 'b_roar';
-          m.t = 2.9;
+          m.t = 2.2;
           sfx.scream();
           A.shake = 1;
           // 把燈震滅：模式有自己的燈就交給它（守家），否則場景暗幾秒

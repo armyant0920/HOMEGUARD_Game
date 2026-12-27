@@ -409,6 +409,39 @@ function aDrawReach(p, R, strong) {
   }
   ax.restore();
 }
+/* 撞破門卡在門口的車頭：車身、擋風玻璃、兩顆閃爍的頭燈、冒煙 */
+function aDrawWreck() {
+  const K = A.wreck,
+    w = K.w,
+    x = Math.round(K.x - w / 2),
+    y = Math.round(K.y - 34),
+    fl = Math.sin(A.t * 23) > -0.3;
+  ar(ax, x - 1, y - 1, w + 2, 36, '#0b0a10');
+  ar(ax, x, y, w, 34, '#5a2a26'); // 車身
+  ar(ax, x, y, w, 3, '#7a3a34');
+  ar(ax, x + 4, y - 12, w - 8, 12, '#0b0a10'); // 擋風玻璃（裂了）
+  ar(ax, x + 5, y - 11, w - 10, 10, '#1c2a34');
+  ax.strokeStyle = '#8ab0c0';
+  ax.lineWidth = 1;
+  ax.beginPath();
+  ax.moveTo(x + w * 0.3, y - 11);
+  ax.lineTo(x + w * 0.5, y - 4);
+  ax.lineTo(x + w * 0.7, y - 10);
+  ax.stroke();
+  ar(ax, x + 6, y + 14, w - 12, 10, '#1a1416'); // 水箱罩
+  for (let i = 0; i < 5; i++) ar(ax, x + 8 + (i * (w - 18)) / 4, y + 15, 1, 8, '#3a3034');
+  for (const d of [0, 1]) {
+    const hx = d ? x + w - 11 : x + 3;
+    ar(ax, hx, y + 6, 8, 6, '#0b0a10');
+    ar(ax, hx + 1, y + 7, 6, 4, d && !fl ? '#5a5030' : '#fff0a0'); // 一顆頭燈接觸不良
+  }
+  ar(ax, x + 2, y + 28, w - 4, 4, '#2a2428'); // 保險桿
+  for (let i = 0; i < 4; i++) {
+    const k = (A.t * 0.5 + i * 0.25) % 1;
+    ax.fillStyle = 'rgba(90,90,100,' + (0.35 * (1 - k)).toFixed(2) + ')';
+    ax.fillRect(Math.round(K.x - 6 + Math.sin(i * 2 + A.t) * 6), Math.round(y - 14 - k * 30), 6 + k * 8, 5 + k * 6); // 引擎蓋冒的煙
+  }
+}
 function aDrawProp(p) {
   const reach = p.P.boom || p.P.freeze;
   if (reach && !p.dead && A.phase === 'wave') {
@@ -659,6 +692,7 @@ function arenaRender() {
   ax.drawImage(ABGS[A.stageId], 0, 0);
   aDrawEntrances(ax, A.stage, A.ent, A.t);
   aHook('drawEntrances');
+  if (A.wreck) aDrawWreck();
   for (const m of A.mons) if (m.kind === 'core') aDrawMon(m); // 巢母之眼長在後牆上，最先畫
   ax.drawImage(ADEC, 0, 0);
   for (const b of A.breaks) {

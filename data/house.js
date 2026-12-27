@@ -24,6 +24,7 @@ window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
   rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner',note:'入口最少；但巨口從這裡的房門闖進來',boss:true,fixtures:[['ext',0.55,0.5]]},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門',note:'正門最寬：猛攻大多衝這裡',surge:0.7,fixtures:[['lamp',0,0.42]]},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門',note:'有瓦斯桶；拆除者與膨脹者愛走這邊',bias:{wrecker:4,bloater:2.5},fixtures:[['barrel',-0.55,0.32],['barrel',0.6,0.36]]}],
   startScrap:8,
+  ceiling:{from:2,chance:0.6,at:[0.25,0.6]},   // 守家也有「天花板掉下一群」：第 from 夜起，每晚有 chance 的機率在夜晚進行到 at 比例之間發生一次（掉在你面對的方向）
   bossLull:1,   // 巨口在場時，平常出怪的速度倍率（1＝不變；玩家希望保留牠的威脅）
   /* 屍變：從第 from 夜起，躺在沒開燈的方向超過 time 秒的屍體會站起來（血量 hpFrac）。開燈或用火燒掉屍體就不會 */
   rise:{from:3,time:22,hpFrac:0.7},
@@ -44,7 +45,7 @@ hiveX:{hp:650,easyHp:0.6,
     spike:{after:8,hp:12},   // 破口開著超過 after 秒會長出尖刺（血 hp），要先打掉才能補
     eyes:{rate:0.14,darkMul:2,mid:6,max:14},
     mid:{openEvery:9,charge:2.8,litCharge:1.5,breakDmg:9,dmg:1},
-    closes:2,giant:{time:8},backEvery:11},
+    closes:2,giant:{time:5.5},backEvery:11},
   dawnRage:4,   // 天快亮時還在門外的怪不會消失，而是發狂：打入口的力道 ×這個倍率（不能靠拖時間過關）
   scrapMul:0.5,   // 殺怪拿到的零件倍率（守家一局很長，不打折會多到花不完）
   nightUpgradeTime:1.6,   // 夜裡對著滿耐久的入口按住 E 幾秒可以直接升級（價格同白天的 day.upgrade）

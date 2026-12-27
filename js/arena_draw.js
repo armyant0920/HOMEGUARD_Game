@@ -382,8 +382,9 @@ function aDrawFog() {
 }
 /* 在地上畫出一個物件的作用範圍（吊燈掉下來燒到哪、油桶炸到哪、滅火器噴到哪）。strong＝準心正指著它 */
 function aDrawReach(p, R, strong) {
-  const c = aProj(p.u, p.z),
-    rx = Math.abs(aProj(p.u + R.ru, p.z).x - c.x),
+  const K = p.P.boom ? aThrowR(p.z) : 1, // 爆炸類的範圍越近越大
+    c = aProj(p.u, p.z),
+    rx = Math.abs(aProj(p.u + R.ru * K, p.z).x - c.x),
     ry = Math.abs(aProj(p.u, Math.min(1, p.z + R.rz)).y - aProj(p.u, Math.max(0, p.z - R.rz)).y) / 2;
   ax.save();
   ax.strokeStyle = strong ? 'rgba(255,210,74,0.95)' : 'rgba(255,210,74,0.28)';

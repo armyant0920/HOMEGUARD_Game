@@ -727,7 +727,7 @@ function aBoomAt(u, z, B, by, src) {
   sfx.boom();
   for (const o of A.mons)
     if (o !== src && o.st !== 'dead' && Math.abs(o.u - u) <= B.ru && Math.abs(o.z - z) <= B.rz)
-      aHit(o, B.dmg, { w: by, knock: 0.16, stun: 0.6, gib: true, raw: true });
+      aHit(o, B.dmg * aThrowMul(), { w: by, knock: 0.16, stun: 0.6, gib: true, raw: true }); // 所有爆炸（手榴彈、油桶、吊燈、膨脹者）對怪的傷害都跟著怪的血量成長
   for (const q of A.props)
     if (!q.dead && q !== src && Math.abs(q.u - u) <= B.ru && Math.abs(q.z - z) <= B.rz) aHitProp(q, B.dmg, by);
   if (B.fire) A.fires.push({ u, z, t: B.fire });
@@ -2382,7 +2382,7 @@ function aUpdFires(dt) {
         Math.abs(p.u - f.u) <= ru &&
         Math.abs(p.z - f.z) <= rz
       )
-        aHitProp(p, dps * dt, 'molotov');
+        aHitProp(p, AR.molotov.dps * dt, 'molotov'); // 工事的耐久不會成長，所以火對它們的傷害也不成長
   }
 }
 /* 被打爆的油桶延遲一下才炸 */
@@ -2419,7 +2419,7 @@ function aUpdBarrels(dt) {
       A.bombs.splice(i, 1);
       const G0 = AR.grenade.boom,
         R = aThrowR(b.z),
-        B = { ru: G0.ru * R, rz: G0.rz * R, dmg: G0.dmg * aThrowMul() }; // 越近範圍越大；傷害跟著怪一起變強
+        B = { ru: G0.ru * R, rz: G0.rz * R, dmg: G0.dmg }; // 越近範圍越大（傷害的成長在 aBoomAt 裡）
       aBoomAt(b.u, b.z, B, 'grenade', null);
       aBurnCorpses(b.u, b.z, B.ru, B.rz);
     }
@@ -2430,7 +2430,13 @@ function aUpdBarrels(dt) {
       if (p.boomT <= 0) {
         const q = aProj(p.u, p.z);
         aDebris(q.x, q.y - 10 * q.ps, 16, q.y, ['#a82a1e', '#e0503a', '#ffd23a']);
-        aBoomAt(p.u, p.z, p.P.boom, p.kind, p);
+        aBoomAt(
+          p.u,
+          p.z,
+          Object.assign({}, p.P.boom, { ru: p.P.boom.ru * aThrowR(p.z), rz: p.P.boom.rz * aThrowR(p.z) }),
+          p.kind,
+          p,
+        ); // 場景物件也是越近範圍越大
       }
     }
 }

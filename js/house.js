@@ -1209,6 +1209,7 @@ function houseDay() {
   );
   for (const E of hEnts()) ((E.cameLast = E.came || 0), (E.came = 0));
   HS.scavToday = 0;
+  shopRoll(false); // 每天進一批新貨
   HS.dayPerks = [];
   while (HS.dayPerks.length < 3 && pool.length)
     HS.dayPerks.push({ k: pool.splice((Math.random() * pool.length) | 0, 1)[0], sold: false });
@@ -1481,27 +1482,8 @@ function houseDayButtons() {
       },
     );
   }
-  // 工坊：零件換強化（不花行動）
-  HS.dayPerks.forEach((p, i) => {
-    const P = AR.perks[p.k];
-    add(
-      712,
-      96 + i * 48,
-      224,
-      (P.weapon ? '武器：' : '強化：') + P.name,
-      p.sold ? '已購買' : hPerkCost() + ' 零件',
-      !p.sold && sc >= hPerkCost(),
-      () => {
-        A.scrap -= hPerkCost();
-        HS.perksBought++;
-        p.sold = true;
-        aApplyPerk(p.k);
-        sfx.build();
-        hLog('工坊：' + P.name + '。');
-      },
-      { tip: P.desc },
-    );
-  });
+  // 商店：每天進不同的貨（不花行動）
+  add(712, 96, 224, '商店', '今天的貨：插件、消耗品', true, () => shopOpen(), { h: 88 });
   const nc = D.nailUp[HS.nailUp];
   add(
     712,
@@ -1751,7 +1733,7 @@ function houseDrawDay() {
   );
   ctx.fillStyle = '#9aa';
   ctx.font = '13px monospace';
-  ctx.fillText('工坊（只花零件）', 712, 88);
+  ctx.fillText('只花零件、不花行動', 712, 88);
   let tip = '';
   for (const b of houseDayButtons()) {
     const hov = inBox(m.x, m.y, b);

@@ -313,84 +313,9 @@ function openCamp(nd) {
     closeMenu();
   }
 }
-function openShop(nd) {
-  const S = ROUTE.shop,
-    items = [];
-  for (const k of ['shotgun', 'smg', 'magnum'].filter(k => A.arsenal.indexOf(k) < 0))
-    items.push({
-      label: '武器：' + aWbase(k).name,
-      cost: S.weapon,
-      once: true,
-      act() {
-        aApplyPerk(k);
-        return '買下' + aWbase(k).name + '。';
-      },
-    });
-  const pool = ['crit', 'part', 'molotov'];
-  for (let i = 0; i < 2; i++) {
-    const k = pool.splice((Math.random() * pool.length) | 0, 1)[0];
-    items.push({
-      label: '強化：' + AR.perks[k].name + '（' + AR.perks[k].desc + '）',
-      cost: S.mod,
-      once: true,
-      act() {
-        aApplyPerk(k);
-        return '裝上' + AR.perks[k].name + '。';
-      },
-    });
-  }
-  items.push({
-    label: '治療 +2 心',
-    cost: S.heal,
-    on: () => A.hearts < A.maxHearts,
-    act() {
-      A.hearts = Math.min(A.maxHearts, A.hearts + 2);
-      return '包紮好了。';
-    },
-  });
-  items.push({
-    label: '彈藥：所有備彈回滿',
-    cost: S.ammo,
-    act() {
-      for (const k of AR.weaponOrder) if (aWbase(k).reserve > 0) A.ws[k].reserve = aWbase(k).reserve;
-      return '補了彈藥。';
-    },
-  });
-  items.push({
-    label: '汽油彈 +1',
-    cost: S.throw,
-    on: () => A.molotov < AR.molotov.max,
-    act() {
-      A.molotov++;
-      return '買了汽油彈。';
-    },
-  });
-  for (const it of items) {
-    const act = it.act,
-      avail = it.on || (() => true);
-    it.sub = it.cost + ' 零件';
-    it.on = () => !it.sold && A.scrap >= it.cost && avail();
-    it.act = () => {
-      const msg = act();
-      A.scrap -= it.cost;
-      if (it.once) it.sold = true;
-      G.menu.note = msg;
-      sfx.pickup();
-    };
-  }
-  items.push({
-    label: '離開',
-    sub: '',
-    leave: true,
-    on: () => true,
-    act() {
-      nd.done = true;
-      A.cleared++;
-      G.mapLog = '離開了商人。';
-      closeMenu();
-    },
-  });
-  openMenu('商人', '「零件換東西，不講價。」', items);
+function openShop() {
+  shopRoll(true); // 路線的商店每家進不同的貨，也賣槍
+  shopOpen();
 }
 function menuRects() {
   const n = G.menu.items.length,

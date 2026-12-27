@@ -10,6 +10,8 @@ const SHARED = [
   'app.js',
   'arena.js',
   'arena_draw.js',
+  'bench.js',
+  'shop.js',
   'stage.js',
   'stage_draw.js',
   'audio.js',

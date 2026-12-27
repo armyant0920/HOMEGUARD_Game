@@ -192,16 +192,30 @@ HG_DATA.arena={
     /* 買子彈：[一次買幾發, 幾個零件]。手槍不用買 */
     ammo:{shotgun:[6,3],smg:[36,3],magnum:[6,4]},   // sell＝多的插件拆掉換幾個零件
     parts:{
-      long   :{name:'長槍管',slot:'barrel',for:['pistol','smg','magnum'],desc:'傷害 +25%',fx:{dmg:1.25}},
-      rifled :{name:'穿甲膛線',slot:'barrel',for:['pistol','smg','magnum'],desc:'多貫穿 1 個目標',fx:{pierce:1}},
-      choke  :{name:'收束器',slot:'barrel',for:['shotgun'],desc:'擴散範圍 -40%、遠距離傷害 ×2',fx:{spread:0.6,far:2}},
-      flare  :{name:'喇叭口',slot:'barrel',for:['shotgun'],desc:'擴散範圍 +50%、彈丸 +4',fx:{spread:1.5,pellets:4}},
-      ext    :{name:'加長彈匣',slot:'mag',for:['pistol','smg','magnum','shotgun'],desc:'彈匣 +50%',fx:{mag:1.5}},
-      drum   :{name:'彈鼓',slot:'mag',for:['smg','shotgun'],desc:'彈匣 ×2、裝填慢 30%',fx:{mag:2,reload:1.3}},
-      quick  :{name:'快拆彈匣',slot:'mag',for:['pistol','smg','magnum'],desc:'裝填時間 -40%',fx:{reload:0.6}},
-      burst  :{name:'三連發',slot:'mech',for:['pistol','magnum'],desc:'按一下連射 3 發',fx:{burst:3}},
-      rapid  :{name:'輕扳機',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'射速 +30%',fx:{rate:0.77}},
-      heavy  :{name:'重型復進簧',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'硬直力 +50%、擊退 +50%',fx:{poise:1.5,knock:1.5}},
+      long   :{rare:1,name:'長槍管',slot:'barrel',for:['pistol','smg','magnum'],desc:'傷害 +25%',fx:{dmg:1.25}},
+      rifled :{rare:2,name:'穿甲膛線',slot:'barrel',for:['pistol','smg','magnum'],desc:'多貫穿 1 個目標',fx:{pierce:1}},
+      choke  :{rare:2,name:'收束器',slot:'barrel',for:['shotgun'],desc:'擴散範圍 -40%、遠距離傷害 ×2',fx:{spread:0.6,far:2}},
+      flare  :{rare:2,name:'喇叭口',slot:'barrel',for:['shotgun'],desc:'擴散範圍 +50%、彈丸 +4',fx:{spread:1.5,pellets:4}},
+      ext    :{rare:1,name:'加長彈匣',slot:'mag',for:['pistol','smg','magnum','shotgun'],desc:'彈匣 +50%',fx:{mag:1.5}},
+      drum   :{rare:3,name:'彈鼓',slot:'mag',for:['smg','shotgun'],desc:'彈匣 ×2、裝填慢 30%',fx:{mag:2,reload:1.3}},
+      quick  :{rare:1,name:'快拆彈匣',slot:'mag',for:['pistol','smg','magnum'],desc:'裝填時間 -40%',fx:{reload:0.6}},
+      burst  :{rare:3,name:'三連發',slot:'mech',for:['pistol','magnum'],desc:'按一下連射 3 發',fx:{burst:3}},
+      rapid  :{rare:2,name:'輕扳機',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'射速 +30%',fx:{rate:0.77}},
+      heavy  :{rare:2,name:'重型復進簧',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'硬直力 +50%、擊退 +50%',fx:{poise:1.5,knock:1.5}},
+    }},
+  /* 商店（js/shop.js）。每次進貨：三種插件、三種消耗品，依稀有度（rare 1 普通｜2 少見｜3 稀有）加權抽。
+     weights＝三種稀有度被抽中的權重｜part＝三種稀有度的插件價錢｜items：price 價錢、stock 一次進幾個（預設 2）
+     weapon＝一把槍的價錢（只有路線的商店賣）｜sellRate＝賣消耗品拿回幾成 */
+  shop:{weights:[6,3,1],part:[8,14,22],weapon:16,sellRate:0.5,
+    items:{
+      ammo   :{name:'彈藥',rare:1,price:4,stock:3,desc:'補一份子彈給備彈最少的那把槍'},
+      molotov:{name:'汽油彈',rare:1,price:5,desc:'G：在地上燒一陣子'},
+      grenade:{name:'手榴彈',rare:1,price:7,desc:'V：範圍爆炸'},
+      flash  :{name:'閃光彈',rare:1,price:6,desc:'F：全場的怪暈住、照亮黑暗'},
+      heal   :{name:'包紮',rare:1,price:9,stock:1,desc:'馬上回 2 心'},
+      frost  :{name:'冰霜彈',rare:2,price:8,desc:'B：範圍內的怪結冰'},
+      herb   :{name:'草藥',rare:2,price:9,desc:'N：回 2 心；倒下時自動吃只回 1 心'},
+      turret :{name:'攜帶式砲塔',rare:3,price:16,stock:1,desc:'C：放在地上自己開火'},
     }},
   /* 波與波之間三選一 */
   perks:{

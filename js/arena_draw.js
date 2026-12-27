@@ -236,6 +236,7 @@ function aCloakSeen(m) {
   return m.flash > 0 || Math.hypot(mo.x - q.x, mo.y - (q.y - m.M.h * q.s * 0.5)) < 70;
 }
 function aDrawMon(m) {
+  if (m.away) return; // 逃到場外去了
   const f = aFrame(m),
     q = aPos(m),
     s = q.s,
@@ -993,6 +994,22 @@ function aDrawStatus() {
 }
 /* BOSS 血條與當下的提示 */
 function aDrawBossBars() {
+  const nec = A.mons.find(m => m.M.necro && m.st !== 'dead');
+  if (nec) {
+    rect(280, 58, 400, 14, '#200');
+    rect(280, 58, (400 * Math.max(0, nec.hp)) / nec.maxHp, 14, nec.away ? '#555' : '#6fae50');
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(280, 58, 400, 14);
+    ctx.textAlign = 'center';
+    ctx.font = '12px monospace';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(
+      nec.away ? '喚屍者 — 躲起來了，馬上回來' : '喚屍者 — 牠舉手時集火打斷；受傷會逃走再回來；燒掉屍體牠就沒得叫',
+      480,
+      69,
+    );
+  }
   const nest = A.mons.find(m => m.M.nest && m.st !== 'dead');
   if (nest) {
     rect(280, 58, 400, 14, '#200');

@@ -270,7 +270,7 @@ registerMode({
   id: 'arena',
   order: 3,
   label: '群戰 · 三個場景',
-  rulesToggle: true, // 標題畫面可以切換「厚血慢節奏 / 成群雜魚」
+  rulesToggle: true, // 標題畫面可以切換難度（一般＝怪少而硬｜簡單＝成群雜魚）
   lines: ['一個房間、6 波加 BOSS。怪物成群湧入，會被擊退、撞成一團、轟碎。', '每清完一波三選一。', '最後一波隨機是巨口或巢母。'],
   start: () => arenaStart(),
   best: () => '群戰 ' + (META.bestArena || 0) + ' 分',
@@ -505,6 +505,10 @@ function aMkMon(kind, at, stage) {
     m.tg = A.obj.gen;
     m.tu = m.tg.u + rand(-0.14, 0.14);
   }
+  if (M.necro) {
+    m.castT = AR.necro.every * 0.6;
+    m.fleeHp = m.hp - m.maxHp * AR.necro.fleeAt;
+  }
   if (M.nest) {
     // 蟲巢：直接長在定點，不會動
     m.size = AR.nest.size;
@@ -648,7 +652,7 @@ function aKill(m, o) {
     aBlood(p.x, p.y - m.M.h * p.s * 0.5, 14, p.y);
     aDecalSplat(p.x, p.y, 12 * p.s, green, false);
     if (!m.M.part && m.kind !== 'boss') {
-      A.corpses.push({ u: m.u, z: m.z }); // 留下一具屍體
+      A.corpses.push({ u: m.u, z: m.z, k: m.kind, t: 0 }); // 留下一具屍體（k 怪種、t 躺了多久）
       if (A.corpses.length > AR.gore.maxCorpses) A.corpses.shift();
     }
   }
@@ -776,7 +780,7 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
   if (m.lurker && m.hp < m.maxHp * A.rules.lurkFlee && m.retreats < A.rules.lurkRetreats) m.wantFlee = true;
 }
 function aHit(m, dmg, o) {
-  if (m.st === 'dead') return false;
+  if (m.st === 'dead' || m.away) return false;
   o = o || {};
   const q = aPos(m),
     hx = o.hx != null ? o.hx : q.x,
@@ -1062,6 +1066,7 @@ function aZone(m, q, px, py) {
   return Math.abs(px - q.x) > m.M.hw * q.s * 0.5 ? 'arm' : 'torso';
 }
 function aHitTest(m, px, py, pad, pierce) {
+  if (m.away) return null; // 逃到場外去了
   if (m.st === 'enter' && m.kind !== 'boss' && !m.M.part) return null; // 還在翻進來的怪打不到，避免守在入口點名
   if (m.st === 'hide' && m.cover && !m.cover.dead && !pierce) return null; // 躲在掩體後面
   const q = aPos(m),
@@ -1505,6 +1510,7 @@ function aBehave(m, dt) {
     m.tg = null;
     m.tu = rand(-0.6, 0.6);
   }
+  if (M.wrecker && !m.tg) aWreckTarget(m);
   if (A.fleeAll && m.st !== 'flee' && m.st !== 'drop' && m.st !== 'cfall' && m.st !== 'leap') m.st = 'flee'; // 目標達成：全部退走
   m.anim += dt * (0.75 + spd * 5) * (m.kind === 'crawler' || m.kind === 'climber' ? 1.5 : 1);
   const steer = r => {
@@ -1514,6 +1520,8 @@ function aBehave(m, dt) {
     sfxAtA(m, 'melee');
     if (gen && gen.onHit)
       gen.onHit(m); // 目標是模式自己的東西（守家的倖存者）：由它決定挨打的後果
+    else if (gen && M.wrecker)
+      aHitProp(gen, M.propDmg, m.kind); // 拆除者在拆工事
     else if (gen) {
       gen.hp -= 2;
       gen.flash = 0.1;
@@ -2064,6 +2072,12 @@ function arenaUpdate(dt) {
   A.fireCd = Math.max(0, A.fireCd - dt);
   A.shoveCd = Math.max(0, A.shoveCd - dt);
   A.lightT = Math.max(0, A.lightT - dt);
+  // 被圍住而且身上有閃光彈：提醒一下（玩家常常忘了有這個）
+  A.tipT = (A.tipT || 0) - dt;
+  if (A.tipT <= 0 && A.flash > 0 && A.phase === 'wave' && aAlive().filter(m => m.z > 0.62 && !(m.frozen > 0)).length >= 3) {
+    A.tipT = 14;
+    aText(240, 96, '被圍住了：按 F 丟閃光彈', '#fff6a0', true);
+  }
   A.darkK += clamp((A.lightT > 0 ? 0 : A.darkTarget) - A.darkK, -dt * (A.lightT > 0 ? 6 : 0.8), dt * 0.8);
   if (A.bannerT > 0) A.bannerT -= dt;
   if (A.comboT > 0) {
@@ -2447,6 +2461,7 @@ function aUpdMonsters(dt) {
     if (m.M.part) aPart(m, dt);
     else if (m.kind === 'boss' && m.st !== 'enter') aBoss(m, dt);
     else if (m.M.nest) aNest(m, dt);
+    else if (m.M.necro) aNecro(m, dt);
     else if (m.frozen > 0)
       m.frozen -= dt; // 結冰：站在原地
     else if (!aHeavy(m, dt) && !aEat(m, dt)) {
@@ -2507,6 +2522,126 @@ function aUpdCrowd(dt) {
       if (!m.gib && !m.stamped && !m.M.part) aDecalCorpse(m);
       if (!(m.boomT > 0)) A.mons.splice(i, 1);
     }
+  }
+}
+/* 拆除者找下一個要拆的工事（最近的沙包、砲塔、掩體…），沒有就算了 */
+function aWreckTarget(m) {
+  const ok = { sandbag: 1, turret: 1, cover: 1, pew: 1, rack: 1, locker: 1 };
+  let best = null,
+    bd = 9;
+  for (const p of A.props) {
+    if (p.dead || !ok[p.kind]) continue;
+    const dd = Math.abs(p.u - m.u) + Math.abs(p.z - m.z);
+    if (dd < bd) ((bd = dd), (best = p));
+  }
+  if (best) ((m.tg = best), (m.tu = best.u));
+}
+/* 把一具屍體叫起來：原本是什麼怪就是什麼怪（大型的變成遊蕩者），血量是 frac 比例 */
+function aRevive(c, frac, text) {
+  const i = A.corpses.indexOf(c);
+  if (i < 0) return null;
+  A.corpses.splice(i, 1);
+  for (const o of A.mons)
+    if (o.st === 'dead' && !o.stamped && Math.abs(o.u - c.u) < 0.02 && Math.abs(o.z - c.z) < 0.02) o.gone = true; // 地上那具收掉
+  const M0 = AR.monsters[c.k],
+    kind = !M0 || M0.part || M0.nest || M0.necro || c.k === 'boss' || c.k === 'brute' ? 'shambler' : c.k,
+    m = aSpawn(kind, 'door');
+  m.elite = null;
+  m.st = 'hurt'; // 先晃一下再開始走
+  m.t = 0.7;
+  m.u = m.tu = c.u;
+  m.z = c.z;
+  m.hp = Math.max(1, m.maxHp * frac);
+  m.revived = true;
+  const p = aProj(c.u, c.z);
+  A.fx.push({ kind: 'pop', x: p.x, y: p.y - 10 * p.s, r: 26 * p.s, t: 0, life: 0.4, c: '#9cff7a' });
+  if (text) aText(p.x, p.y - 44 * p.s, text, '#9cff7a', true);
+  TL.ev('revive', { k: kind });
+  return m;
+}
+/* 喚屍者：站在遠處，舉手把屍體叫起來；受傷到一定程度就逃出去，過一陣子再回來 */
+function aNecro(m, dt) {
+  const N = AR.necro,
+    q = aPos(m);
+  if (m.away) {
+    m.t -= dt; // 在場外
+    if (m.t <= 0) {
+      m.away = false;
+      m.st = 'walk';
+      m.z = 0.03;
+      m.u = m.tu = aEntPos(A.stage.ents.find(e => e.type === 'door')).u + rand(-0.2, 0.2);
+      m.fleeHp = m.hp - m.maxHp * N.fleeAt;
+      m.castT = 2;
+      aText(aPos(m).x, 110, '喚屍者回來了', '#ffb0a0', true);
+      sfxAtA(m, 'alert');
+    }
+    return;
+  }
+  m.anim += dt * 1.2;
+  if (m.hp <= m.fleeHp && m.st !== 'retreat') {
+    m.st = 'retreat';
+    aText(q.x, q.y - m.M.h * q.s - 12, '牠要逃了 — 追著打！', '#ffd24a', true);
+  }
+  if (m.st === 'retreat') {
+    m.z -= dt * 0.3;
+    if (m.z <= 0.02) {
+      m.away = true;
+      m.t = rand(N.back[0], N.back[1]);
+      m.u = 9; // 移到場外，範圍傷害打不到
+      aText(q.x, 100, '躲起來了…牠會回來', '#ffb0a0', true);
+    }
+    return;
+  }
+  if (m.st === 'hurt' || m.st === 'enter') {
+    if (m.st === 'hurt') {
+      m.t -= dt;
+      if (m.t <= 0) m.st = 'walk';
+    }
+    return;
+  }
+  if (m.st === 'windup') {
+    // 施法中：手舉著。被打掉夠多血就中斷
+    m.t -= dt;
+    if (Math.random() < dt * 14)
+      A.parts.push({
+        x: q.x + rand(-10, 10) * q.s,
+        y: q.y - m.M.h * q.s * rand(0.6, 1.1),
+        vx: 0,
+        vy: -30,
+        g: -20,
+        floorY: 999,
+        life: 0.5,
+        t: 0,
+        c: '#9cff7a',
+        s: 1,
+      });
+    if (m.hp <= m.castHp - N.breakDmg) {
+      m.st = 'hurt';
+      m.t = 1;
+      m.castT = N.every * 0.6;
+      aText(q.x, q.y - m.M.h * q.s - 12, '打斷！', '#7fe0c0', true);
+      sfx.stagger();
+    } else if (m.t <= 0) {
+      const near = A.corpses.slice().sort((x, y) => Math.abs(x.u - m.u) + x.z - (Math.abs(y.u - m.u) + y.z));
+      let n = 0;
+      for (const c of near.slice(0, N.raise)) if (aRevive(c, N.hpFrac, n++ ? '' : '屍體站起來了')) sfxAtA(m, 'alert');
+      if (!n) for (let i = 0; i < N.summon.n; i++) A.queue.unshift({ t: A.waveT + 0.3 + i * 0.4, at: 'vent', k: N.summon.kind });
+      m.st = 'walk';
+      m.castT = N.every;
+    }
+    return;
+  }
+  // 平常：走到定點站著，左右慢慢晃
+  if (m.z < N.holdZ) m.z = Math.min(N.holdZ, m.z + Math.max(0.05, m.M.spd) * m.spdMul * dt);
+  m.u += clamp(m.tu - m.u, -dt * 0.15, dt * 0.15);
+  if (Math.abs(m.tu - m.u) < 0.02) m.tu = rand(-0.5, 0.5);
+  m.castT -= dt;
+  if (m.castT <= 0 && m.z >= N.holdZ - 0.02) {
+    m.st = 'windup';
+    m.t = N.cast;
+    m.castHp = m.hp;
+    aText(q.x, q.y - m.M.h * q.s - 12, '喚屍中 — 打斷牠！', '#ffd24a', true);
+    sfxAtA(m, 'spit');
   }
 }
 /* 蟲巢：維持一群繞著牠飛的飛蟲（會往準心聚過來擋子彈），每隔一陣子派一隻俯衝咬人 */
@@ -2660,7 +2795,11 @@ function aLoot(x, y) {
     A.molotov++;
     msg = '汽油彈 +1';
   } else if (k === 'ammo') {
-    msg = aGiveAmmo() || '子彈都是滿的';
+    if (A.rules) msg = aGiveAmmo() || '子彈都是滿的';
+    else {
+      for (const w of A.owned) if (aWbase(w).reserve > 0) A.ws[w].reserve = aWbase(w).reserve; // 簡單難度：撿到彈藥全部補滿
+      msg = '備彈回滿';
+    }
   } else if (k === 'heal') {
     A.hearts++;
     msg = '回 1 心';
@@ -2745,10 +2884,12 @@ function aExtrasUpdate(dt) {
     if (o.t <= 0) {
       const H = AR.goals.hunt,
         deep = A.enc.depth >= H.deep.from,
-        m = aSpawn(deep ? H.deep.kind : H.kind, 'door');
+        necro = A.enc.depth >= H.necro.from && Math.random() < H.necro.chance,
+        m = aSpawn(necro ? 'necro' : deep ? H.deep.kind : H.kind, 'door');
       m.leader = true;
       m.elite = null;
-      m.hp = m.maxHp = m.M.hp * (deep ? H.deep.hpMul : H.hpMul);
+      if (necro) m.fleeHp = m.hp - m.maxHp * AR.necro.fleeAt;
+      else m.hp = m.maxHp = m.M.hp * (deep ? H.deep.hpMul : H.hpMul);
       o.leader = m;
       A.banner = '首領出現了';
       A.bannerT = 1.6;

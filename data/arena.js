@@ -56,6 +56,8 @@ HG_DATA.arena={
     tentacle:{name:'觸手',hp:16,spd:0,dmg:1,kb:0,hw:9, h:64,score:30,scrap:0,part:true},
     spike   :{name:'尖刺',hp:9, spd:0,dmg:1,kb:0,hw:14,h:30,score:20,scrap:0,part:true},
     core    :{name:'巢母之眼',hp:9999,spd:0,dmg:0,kb:0,hw:40,h:84,score:800,scrap:0,part:true},
+    wrecker :{name:'拆除者',hp:22,spd:0.1, dmg:1,kb:0.6,hw:13,h:56,score:35,scrap:3,wrecker:true,propDmg:16},   // 專拆工事：先去打沙包、砲塔、掩體（每下 propDmg），拆光了才來找你
+    necro   :{name:'喚屍者',hp:70,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
     nest    :{name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
     boss    :{name:'巨口',  hp:210,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:3},
   },
@@ -99,7 +101,8 @@ HG_DATA.arena={
      survive 撐過 time 秒｜breakout 打爛封住出口的木板｜hunt 殺掉首領（leader：依深度選的怪種與血量倍率） */
   /* pulse＝突圍時怪一陣一陣來：surge 秒湧入、lull 秒空檔（空檔時不出怪，讓你打木板） */
   pulse:{surge:9,lull:6},
-  goals:{survive:{time:[40,6]},hunt:{appear:5,hpMul:5,deep:{from:4,kind:'brute',hpMul:2.2},kind:'spitter'},endlessRate:[1.5,0.11]},   // endlessRate＝每 1 成本隔幾秒＝[0]-[1]×排數
+  goals:{survive:{time:[40,6]},hunt:{appear:5,hpMul:5,necro:{from:2,chance:0.55},   // necro：從第幾排起、多少機率首領是喚屍者
+    deep:{from:4,kind:'brute',hpMul:2.2},kind:'spitter'},endlessRate:[1.5,0.11]},   // endlessRate＝每 1 成本隔幾秒＝[0]-[1]×排數
   /* 菁英詞綴（路線的菁英節點）：血量 ×hpMul、零件 ×scrapMul */
   elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫',eater:'啃屍',shade:'暗影'},
     /* 新詞綴的數值。commander：ru/rz 範圍內的其他怪速度 ×spd、受到的傷害 ×dmg
@@ -140,6 +143,9 @@ HG_DATA.arena={
      size 體型倍率｜z 牠待的位置｜keep＝維持幾隻飛蟲 [滿血時, 快死時]｜hatch 每幾秒補一隻｜dive＝每幾秒派一隻俯衝 [滿血時, 快死時]
      diveDur 俯衝飛幾秒｜bugDmg 被咬扣幾心｜guard＝準心離本體多近（畫面像素）飛蟲就聚過來擋 */
   nest:{size:0.8,z:0.2,keep:[8,13],hatch:0.5,dive:[2.2,0.9],diveDur:1.3,bugDmg:0.5,guard:70},
+  /* 喚屍者（獵殺目標）：站在遠處（holdZ）不靠近。每 every 秒舉手施法 cast 秒，把最多 raise 具屍體叫起來（血量 hpFrac）；
+     沒有屍體就叫 summon。施法時打掉牠 breakDmg 的血可以打斷。每損失 fleeAt 比例的血就逃出去，過 back 秒從門回來。 */
+  necro:{holdZ:0.24,every:6,cast:1.8,raise:2,hpFrac:0.6,breakDmg:8,fleeAt:0.34,back:[5,8],summon:{kind:'crawler',n:2}},
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
   /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。
@@ -152,7 +158,7 @@ HG_DATA.arena={
      lurk＝潛伏者（這些怪種）：先躲到掩體後面再撲出來；被打到剩 lurkFlee 血以下而且硬直過，就逃出去，lurkBack 秒後從別的入口回來，最多逃 lurkRetreats 次 */
   heavy:{
     scale:[1.05,3.6],maxAlive:5,hpMul:4,dropChance:0.16,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
-    hp:{nest:1.6,runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
+    hp:{nest:1.6,necro:2.2,wrecker:2.5,runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
     refill:0.1,lootAmmo:0.2,
     // 手槍子彈無限（但最弱）；其他槍的子彈很少，要省著用、或花零件買
     startWeapons:['pistol','shotgun'],

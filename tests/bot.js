@@ -270,8 +270,9 @@ function runRoute(noise, react) {
     S: TL.summary(),
   };
 }
-function runHouse(noise, react, mode) {
-  newGame(mode || 'house');
+function runHouse(noise, react, easy) {
+  META.heavy = !easy; // 一般＝怪少而硬；簡單＝成群雜魚
+  newGame('house');
   const st = { t: 0, rt: 0 };
   let steps = 0,
     nailCd = 0;
@@ -440,8 +441,8 @@ window.BOT = {
     }
     return { t: +(T / n).toFixed(1), lost: +(L / n).toFixed(1) };
   },
-  dread() {
-    const r = runHouse(7, 0.2, 'dread');
+  houseEasy() {
+    const r = runHouse(7, 0.2, true);
     return {
       win: r.phase === 'win',
       stuck: r.stuck,

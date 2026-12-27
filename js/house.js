@@ -77,19 +77,21 @@ registerMode({
   id: 'house',
   order: 1,
   label: '守家 · 七夜',
+  rulesToggle: true, // 標題畫面可以切換難度
   lines: [
     '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
     '每晚帶一個同伴（白天選：維修工、電工或小孩）。他跟著你轉身；按 H 叫他留在原地做事。躲好了才能發揮專長。',
-    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關燈（每個方向左中右三盞）· Z 感應器 · X 探照燈 · C 鐵網',
+    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈· Z 感應器 · X 探照燈 · C 鐵網',
   ],
   start: () => houseStart(),
   best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
 });
 SCREENS.hday = { draw: () => houseDrawDay(), click: (x, y) => houseDayClick(x, y), music: 'day' };
-/* hooks 省略＝一般的守家；圍困模式（js/dread.js）會傳入帶有慢節奏規則的掛勾 */
-function houseStart(hooks) {
-  aNewRun(hooks ? hooks.id : 'house', hooks || HOUSE_HOOKS);
-  TL.start(G.mode, {});
+/* 難度由標題畫面的開關決定：一般＝怪少而硬（data/arena.js 的 heavy 規則）；簡單＝成群雜魚 */
+function houseStart() {
+  const easy = META.heavy === false;
+  aNewRun('house', Object.assign({}, HOUSE_HOOKS, { rules: easy ? null : AR.heavy }));
+  TL.start(G.mode, { easy });
   HS = {
     night: 1,
     cur: 1, // 面向哪個方向（rooms 的索引）；開局看正面
@@ -295,7 +297,10 @@ function houseNight() {
     const d = aWdef(w);
     A.ws[w].mag = d.mag;
     if (aWbase(w).reserve > 0)
-      A.ws[w].reserve = Math.min(aWbase(w).reserve, A.ws[w].reserve + Math.ceil(aWbase(w).reserve * AR_H.nightAmmo));
+      A.ws[w].reserve = Math.min(
+        aWbase(w).reserve,
+        A.ws[w].reserve + Math.ceil(aWbase(w).reserve * (A.rules ? AR_H.nightAmmo : AR_H.nightAmmoEasy)),
+      );
   }
   hLoad(HS.cur);
   state = 'arena';
@@ -647,6 +652,14 @@ function houseUpdate(dt) {
   }
   HS.drainNow = (HS.power > 0 ? drain : 0) - hSvGen();
   HS.power = Math.min(hCap(), HS.power + hSvGen() * dt); // 電工發的電
+  // 屍變：躺在暗處太久的屍體會站起來
+  const RS = AR_H.rise;
+  if (HS.night >= RS.from && !A.hive)
+    for (const c of A.corpses.slice()) {
+      if (hLitAt(cur, c.u)) continue;
+      c.t = (c.t || 0) + dt;
+      if (c.t >= RS.time) aRevive(c, RS.hpFrac, '屍變！（開燈或燒掉屍體可以防止）');
+    }
   // 亮處的怪：變慢、容易硬直；暗影在亮處會被燒
   for (const m of A.mons) if (m.st !== 'dead' && hLitAt(cur, m.u)) m.lit = Math.max(m.lit || 0, 0.12);
   if (drain) {

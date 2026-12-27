@@ -24,10 +24,12 @@ window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
   rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner'},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門'},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門'}],
   startScrap:8,
+  /* 屍變：從第 from 夜起，躺在沒開燈的方向超過 time 秒的屍體會站起來（血量 hpFrac）。開燈或用火燒掉屍體就不會 */
+  rise:{from:3,time:22,hpFrac:0.7},
   /* surge＝猛攻：夜晚進行到這些比例時，一群怪同時衝上來；size＝[基本數量, 每夜多幾隻]；天快亮時還有最後一波 dawn 隻；lull＝猛攻之後每隻換來幾秒的平靜（暫停平常的出怪），所以怪的總數大致不變，只是變成一陣一陣的 */
   surge:{at:[0.38,0.72],size:[3,1],dawn:[2,0.5],lull:1.6},
   nightHp:0.18,   // 每過一夜，怪的血量多這麼多（比例）
-  nightAmmo:0.1,   // 每晚開始補多少備彈（比例）
+  nightAmmo:0.1,nightAmmoEasy:0.6,   // 簡單難度每晚補比較多   // 每晚開始補多少備彈（比例）
   hive:{fleeDmg:0.1,backEvery:7},   // 巢母夜：眼睛睜開時受到血量上限 fleeDmg 的傷害就閉眼逃到別的方向；沒看著的方向每 backEvery 秒被觸手打一下
   dawnRage:4,   // 天快亮時還在門外的怪不會消失，而是發狂：打入口的力道 ×這個倍率（不能靠拖時間過關）
   scrapMul:0.5,   // 殺怪拿到的零件倍率（守家一局很長，不打折會多到花不完）

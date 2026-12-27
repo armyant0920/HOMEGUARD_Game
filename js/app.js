@@ -118,7 +118,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v39', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v40', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -144,7 +144,9 @@ function drawTitle() {
   if (cur.rulesToggle)
     btn(
       TITLE_RULES,
-      META.heavy === false ? '怪物：成群雜魚（點一下切換）' : '怪物：少而硬、打哪裡有差、子彈有限（點一下切換）',
+      META.heavy === false
+        ? '難度：簡單 — 成群雜魚，一打就倒（點一下切換）'
+        : '難度：一般 — 怪少而硬、打哪裡有差、子彈有限（點一下切換）',
       META.heavy !== false,
     );
   btn(TITLE_EDITOR, '開啟編輯器', false);
@@ -186,7 +188,7 @@ const HELP = [
   '• 守家：白天可以堆沙包（怪要拆或繞路）、擺躲藏櫃。沒看著的方向，怪先拆工事、再找倖存者、最後打你。',
   '• 守家：每個活著的倖存者讓你白天多 1 個行動。Z 感應器、X 探照燈、C 通電鐵網都耗電，可以個別關掉省電。',
   '• 燈和砲塔都耗電。黑暗中怪更快，準心也不會變色提示。',
-  '• 圍困模式：打頭最痛、打腳變慢到斷腿、打舉起的手可以打斷。麥格農幾乎一槍硬直，散彈貼臉才有用。子彈有限。',
+  '• 一般難度：打頭最痛、打腳變慢到斷腿、打舉起的手可以打斷。麥格農幾乎一槍硬直，散彈貼臉才有用。子彈有限。',
   '• B 可以標記「這一刻」，之後下載遊玩紀錄時會留在裡面。M 靜音。',
 ];
 function pauseSummary() {

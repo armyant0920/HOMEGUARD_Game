@@ -1012,6 +1012,107 @@ const ASPR = {};
     line(b, x - 4, y - 5, x - 1, y - 6, 12);
   };
   KIT.sniper = { armY: 13, lift: 2.6, sway: 1.4 };
+  /* 拆除者：矮壯、兩條手臂特別粗，專門拆工事 */
+  PAL.wrecker = PX.hexs([
+    null,
+    '#120e10',
+    '#7a7068',
+    '#aea296',
+    '#dcd2c4',
+    '#5a3418',
+    '#8a5426',
+    '#c08040',
+    '#3a0806',
+    '#f8f4e8',
+    '#e02818',
+    '#ff8a6a',
+    '#8a2010',
+    '#3c3834',
+    '#58524c',
+    '#7c746a',
+  ]);
+  SP.wrecker = {
+    leg: 15,
+    torso: 19,
+    hipW: 5,
+    stance: 7,
+    shW: 12,
+    chest: 9.6,
+    belly: 7.4,
+    legR: 3.2,
+    armR: 3.8,
+    hand: 4.4,
+    claws: 1.6,
+    head: 7,
+    headW: 1,
+    neck: 1,
+    hunch: 5,
+    headX: 3,
+    jaw: 4,
+    torsoFx(b, cx, cy) {
+      wound(b, cx - 3, cy + 8, 3, 4, 2);
+      for (let k = 0; k < 3; k++) rectf(b, cx - 9 + k * 7, cy - 2, 5, 3, 6); // 肩背上嵌著的木板碎片
+      drip(b, cx - 3, cy + 12, 2);
+    },
+  };
+  FACE.wrecker = FACE.brute;
+  KIT.wrecker = { armY: 20, lift: 2.4, sway: 2.6 };
+  /* 喚屍者：又高又瘦，披著破布，手指很長；眼睛和胸口發綠光 */
+  PAL.necro = PX.hexs([
+    null,
+    '#0e0c14',
+    '#6e6a78',
+    '#a09aa8',
+    '#d2ccd8',
+    '#2a6a20',
+    '#5ab040',
+    '#b8ff8a',
+    '#1a0612',
+    '#f4f0ff',
+    '#58c038',
+    '#c8ffa0',
+    '#3a1030',
+    '#1c1a26',
+    '#2c2a3a',
+    '#444058',
+  ]);
+  SP.necro = {
+    leg: 27,
+    torso: 20,
+    hipW: 3,
+    stance: 4,
+    shW: 6.6,
+    chest: 5.2,
+    belly: 3.4,
+    legR: 1.7,
+    armR: 1.4,
+    hand: 2.4,
+    claws: 5.5,
+    head: 6.4,
+    headW: 0.8,
+    neck: 5,
+    neckR: 1.3,
+    hunch: 3.4,
+    headX: 2,
+    jaw: 3,
+    torsoFx(b, cx, cy, hx, hy, P) {
+      for (let k = 0; k < 5; k++) line(b, cx - 6 + k * 3, cy - 2, cx - 7 + k * 3.4, cy + 22 + (k % 2) * 6, 13 + (k % 3)); // 披著的破布條
+      for (let k = 0; k < 3; k++) line(b, cx - 3, cy + 4 + k * 3, cx + 3, cy + 4.6 + k * 3, 9); // 露出來的肋骨
+      const p = P.pulse || 0;
+      ell(b, cx, cy + 6, 2 + p, 2.4 + p, 5); // 胸口的綠光
+      set(b, cx, cy + 6, 7);
+    },
+  };
+  FACE.necro = function (b, x, y, S, P) {
+    const j = P.jaw || 0;
+    ell(b, x - 2.2, y - 1.2, 1.5, 1.8, 8); // 兩個深陷的眼窩，裡面一點綠光
+    ell(b, x + 2, y - 1.4, 1.5, 1.8, 8);
+    set(b, x - 2.2, y - 1.2, 7);
+    set(b, x + 2, y - 1.4, 7);
+    line(b, x - 2, y + 3 + j * 2, x + 2, y + 3 + j * 2, 8);
+    for (let k = 0; k < 3; k++) set(b, x - 1.5 + k * 1.5, y + 2.4, 9);
+  };
+  KIT.necro = { armY: 11, lift: 7, sway: 1 };
   /* 巢母的部位 */
   function tentacle(b, sway, len, bend, tipOpen) {
     const ox = b.w / 2,
@@ -1457,6 +1558,8 @@ const ASPR = {};
     ASPR.boss = buildBoss();
     ASPR.climber = buildCrawler(PAL.climber);
     ASPR.sniper = buildHumanoid('sniper', 76, 84);
+    ASPR.wrecker = buildHumanoid('wrecker', 96, 84);
+    ASPR.necro = buildHumanoid('necro', 76, 96);
     for (const id in SURVIVOR_LOOKS) ASPR[id] = buildHumanoid(id, 76, 84);
     buildHive();
     buildProps();

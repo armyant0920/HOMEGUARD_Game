@@ -68,6 +68,17 @@ function aBuildGuns() {
     hand(b, 27, 70);
     return 8;
   });
+  AGUN.nailgun = mk(56, 104, b => {
+    arm(b, 32, 80, 104);
+    sCaps(b, 28, 20, 28, 34, 2, 2, 4); // 細細的槍口
+    sCaps(b, 28, 32, 28, 64, 7, 7, 10); // 黃色的機身
+    rectf(b, 23, 38, 10, 3, 1);
+    rectf(b, 24, 46, 8, 12, 2); // 釘匣
+    for (let i = 0; i < 4; i++) rectf(b, 25, 47 + i * 3, 6, 1, 4);
+    sCaps(b, 30, 64, 33, 78, 4.4, 4, 5);
+    hand(b, 32, 72);
+    return 16;
+  });
   AGUN.smg = mk(56, 104, b => {
     arm(b, 32, 80, 104);
     sCaps(b, 28, 14, 28, 30, 2.4, 2.4, 2);
@@ -735,6 +746,7 @@ function arenaRender() {
       ar(ax, fx - w / 4, p.y + dz - h * 0.6, Math.max(1, w / 2), h * 0.6, '#ffd85a');
     }
   }
+  xDrawFloor();
   // 還沒爆的手榴彈：越接近爆炸閃得越快
   for (const b of A.bombs) {
     const p = aProj(b.u, b.z),
@@ -881,6 +893,7 @@ function arenaRender() {
       ax.stroke();
     }
   }
+  xDrawTop();
   aHook('drawWorld');
   aDrawLights();
   if (A.phase === 'wave' || A.phase === 'perk' || A.phase === 'clear') aDrawGun();
@@ -1224,6 +1237,23 @@ function aItemIcon(k, cx, cy) {
     R(1, -10, 7, 5, '#6fcf50');
     R(-6, 2, 5, 4, '#5aa848');
     R(2, -1, 6, 4, '#4a9040');
+  } else if (k === 'decoy') {
+    R(-7, -6, 14, 16, '#0b0a10'); // 鬧鐘
+    R(-6, -5, 12, 14, '#c83a2a');
+    R(-4, -3, 8, 8, '#f0f0e0');
+    R(-1, -2, 2, 4, '#0b0a10');
+    R(-7, -10, 4, 4, '#d8b050');
+    R(3, -10, 4, 4, '#d8b050');
+  } else if (k === 'mine') {
+    R(-9, 2, 18, 7, '#0b0a10');
+    R(-8, 3, 16, 5, '#4a5a34');
+    R(-2, -2, 4, 5, '#6a7084');
+    R(-1, -5, 2, 3, '#ff3030');
+    R(-12, 9, 24, 1, '#ff6050');
+  } else if (k === 'trap') {
+    R(-10, 6, 20, 3, '#0b0a10');
+    R(-9, 5, 18, 2, '#6a7084');
+    for (let i = 0; i < 5; i++) (R(-9 + i * 4, -3, 2, 8, '#a8aec0'), R(-9 + i * 4, -5, 2, 2, '#e8e8f0'));
   } else {
     R(-9, 2, 18, 10, '#0b0a10');
     R(-8, 3, 16, 8, '#3a3e4c');

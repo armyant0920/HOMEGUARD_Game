@@ -30,7 +30,7 @@ registerMode({
 });
 SCREENS.town = { draw: () => townDraw(), click: (x, y) => townClick(x, y), music: 'map' };
 const TOWN_BENCH = [W - 324, H - 52, 300];
-const TOWN_BOSS = { maw: '巨口', hive: '巢母', nest: '蟲巢' };
+const TOWN_BOSS = { maw: '巨口', hive: '巢母', nest: '蟲巢', tanker: '油罐' };
 function townStart() {
   aNewRun('town', Object.assign({}, TOWN_HOOKS, { rules: META.heavy === false ? null : AR.heavy }));
   A.owned = ['pistol']; // 槍要自己買
@@ -68,6 +68,9 @@ function townRewardText(R) {
       flash: '閃光彈',
       frost: '冰霜彈',
       herb: '草藥',
+      decoy: '誘餌',
+      mine: '地雷',
+      trap: '捕獸夾',
       part: '插件',
     },
     out = [];
@@ -79,7 +82,8 @@ function townRewardText(R) {
 function townGive(R) {
   if (R.scrap) A.scrap += R.scrap;
   for (let i = 0; i < (R.ammo || 0); i++) aGiveAmmo();
-  for (const k of ['molotov', 'grenade', 'flash', 'frost', 'herb']) if (R[k]) A[k] = Math.min(AR[k].max, A[k] + R[k]);
+  for (const k of ['molotov', 'grenade', 'flash', 'frost', 'herb', 'decoy', 'mine', 'trap'])
+    if (R[k]) A[k] = Math.min(AR[k].max, A[k] + R[k]);
   for (let i = 0; i < (R.part || 0); i++) aGivePart();
   if (R.maxHp) ((A.maxHearts += R.maxHp), (A.hearts += R.maxHp));
   if (R.heal) A.hearts = Math.min(A.maxHearts, A.hearts + R.heal);
@@ -240,6 +244,15 @@ function townArrive(id) {
       });
     }
   } else {
+    // 這個地點的特色怪：第 2 級起每一波混進幾隻
+    const n = townLv(id);
+    if (P.special && n > 0 && !boss && enc.endless) enc.endless.pool.push(P.special, P.special); // 一直出怪的關卡：加進會出的怪種
+    if (P.special && n > 0 && !boss)
+      enc.waves = enc.waves.map(w =>
+        Object.assign({}, w, {
+          events: (w.events || []).concat([{ t: rand(3, 7), at: 'door', k: P.special, n: Math.min(4, n), gap: rand(3, 5) }]),
+        }),
+      );
     enc.final = false; // 地點的 BOSS 不是關底：打贏回地圖
     enc.onClear = () => townFinish(id);
   }

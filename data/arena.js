@@ -12,8 +12,10 @@ HG_DATA.arena={
     smg    :{name:'衝鋒槍',dmg:2.1,rate:0.085,mag:36,reload:0.95, reserve:108,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
     magnum :{name:'麥格農',pierce:3,dmg:13,  rate:0.5,  mag:6, reload:1.5, reserve:18, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
        knock:0.15,stun:0.4, crit:2.0,kick:1.25},
+    /* 釘槍：傷害低，但打中的怪被釘在原地 pin 秒（巨怪與 BOSS 只有三成）。extra＝不是一開始就有的槍，要買或撿 */
+    nailgun:{name:'釘槍',  dmg:1.5,rate:0.15, mag:24,reload:1.2, reserve:72, knock:0,stun:0.1,crit:1.5,kick:0.3,pin:1.3,extra:true},
   },
-  weaponOrder:['pistol','shotgun','smg','magnum'],
+  weaponOrder:['pistol','shotgun','smg','magnum','nailgun'],
   /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
      dark＝黑暗（場景本來就暗、停電、熄燈）時：spd 怪的速度倍率；blind＝準心不再變色提示打不打得到 */
   holster:1.8,
@@ -26,7 +28,7 @@ HG_DATA.arena={
   /* 投擲物：傷害跟著怪的血量一起變強（難度的血量倍率 ^ throwPow，再乘上關卡與波次的血量倍率）；
      丟得越近範圍越大：範圍 × near[0]（最遠）到 near[1]（最近） */
   throwables:{throwPow:0.8,near:[0.8,1.3]},
-  selfBoom:['grenade','barrel','lamp'],   // 這些爆炸炸到自己時不會致命（最多剩半顆心）
+  selfBoom:['grenade','barrel','lamp','mine'],   // 這些爆炸炸到自己時不會致命（最多剩半顆心）
   openTime:1.3,   // 物資箱：準心指著它按住 E 幾秒打開（開的時候不能開槍）
   /* 酸液（膨脹者炸完留下的）：dps 每秒傷害（對怪會跟著血量成長）｜nearZ 落在這麼近的地方你也會被腐蝕｜hurtEvery 每幾秒扣 hurt 心 */
   acid:{dps:1.6,nearZ:0.7,hurtEvery:1.4,hurt:0.5},
@@ -48,10 +50,18 @@ HG_DATA.arena={
   frost:{start:0,max:3,ru:0.36,rz:0.28,t:3.5},
   herb:{start:1,max:3,heal:2,auto:1},   // auto＝倒下時自動吃只回這麼多
   grenade:{start:1,max:4,fuse:0.9,boom:{ru:0.36,rz:0.28,dmg:24}},
+  /* 放在地上的道具（丟在準心指的地上）。decoy 誘餌：t 響幾秒，還沒走過它的怪都會圍過去（BOSS、巨怪、竊賊不理）
+     mine 絆線地雷：arm 放下後幾秒才有作用，第一隻踩到的引爆｜trap 捕獸夾：hold 夾住幾秒（bigMul＝對巨怪與 BOSS 的倍率）、dmg 傷害、limp 之後瘸腿的速度倍率 */
+  decoy:{start:1,max:3,t:7},
+  mine:{start:1,max:4,arm:0.6,boom:{ru:0.3,rz:0.22,dmg:20}},
+  trap:{start:0,max:4,hold:5,bigMul:0.5,dmg:4,limp:0.5},
+  oilLife:60,oilFire:6,rainFire:2,   // rainFire＝下雨時火熄得快幾倍   // 地上的油留多久｜油燒起來燒幾秒
+  /* BOSS 階段（巨口、蟲巢、油罐、單一房間的巢母）：血掉到 at 的比例時發狂——叫來 pack 這一批怪、速度 ×rage */
+  phases:{at:[0.66,0.33],rage:1.15,pack:{n:4,gap:0.5,kinds:['runner','runner','shambler','crawler']}},
   /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
      green＝這些怪種流綠色的血 */
   /* blood＝每次命中噴幾倍的血｜hitSplat＝每次命中在地上留下一小灘血的機率｜wallSplat＝命中時噴到後牆上的機率 */
-  gore:{blood:2.2,hitSplat:0.45,wallSplat:0.2,corpseStay:9,pool:2.3,maxCorpses:14,green:['spitter','bloater','crawler']},
+  gore:{screenZ:0.6,screenN:5,blood:2.2,hitSplat:0.45,wallSplat:0.2,corpseStay:9,pool:2.3,maxCorpses:14,green:['spitter','bloater','crawler']},
   molotov:{start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
   /* 怪物：hp｜spd 每秒前進的 z｜dmg 攻擊扣幾心｜kb 擊退抗性(1 正常)｜hw/h 判定框(造型像素，半寬/高)｜score */
   monsters:{
@@ -72,6 +82,18 @@ HG_DATA.arena={
     core    :{name:'巢母之眼',hp:9999,spd:0,dmg:0,kb:0,hw:40,h:84,score:800,scrap:0,part:true},
     thief   :{name:'竊賊',  hp:14,spd:0.16,dmg:0,kb:0.8,hw:8, h:48,score:60,scrap:4,thief:true},   // 不咬人，專偷槍。行為見下面的 thief
     wrecker :{name:'拆除者',hp:22,spd:0.1, dmg:1,kb:0.6,hw:13,h:56,score:35,scrap:3,wrecker:true,propDmg:16},   // 專拆工事：先去打沙包、砲塔、掩體（每下 propDmg），拆光了才來找你
+    /* 地點特色怪（逃離小鎮的戰鬥地點第 2 級起混進來）。行為在 js/extras.js。
+       oil＝油人：burn 點著後燒幾秒就死、spd 點著後速度倍率（死後留一灘油，油碰到火會燒起來）
+       shield＝防暴盾：hp 盾吸收多少傷害會碎（打斷手也會掉盾；貫穿、火、爆炸不受盾影響）｜ammoDrop＝死後掉子彈
+       ice＝凍屍：t 幾秒後解凍、block 冰殼還在時受到的傷害倍率、spd 解凍後的速度倍率（火可以馬上融掉）
+       pin＝感染的士兵：死後掉一顆拔了插銷的手榴彈，fuse 秒後爆炸（指著它按 E 可以撿走）
+       tanker＝油罐（BOSS）：leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
+    oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:4.5,spd:4.5}},
+    riot    :{name:'防暴警察',hp:20,spd:0.07,dmg:1,kb:0.5,hw:11,h:56,score:35,scrap:3,shield:{hp:16},ammoDrop:true},
+    frozen  :{name:'凍屍',  hp:13,spd:0.035,dmg:1,kb:0.7,hw:9,h:52,score:30,scrap:2,ice:{t:7,block:0.3,spd:6}},
+    soldier :{name:'感染的士兵',hp:15,spd:0.09,dmg:1,kb:1,hw:9,h:54,score:30,scrap:2,pin:{fuse:2.4}},
+    tanker  :{name:'油罐',  hp:230,spd:0.024,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
+              tanker:{leakAt:[0.8,0.6,0.4,0.2],slow:0.88,burn:4,dps:0.04,blowZ:0.8,hurt:2}},
     necro   :{name:'喚屍者',hp:70,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
     nest    :{name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
     boss    :{name:'巨口',  hp:210,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:2.2},
@@ -119,7 +141,7 @@ HG_DATA.arena={
      loot：掉落權重（molotov 汽油彈、ammo 備彈回滿、heal 回 1 心〔受傷時才會出〕、scrap 零件）；dropKinds＝這些怪死掉必掉 */
   bird:{every:[9,15],speed:[150,210],r:13,ratChance:0.4,ratSpeed:[70,110]},   // ratChance＝這次出來的是沿牆腳跑的老鼠（不是烏鴉）的機率
   breaks:{chance:0.5},
-  loot:{molotov:50,grenade:28,flash:30,frost:18,herb:14,turret:9,part:4,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
+  loot:{molotov:50,grenade:28,flash:30,frost:18,herb:14,decoy:12,mine:12,trap:10,turret:9,part:4,ammo:22,heal:12,scrap:16,dropKinds:['brute']},
   /* 不是清光怪的過關條件：怪會無限來（endless），達成目標後剩下的怪會退走。
      survive 撐過 time 秒｜breakout 打爛封住出口的木板｜hunt 殺掉首領（leader：依深度選的怪種與血量倍率） */
   /* pulse＝突圍時怪一陣一陣來：surge 秒湧入、lull 秒空檔（空檔時不出怪，讓你打木板） */
@@ -180,6 +202,7 @@ HG_DATA.arena={
      limb＝腿／手累積多少傷害（血量比例）會瘸／廢｜move＝血量掉到這些比例時撞破牆換到隔壁的方向（守家；腿瘸了就換不了） */
   maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33]},
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
+  tankerWave:{name:'BOSS · 油罐',boss:true,events:[{t:1,at:'door',k:'tanker',n:1,gap:1},{t:14,at:'winR',k:'oilman',n:2,gap:9},{t:30,at:'vent',k:'crawler',n:4,gap:3},{t:44,at:'winR',k:'oilman',n:2,gap:8}]},
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},
   /* 慢節奏規則（「圍困」模式用；任何模式都可以在 aNewRun 的 hooks.rules 套上這份規則）。
      怪少而硬，打哪裡有差：頭＝高傷害｜腳＝變慢，遊蕩者累積到血量的 legBreak 就斷腿（改用爬的，速度 ×crippleSpd）｜手＝打斷牠正要出的那一下，累積到 armBreak 就廢手（之後傷害 ×maimDmg）
@@ -209,6 +232,10 @@ HG_DATA.arena={
         wrecker :{leg:'crawl',legText:'腿斷了 — 只能用爬的',arm:1,armText:'手廢了 — 拆東西只剩一半力氣'},
         brute   :{leg:'limp',legText:'腿瘸了 — 不能衝鋒',arm:1,armText:'手廢了 — 丟不了石塊、傷害減半'},
         necro   :{arm:1,armText:'手廢了 — 施法變慢'},
+        oilman  :{leg:'crawl',legText:'腿斷了 — 只能用爬的'},
+        riot    :{leg:'crawl',legText:'腿斷了 — 只能用爬的',arm:1,armText:'手廢了 — 盾掉了'},
+        frozen  :{leg:'crawl',legText:'腿斷了 — 解凍後也跑不快'},
+        soldier :{leg:'crawl',legText:'腿斷了 — 只能用爬的',arm:1,armText:'手廢了 — 傷害減半'},
       },
       
       poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.4,near:1.8},turret:{torso:0.3}},
@@ -236,17 +263,17 @@ HG_DATA.arena={
     cost:[5,1.6],
     drop:0.25,price:10,sell:4,
     /* 買子彈：[一次買幾發, 幾個零件]。手槍不用買 */
-    ammo:{shotgun:[6,3],smg:[36,3],magnum:[6,4]},   // sell＝多的插件拆掉換幾個零件
+    ammo:{shotgun:[6,3],smg:[36,3],magnum:[6,4],nailgun:[24,3]},   // sell＝多的插件拆掉換幾個零件
     parts:{
       long   :{rare:1,name:'長槍管',slot:'barrel',for:['pistol','smg','magnum'],desc:'傷害 +25%',fx:{dmg:1.25}},
       rifled :{rare:2,name:'穿甲膛線',slot:'barrel',for:['pistol','smg','magnum'],desc:'多貫穿 1 個目標',fx:{pierce:1}},
       choke  :{rare:2,name:'收束器',slot:'barrel',for:['shotgun'],desc:'擴散範圍 -40%、遠距離傷害 ×2',fx:{spread:0.6,far:2}},
       flare  :{rare:2,name:'喇叭口',slot:'barrel',for:['shotgun'],desc:'擴散範圍 +50%、彈丸 +4',fx:{spread:1.5,pellets:4}},
-      ext    :{rare:1,name:'加長彈匣',slot:'mag',for:['pistol','smg','magnum','shotgun'],desc:'彈匣 +50%',fx:{mag:1.5}},
+      ext    :{rare:1,name:'加長彈匣',slot:'mag',for:['nailgun','pistol','smg','magnum','shotgun'],desc:'彈匣 +50%',fx:{mag:1.5}},
       drum   :{rare:3,name:'彈鼓',slot:'mag',for:['smg','shotgun'],desc:'彈匣 ×2、裝填慢 30%',fx:{mag:2,reload:1.3}},
-      quick  :{rare:1,name:'快拆彈匣',slot:'mag',for:['pistol','smg','magnum'],desc:'裝填時間 -40%',fx:{reload:0.6}},
+      quick  :{rare:1,name:'快拆彈匣',slot:'mag',for:['nailgun','pistol','smg','magnum'],desc:'裝填時間 -40%',fx:{reload:0.6}},
       burst  :{rare:3,name:'三連發',slot:'mech',for:['pistol','magnum'],desc:'按一下連射 3 發',fx:{burst:3}},
-      rapid  :{rare:2,name:'輕扳機',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'射速 +30%',fx:{rate:0.77}},
+      rapid  :{rare:2,name:'輕扳機',slot:'mech',for:['nailgun','pistol','smg','shotgun','magnum'],desc:'射速 +30%',fx:{rate:0.77}},
       heavy  :{rare:2,name:'重型復進簧',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'硬直力 +50%、擊退 +50%',fx:{poise:1.5,knock:1.5}},
     }},
   /* 商店（js/shop.js）。每次進貨：三種插件、三種消耗品，依稀有度（rare 1 普通｜2 少見｜3 稀有）加權抽。
@@ -261,6 +288,9 @@ HG_DATA.arena={
       heal   :{name:'包紮',rare:1,price:9,stock:1,desc:'馬上回 2 心'},
       frost  :{name:'冰霜彈',rare:2,price:8,desc:'B：範圍內的怪結冰'},
       herb   :{name:'草藥',rare:2,price:9,desc:'N：回 2 心；倒下時自動吃只回 1 心'},
+      decoy  :{name:'誘餌',rare:1,price:5,desc:'X：響 7 秒，怪都圍過去'},
+      mine   :{name:'絆線地雷',rare:2,price:7,desc:'Y：第一隻踩到的引爆'},
+      trap   :{name:'捕獸夾',rare:1,price:5,desc:'U：夾住一隻怪 5 秒並弄瘸牠'},
       turret :{name:'攜帶式砲塔',rare:3,price:16,stock:1,desc:'C：放在地上自己開火'},
     }},
   /* 波與波之間三選一 */
@@ -268,6 +298,7 @@ HG_DATA.arena={
     shotgun:{name:'散彈槍',desc:'貼臉一群怪時最強：範圍傷害，越近越痛，把怪轟飛。',weapon:'shotgun'},
     smg    :{name:'衝鋒槍',desc:'高射速、每發緩速。對付成群的快怪。',weapon:'smg'},
     magnum :{name:'麥格農',desc:'高傷害、貫穿排成一線的所有怪。',weapon:'magnum'},
+    nailgun:{name:'釘槍',desc:'傷害低，但把打中的怪釘在原地。',weapon:'nailgun'},
     heal   :{name:'急救包',desc:'回復 3 心。'},
     ammo   :{name:'彈藥箱',desc:'所有武器備彈回滿。'},
     mag    :{name:'擴充彈匣',desc:'所有武器彈匣 +25%。'},

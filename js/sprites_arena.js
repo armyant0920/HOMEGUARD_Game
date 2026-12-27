@@ -1093,6 +1093,164 @@ const ASPR = {};
   };
   FACE.wrecker = FACE.brute;
   KIT.wrecker = { armY: 20, lift: 2.4, sway: 2.6 };
+  /* ---------- 地點特色怪（v63）：用遊蕩者／膨脹者的身體，換輪廓上的特徵 ---------- */
+  const repal = (base, map) => {
+    const p = PAL[base].slice(),
+      h = PX.hexs(Object.values(map));
+    Object.keys(map).forEach((k, i) => (p[k] = h[i]));
+    return p;
+  };
+  /* 防暴警察：頭盔與面罩、防彈背心。手上的盾是戰鬥時另外畫的（盾掉了就沒有） */
+  PAL.riot = repal('shambler', { 5: '#141c34', 6: '#22386a', 7: '#3a5a9a', 13: '#1a1e2a', 14: '#3a4458', 15: '#8ab8e8' });
+  SP.riot = Object.assign({}, SP.shambler, {
+    shW: 10,
+    chest: 8.6,
+    belly: 7,
+    hunch: 1.5,
+    torsoFx(b, cx, cy) {
+      rectf(b, cx - 8, cy + 1, 16, 13, 5); // 背心
+      rectf(b, cx - 7, cy + 2, 14, 11, 6);
+      rectf(b, cx - 6, cy + 5, 12, 3, 9); // 胸口的白色字條
+      for (let k = 0; k < 4; k++) set(b, cx - 5 + k * 3, cy + 6, 5);
+      rectf(b, cx - 8, cy + 14, 16, 2, 13); // 腰帶
+      wound(b, cx + 4, cy + 11, 2, 2.4, 1);
+    },
+  });
+  FACE.riot = function (b, x, y, S, P) {
+    rectf(b, x - 8, y - 9, 16, 8, 13); // 頭盔
+    rectf(b, x - 7, y - 8, 14, 6, 14);
+    rectf(b, x - 7, y - 2, 14, 5, 13); // 面罩（裂了一半）
+    rectf(b, x - 6, y - 1, 8, 3, 15);
+    eye(b, x + 3.6, y + 0.4, 1.3);
+    line(b, x + 1, y - 2, x + 6, y + 3, 1);
+    mouth(b, x, y + 5, 3.2, P.jaw || 0, S);
+  };
+  KIT.riot = { armY: 16, lift: 2.2, sway: 1.4 };
+  /* 感染的士兵：鋼盔、迷彩服，胸前掛著一排手榴彈 */
+  PAL.soldier = repal('shambler', { 5: '#2a3420', 6: '#4a5a34', 7: '#6a7a48', 13: '#1c2416', 14: '#3a4a2a', 15: '#5c6e40' });
+  SP.soldier = Object.assign({}, SP.shambler, {
+    torsoFx(b, cx, cy) {
+      rectf(b, cx - 7, cy + 1, 14, 14, 5);
+      rectf(b, cx - 6, cy + 2, 12, 12, 6);
+      rectf(b, cx - 6, cy + 4, 4, 3, 7); // 迷彩色塊
+      rectf(b, cx + 1, cy + 9, 4, 3, 7);
+      line(b, cx - 6, cy + 2, cx + 6, cy + 13, 13); // 斜背帶
+      for (let k = 0; k < 3; k++) {
+        ell(b, cx - 4 + k * 4, cy + 8, 1.8, 2.2, 1); // 手榴彈
+        ell(b, cx - 4 + k * 4, cy + 8, 1.1, 1.5, 14);
+        set(b, cx - 4 + k * 4, cy + 5, 10);
+      }
+      wound(b, cx - 3, cy + 13, 2, 2, 1);
+    },
+  });
+  FACE.soldier = function (b, x, y, S, P) {
+    FACE.shambler(b, x, y + 1, S, P);
+    ell(b, x, y - 6, 9, 4.6, 1); // 鋼盔
+    ell(b, x, y - 6.4, 8, 3.8, 14);
+    rectf(b, x - 9, y - 4, 18, 2, 13);
+    line(b, x - 6, y - 2, x - 5, y + 5, 13); // 鬆掉的頤帶
+  };
+  KIT.soldier = { armY: 16, lift: 3, sway: 2 };
+  /* 凍屍：全身發青、結著霜，肩上和頭上長著冰柱 */
+  PAL.frozen = repal('shambler', { 2: '#4a6a80', 3: '#7aa2b8', 4: '#c2e2f0', 13: '#5a8aa8', 14: '#9ad0ee', 15: '#ffffff' });
+  SP.frozen = Object.assign({}, SP.shambler, {
+    hunch: 4,
+    torsoFx(b, cx, cy) {
+      for (const [dx, h] of [
+        [-8, 6],
+        [-5, 4],
+        [6, 7],
+        [9, 4],
+      ])
+        tri(b, cx + dx - 1.5, cy + 1, cx + dx + 1.5, cy + 1, cx + dx, cy - h, 15); // 肩上的冰柱
+      for (let k = 0; k < 5; k++) set(b, cx - 5 + k * 2.4, cy + 5 + (k % 2) * 4, 15); // 霜
+      line(b, cx - 4, cy + 10, cx + 3, cy + 15, 14);
+      wound(b, cx + 2, cy + 8, 2.2, 2.6, 1);
+    },
+  });
+  FACE.frozen = function (b, x, y, S, P) {
+    FACE.shambler(b, x, y, S, P);
+    tri(b, x - 4, y - 7, x - 1, y - 7, x - 2.5, y - 13, 15);
+    tri(b, x + 1, y - 7, x + 4, y - 7, x + 3, y - 11, 14);
+    line(b, x - 2, y + 6, x - 2, y + 10, 15); // 下巴的冰
+  };
+  KIT.frozen = { armY: 16, lift: 1.2, sway: 0.8 };
+  /* 油人：膨脹者的身體，全身裹著發亮的黑油，一直往下滴 */
+  PAL.oilman = repal('bloater', { 2: '#0e0e16', 3: '#22222e', 4: '#4a4a66', 13: '#16161e', 14: '#3a3a50', 15: '#8a7ad0' });
+  SP.oilman = Object.assign({}, SP.bloater, {
+    leg: 13,
+    torso: 24,
+    belly: 13,
+    chest: 11,
+    head: 6,
+    torsoFx(b, cx, cy) {
+      for (const [dx, dy, r] of [
+        [-6, 6, 2.6],
+        [5, 12, 3],
+        [-2, 18, 2.2],
+      ])
+        ell(b, cx + dx, cy + dy, r, r * 0.5, 15); // 油光
+      for (const [dx, n] of [
+        [-9, 5],
+        [-3, 3],
+        [4, 6],
+        [9, 4],
+      ])
+        drip(b, cx + dx, cy + 20, n, 3);
+    },
+  });
+  FACE.oilman = function (b, x, y, S, P) {
+    eye(b, x - 2, y - 0.6, 1.2);
+    eye(b, x + 2.2, y - 1, 1.2);
+    mouth(b, x, y + 2.6, 2.6, P.jaw || 0, S);
+    drip(b, x - 3, y + 3, 3, 3);
+  };
+  KIT.oilman = { armY: 16, lift: 2, sway: 2.6 };
+  /* 油罐（BOSS）：一隻巨大的油人，肚子上嵌著四個生鏽的閥門 */
+  PAL.tanker = repal('bloater', {
+    2: '#121018',
+    3: '#2a2630',
+    4: '#544c60',
+    5: '#5a2a16',
+    6: '#8a4420',
+    7: '#c87a30',
+    13: '#1a1820',
+    14: '#44404e',
+    15: '#8a7ad0',
+  });
+  SP.tanker = Object.assign({}, SP.bloater, {
+    leg: 20,
+    torso: 58,
+    hipW: 13,
+    stance: 17,
+    shW: 24,
+    chest: 27,
+    belly: 36,
+    legR: 7,
+    armR: 5,
+    hand: 5,
+    head: 9,
+    torsoFx(b, cx, cy) {
+      for (const [dx, dy] of [
+        [-17, 18],
+        [15, 14],
+        [-10, 40],
+        [18, 38],
+      ]) {
+        ell(b, cx + dx, cy + dy, 6, 6, 1); // 閥門
+        ell(b, cx + dx, cy + dy, 5, 5, 6);
+        ell(b, cx + dx, cy + dy, 2.4, 2.4, 7);
+        line(b, cx + dx - 5, cy + dy, cx + dx + 5, cy + dy, 5);
+        line(b, cx + dx, cy + dy - 5, cx + dx, cy + dy + 5, 5);
+        drip(b, cx + dx, cy + dy + 6, 5, 3);
+      }
+      rectf(b, cx - 30, cy + 27, 60, 3, 5); // 箍著肚子的鐵條
+      for (let k = 0; k < 6; k++) set(b, cx - 26 + k * 10, cy + 28, 7);
+      ell(b, cx - 4, cy + 10, 9, 3, 15);
+    },
+  });
+  FACE.tanker = FACE.oilman;
+  KIT.tanker = { armY: 34, lift: 1.6, sway: 1.8 };
   /* 喚屍者：又高又瘦，披著破布，手指很長；眼睛和胸口發綠光 */
   PAL.necro = PX.hexs([
     null,
@@ -1658,6 +1816,9 @@ const ASPR = {};
     ASPR.wrecker = buildHumanoid('wrecker', 96, 84);
     ASPR.thief = buildHumanoid('thief', 76, 84);
     ASPR.necro = buildHumanoid('necro', 76, 96);
+    for (const k of ['riot', 'soldier', 'frozen']) ASPR[k] = buildHumanoid(k, 76, 84);
+    ASPR.oilman = buildHumanoid('oilman', 84, 84);
+    ASPR.tanker = buildHumanoid('tanker', 170, 150);
     for (const id in SURVIVOR_LOOKS) ASPR[id] = buildHumanoid(id, 76, 84);
     buildHive();
     buildProps();

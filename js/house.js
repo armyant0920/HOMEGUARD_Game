@@ -195,7 +195,7 @@ function houseStart() {
   };
   A.scrap = AR_H.startScrap;
   HS.carry = ['pistol', 'shotgun', 'smg']; // 四把槍一開始都有，每晚帶三把（白天上方選）
-  A.arsenal = AR.weaponOrder.slice();
+  A.arsenal = AR.weaponOrder.filter(k => !AR.weapons[k].extra);
   A.owned = HS.carry.slice();
   HS.night = 0; // 先到白天的畫面選同伴，按「入夜」才是第一夜
   houseDay();
@@ -319,6 +319,8 @@ function houseNight() {
   HS.dawn = false;
   HS.spawnT = 3;
   HS.bossDone = false;
+  A.twist = HS.weather === 'fog' ? 'fog' : HS.weather === 'moon' ? 'frenzy' : null; // 白天預報的天氣
+  A.rain = HS.weather === 'rain';
   HS.ceilAt =
     HS.night >= AR_H.ceiling.from && Math.random() < AR_H.ceiling.chance ? rand(AR_H.ceiling.at[0], AR_H.ceiling.at[1]) : 0;
   aReturnStolen(); // 昨晚被搶走沒拿回來的槍
@@ -1256,6 +1258,13 @@ function houseHUD() {
 /* ================= 白天 ================= */
 function houseDay() {
   state = 'hday';
+  {
+    // 今晚的天氣：白天就知道，可以照著準備（BOSS 夜與停電夜沒有）
+    const WX = AR_H.weather,
+      N2 = AR_H.nights[HS.night];
+    HS.weather =
+      HS.night >= WX.from && N2 && !N2.boss && !N2.dark && Math.random() < WX.chance ? aPick(Object.keys(WX.kinds)) : null;
+  }
   HS.ap = HS.night ? AR_H.day.apBase + hAlive() : 0; // 活著的倖存者越多，白天能做的事越多；第一夜之前只是選同伴
   HS.sel = { room: HS.cur, ent: null };
   const pool = ['crit', 'molotov'].concat(
@@ -1303,25 +1312,27 @@ function houseDayButtons() {
   const add = (x, y, w, label, sub, on, act, extra) =>
     bs.push(Object.assign({ x, y, w, h: 40, label, sub, on, act }, extra || {}));
   // 今晚帶哪三把槍
-  AR.weaponOrder.forEach((k, i) => {
-    const inC = A.owned.indexOf(k) >= 0,
-      s = A.ws[k];
-    bs.push({
-      x: 470 + i * 106,
-      y: 44,
-      w: 102,
-      h: 24,
-      small: true,
-      hot: inC,
-      on: true,
-      label: (inC ? '✓' : '　') + aWbase(k).name + ' ' + (s.reserve < 0 ? '∞' : s.mag + s.reserve),
-      tip: '今晚帶不帶' + aWbase(k).name + '（最多三把；數字是剩下的子彈）',
-      act: () => {
-        if (aCarryToggle(k)) sfx.toggle();
-        else sfx.empty();
-      },
+  AR.weaponOrder
+    .filter(k => A.arsenal.indexOf(k) >= 0)
+    .forEach((k, i) => {
+      const inC = A.owned.indexOf(k) >= 0,
+        s = A.ws[k];
+      bs.push({
+        x: 470 + i * 106,
+        y: 44,
+        w: 102,
+        h: 24,
+        small: true,
+        hot: inC,
+        on: true,
+        label: (inC ? '✓' : '　') + aWbase(k).name + ' ' + (s.reserve < 0 ? '∞' : s.mag + s.reserve),
+        tip: '今晚帶不帶' + aWbase(k).name + '（最多三把；數字是剩下的子彈）',
+        act: () => {
+          if (aCarryToggle(k)) sfx.toggle();
+          else sfx.empty();
+        },
+      });
     });
-  });
   const need = hEnts().some(e => e.open || e.hp < e.maxHp);
   add(24, 96, 256, '修補全部入口', '1 行動', ap && need, () => {
     HS.ap--;
@@ -1641,6 +1652,9 @@ function houseDrawDay() {
       ? '清完這一夜的怪之後，BOSS「巢母」才登場：觸手打每一個入口，破口越多、越暗，牠長得越快。'
       : N.boss
         ? 'BOSS「巨口」會在你當時面對的方向現身。'
+        : '') +
+      (HS.weather
+        ? '天氣預報「' + AR_H.weather.kinds[HS.weather].name + '」：' + AR_H.weather.kinds[HS.weather].desc + '。'
         : '') +
       (N.dark ? '停電夜：開場有一段時間全屋沒電（燈、砲塔、設備都停），只有電工所在的方向有電。' : '') +
       '夜晚 ' +

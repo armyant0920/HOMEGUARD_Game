@@ -1,0 +1,395 @@
+'use strict';
+/* 擴充內容（v63）：地點特色怪、油與火、掉在地上的手榴彈、三種放在地上的道具、血腥演出、BOSS 階段。
+   這個檔只放「新東西自己的行為」；戰鬥核心（js/arena.js）在幾個固定的時機呼叫這裡的 x 開頭函式：
+     xPre 每隻怪每幀｜xMoved 怪走完這一步之後｜xHitMul 怪被打到時的傷害倍率｜xKill 怪死的時候｜xLimbOff 部位被打壞
+     xUpdate 每幀｜xUse 用道具｜xDrawFloor 畫地上的東西｜xDrawTop 畫在怪身上與畫面最上層
+   數值在 data/arena.js：monsters 裡各怪自己的欄位（oil、ice、pin、tanker、shield），以及 decoy、mine、trap、phases。 */
+const X_FIRE = ['molotov', 'barrel', 'lamp', 'fire', 'tanker']; // 這些來源的傷害算「火」
+const X_NAME = { decoy: '誘餌', mine: '絆線地雷', trap: '捕獸夾' };
+const xBig = m => m.kind === 'boss' || m.kind === 'brute' || !!m.M.tanker || !!m.M.nest;
+const xNear = (a, b, ru, rz) => Math.abs(a.u - b.u) <= ru && Math.abs(a.z - b.z) <= rz;
+/* 有盾（菁英的持盾，或防暴警察還拿著盾） */
+const aShielded = m => m.elite === 'shield' || (!!m.M.shield && !m.noShield && !m.maimed);
+
+/* ---------- 怪 ---------- */
+function xIgnite(m) {
+  const O = m.M.oil || m.M.tanker;
+  if (m.ablaze > 0) return void (m.M.tanker && (m.ablaze = O.burn)); // 油罐：火一直在就一直燒
+  m.ablaze = O.burn;
+  if (m.M.oil) {
+    m.spd0 *= O.spd; // 油人：變成一顆衝過來的火球
+    if (m.st === 'hurt') m.st = 'walk';
+  }
+  const q = aPos(m);
+  aText(q.x, q.y - m.M.h * q.s - 14, m.M.tanker ? '燒起來了！' : '點著了 — 牠衝過來了！', '#ffb040', true);
+  sfx.boom();
+}
+/* 被打到時的傷害倍率（回傳 0＝這一下完全沒用） */
+function xHitMul(m, o) {
+  const fire = X_FIRE.indexOf(o.w) >= 0;
+  if ((m.M.oil || m.M.tanker) && fire) {
+    xIgnite(m);
+    return m.M.oil ? 0 : 1; // 油人點著之後只會自己燒完
+  }
+  if (m.ice > 0) {
+    if (fire) {
+      m.ice = 0.01; // 火：馬上解凍
+      return 1;
+    }
+    if (Math.random() < 0.3) aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, '冰殼：傷害大減（火可以融掉）', '#9ad8ff');
+    return m.M.ice.block;
+  }
+  if (m.M.shield && aShielded(m) && !o.raw && m.st !== 'attack' && m.st !== 'hurt') {
+    m.shieldDmg = (m.shieldDmg || 0) + (o.dmg0 || 1);
+    if (m.shieldDmg >= m.M.shield.hp) {
+      m.noShield = true;
+      const q = aPos(m);
+      aDebris(q.x, q.y - m.M.h * q.s * 0.5, 14, q.y, ['#4a6a94', '#8ab8e8', '#22386a']);
+      aText(q.x, q.y - m.M.h * q.s - 12, '盾碎了！', '#7fe0c0', true);
+      sfx.clang();
+    }
+  }
+  return 1;
+}
+/* 每隻活著的怪每幀 */
+function xPre(m, dt) {
+  if (m.ice > 0) {
+    m.ice -= dt;
+    if (m.ice <= 0) {
+      m.spd0 *= m.M.ice.spd; // 解凍：變得和衝刺者一樣快
+      const q = aPos(m);
+      aDebris(q.x, q.y - m.M.h * q.s * 0.5, 16, q.y, ['#bfe8ff', '#7ac0e8', '#ffffff']);
+      aText(q.x, q.y - m.M.h * q.s - 12, '解凍了！', '#9ad8ff', true);
+    }
+  }
+  if (m.ablaze > 0) {
+    const O = m.M.oil || m.M.tanker;
+    m.ablaze -= dt;
+    m.hp -= m.maxHp * (m.M.oil ? 1 / O.burn : O.dps) * dt;
+    for (const o of A.oils) if (xNear(o, m, 0.2, 0.1)) o.lit = true; // 踩過的油也點著
+    if (m.hp <= 0) aKill(m, { w: 'fire' });
+  }
+  if (m.M.tanker && m.st !== 'dead') {
+    const T = m.M.tanker;
+    m.leak = m.leak || 0;
+    if (m.leak < T.leakAt.length && m.hp <= m.maxHp * T.leakAt[m.leak]) {
+      m.leak++;
+      m.spd0 *= T.slow;
+      A.oils.push({ u: m.u, z: m.z, t: AR.oilLife });
+      const q = aPos(m);
+      aText(q.x, q.y - m.M.h * q.s - 12, '閥門爆開 — 漏油了（點火！）', '#ffd24a', true);
+      A.shake = Math.max(A.shake, 0.6);
+    }
+    if (m.z >= T.blowZ) {
+      aPlayerHurt(T.hurt, 'tanker'); // 走到你面前：整個炸開
+      aKill(m, { w: 'tanker', gib: true });
+    }
+  }
+}
+/* 怪走完這一步之後：被夾住／釘住的不能前進；誘餌把還沒走過它的怪留在它旁邊 */
+function xMoved(m, z0, u0, dt) {
+  if (m.rootT > 0) {
+    m.rootT -= dt;
+    m.z = Math.min(m.z, z0);
+    m.u = u0;
+    return;
+  }
+  const d = A.gadgets.find(g => g.k === 'decoy');
+  if (
+    !d ||
+    xBig(m) ||
+    m.M.thief ||
+    m.M.necro ||
+    z0 > d.z + 0.02 ||
+    ['enter', 'leap', 'drop', 'cfall', 'ceil', 'wallup', 'flee', 'retreat'].indexOf(m.st) >= 0
+  )
+    return;
+  m.leapt = true; // 被吸引住了：不會撲人
+  m.tu = clamp(d.u + ((m.id % 5) - 2) * 0.06, -0.95, 0.95);
+  m.z = Math.min(m.z, d.z);
+}
+function xKill(m, o, p) {
+  o = o || {};
+  if (m.M.oil) A.oils.push({ u: m.u, z: m.z, t: AR.oilLife, lit: m.ablaze > 0 });
+  if (m.M.ammoDrop) aText(p.x, p.y - m.M.h * p.s - 22, aGiveAmmo() || '子彈都是滿的', '#9cff7a', true);
+  if (m.M.pin) {
+    A.drops.push({ u: m.u, z: Math.min(m.z, 0.86), t: m.M.pin.fuse, t0: m.M.pin.fuse });
+    aText(p.x, p.y - m.M.h * p.s - 22, '手榴彈掉了！指著它按 E 撿走', '#ff8070', true);
+  }
+  // 血腥演出
+  const G = AR.gore,
+    green = G.green.indexOf(m.kind) >= 0;
+  if (o.w === 'magnum' && o.crit && !m.M.part) {
+    aDecalSplat(p.x, p.y, 30 * p.s, green, true); // 麥格農爆頭：後牆一大片
+    aBlood(p.x, p.y - m.M.h * p.s * 0.9, 26, p.y, 2);
+    xChunk(m, 'head', p.x, p.y - m.M.h * p.s * 0.92);
+  }
+  if (m.gib && m.z > G.screenZ && !m.M.part)
+    for (let i = 0; i < G.screenN; i++)
+      A.screenBlood.push({ x: rand(20, 460), y: rand(10, 150), r: rand(5, 16), t: 0, life: rand(2.5, 4.5), green });
+}
+/* 一塊飛出去的肢體：幾顆黏在一起的大顆粒，落地後留著 */
+function xChunk(m, zone, hx, hy) {
+  const fy = aProj(m.u, m.z).y,
+    s = aProj(m.u, m.z).s,
+    vx = rand(-110, 110),
+    vy = rand(-230, -130),
+    n = zone === 'head' ? 2 : 4,
+    dx = zone === 'head' ? 0 : rand(-1, 1),
+    cols = zone === 'head' ? ['#cfc4b4', '#8a2010'] : ['#a89c8c', '#cfc4b4', '#a89c8c', '#8a2010'];
+  for (let i = 0; i < n; i++)
+    A.parts.push({
+      x: hx + dx * i * 3 * s,
+      y: hy - (zone === 'head' ? 0 : i * 3 * s),
+      vx,
+      vy,
+      g: 430,
+      floorY: fy + rand(-2, 4),
+      life: 9,
+      t: 0,
+      c: cols[i],
+      s: Math.max(2, Math.round((zone === 'head' ? 5 : 3) * s)),
+    });
+  for (let i = 0; i < 10; i++)
+    A.parts.push({
+      x: hx,
+      y: hy,
+      vx: vx * rand(0.3, 1),
+      vy: vy * rand(0.3, 1),
+      g: 430,
+      floorY: fy,
+      life: 0.9,
+      t: 0,
+      c: '#b01020',
+      s: 1,
+    });
+}
+function xLimbOff(m, zone, hx, hy) {
+  if (zone === 'arm' && m.M.shield && !m.noShield) aText(hx, hy - 26, '盾掉了！', '#7fe0c0', true);
+  xChunk(m, zone, hx, hy);
+}
+
+/* ---------- 道具：誘餌、絆線地雷、捕獸夾 ---------- */
+function xUse(k) {
+  if (!X_NAME[k]) return false;
+  if (A[k] <= 0 || A.phase !== 'wave') return true;
+  const g = aThrowAt();
+  A[k]--;
+  A.gadgets.push({ k, u: clamp(g.u, -0.95, 0.95), z: clamp(g.z, 0.12, 0.84), t: k === 'decoy' ? AR.decoy.t : 0, age: 0 });
+  sfx.build();
+  TL.ev('throw', { k, u: +g.u.toFixed(2), z: +g.z.toFixed(2) });
+  return true;
+}
+function xGadgets(dt) {
+  for (let i = A.gadgets.length - 1; i >= 0; i--) {
+    const g = A.gadgets[i];
+    g.age += dt;
+    if (g.k === 'decoy') {
+      g.t -= dt;
+      if (g.t <= 0) A.gadgets.splice(i, 1);
+      continue;
+    }
+    if (g.age < AR.mine.arm) continue;
+    const m = aAlive().find(x => !x.M.part && !x.away && x.st !== 'ceil' && x.st !== 'enter' && xNear(x, g, 0.11, 0.045));
+    if (!m) continue;
+    A.gadgets.splice(i, 1);
+    if (g.k === 'mine') aBoomAt(g.u, g.z, AR.mine.boom, 'mine', null);
+    else {
+      const q = aPos(m),
+        big = xBig(m);
+      m.rootT = AR.trap.hold * (big ? AR.trap.bigMul : 1);
+      aHit(m, AR.trap.dmg * aThrowMul(), { w: 'trap', zone: 'leg', raw: true, stun: 0.5 });
+      if (m.st !== 'dead' && !big && !m.crippled)
+        ((m.crippled = true), (m.noCrawl = true), (m.spd0 *= AR.trap.limp), (m.leapt = true), (m.charged = true));
+      aText(q.x, q.y - m.M.h * q.s - 12, '夾住了！', '#7fe0c0', true);
+      sfx.clang();
+    }
+  }
+}
+
+/* ---------- 每幀 ---------- */
+function xUpdate(dt) {
+  xGadgets(dt);
+  // 地上的油：碰到火就燒起來（火會沿著相鄰的油一路燒過去）
+  for (let i = A.oils.length - 1; i >= 0; i--) {
+    const o = A.oils[i];
+    o.t -= dt;
+    if (!o.lit && A.fires.some(f => !f.acid && xNear(f, o, 0.3, 0.15))) o.lit = true;
+    if (o.lit) A.fires.push({ u: o.u, z: o.z, t: AR.oilFire });
+    if (o.lit || o.t <= 0) A.oils.splice(i, 1);
+  }
+  // 掉在地上、插銷已經拔掉的手榴彈
+  const mo = aMouse();
+  for (let i = A.drops.length - 1; i >= 0; i--) {
+    const d = A.drops[i],
+      p = aProj(d.u, d.z);
+    d.t -= dt;
+    if (A.useKey && Math.hypot(mo.x - p.x, mo.y - (p.y - 4)) < 16) {
+      A.drops.splice(i, 1);
+      A.grenade = Math.min(AR.grenade.max, A.grenade + 1);
+      aText(p.x, p.y - 16, '撿到手榴彈 +1', '#9cff7a', true);
+      sfx.pickup();
+    } else if (d.t <= 0) {
+      A.drops.splice(i, 1);
+      aBoomAt(d.u, d.z, AR.grenade.boom, 'soldier', null);
+    }
+  }
+  for (let i = A.screenBlood.length - 1; i >= 0; i--)
+    if ((A.screenBlood[i].t += dt) >= A.screenBlood[i].life) A.screenBlood.splice(i, 1);
+  xPhases();
+}
+/* BOSS 階段：血掉到某個比例時發狂——叫來一批怪、自己變快 */
+function xPhases() {
+  const P = AR.phases,
+    go = (who, name) => {
+      A.banner = name + '發狂了！';
+      A.bannerSub = '一批怪衝進來了';
+      A.bannerT = 1.8;
+      A.shake = Math.max(A.shake, 1.2);
+      sfx.scream();
+      for (let i = 0; i < P.pack.n; i++)
+        A.queue.push({ t: A.waveT + 0.6 + i * P.pack.gap, at: aPick(['door', 'winL', 'winR']), k: aPick(P.pack.kinds) });
+      A.queue.sort((a, b) => a.t - b.t);
+      TL.ev('phase', { k: who });
+    };
+  for (const m of A.mons) {
+    if (m.st === 'dead' || !(m.kind === 'boss' || m.M.nest || m.M.tanker)) continue;
+    m.ph = m.ph || 0;
+    if (m.ph < P.at.length && m.hp <= m.maxHp * P.at[m.ph]) {
+      m.ph++;
+      if (m.spd0) m.spd0 *= P.rage;
+      go(m.kind, m.M.name);
+    }
+  }
+  const h = A.hive;
+  if (h && h.hp > 0 && !h.manual) {
+    h.ph = h.ph || 0;
+    if (h.ph < P.at.length && h.hp <= h.maxHp * P.at[h.ph]) (h.ph++, go('hive', '巢母'));
+  }
+}
+
+/* ---------- 畫 ---------- */
+function xDrawFloor() {
+  for (const o of A.oils) {
+    const p = aProj(o.u, o.z),
+      w = 30 * p.s + 8;
+    ax.fillStyle = 'rgba(8,8,14,0.85)';
+    ax.beginPath();
+    ax.ellipse(p.x, p.y, w, w * 0.22, 0, 0, 6.28);
+    ax.fill();
+    ax.fillStyle = 'rgba(120,90,200,0.35)'; // 油光
+    ax.beginPath();
+    ax.ellipse(p.x - w * 0.25, p.y - 1, w * 0.4, w * 0.06, 0, 0, 6.28);
+    ax.fill();
+    ar(ax, p.x + w * 0.3, p.y, 3, 1, '#5ad0c0');
+  }
+  for (const g of A.gadgets) {
+    const p = aProj(g.u, g.z),
+      s = Math.max(1, p.s);
+    if (g.k === 'decoy') {
+      const ring = Math.sin(A.t * 30) > 0;
+      ar(ax, p.x - 4 * s, p.y - 9 * s, 8 * s, 9 * s, '#0b0a10');
+      ar(ax, p.x - 3 * s, p.y - 8 * s, 6 * s, 7 * s, '#c83a2a');
+      ar(ax, p.x - 2 * s, p.y - 7 * s, 4 * s, 4 * s, '#f0f0e0');
+      ar(ax, p.x - 3 * s + (ring ? -1 : 1), p.y - 11 * s, 2 * s, 2 * s, '#d8b050');
+      ar(ax, p.x + 1 * s + (ring ? 1 : -1), p.y - 11 * s, 2 * s, 2 * s, '#d8b050');
+      ax.strokeStyle = 'rgba(255,220,90,' + (0.5 - ((A.t * 2) % 1) * 0.5) + ')';
+      ax.lineWidth = 1;
+      ax.beginPath();
+      ax.ellipse(p.x, p.y - 4 * s, 10 + ((A.t * 2) % 1) * 30 * s, 4 + ((A.t * 2) % 1) * 10 * s, 0, 0, 6.28);
+      ax.stroke();
+    } else if (g.k === 'mine') {
+      ar(ax, p.x - 5 * s, p.y - 3 * s, 10 * s, 3 * s, '#0b0a10');
+      ar(ax, p.x - 4 * s, p.y - 2 * s, 8 * s, 2 * s, '#4a5a34');
+      if (g.age >= AR.mine.arm && Math.sin(A.t * 8) > 0) ar(ax, p.x - 1, p.y - 4 * s, 2, 2, '#ff3030');
+      ar(ax, p.x - 14 * s, p.y - 1, 28 * s, 1, 'rgba(255,80,60,0.5)'); // 絆線
+    } else {
+      ar(ax, p.x - 7 * s, p.y - 2 * s, 14 * s, 2 * s, '#0b0a10');
+      for (let i = 0; i < 5; i++) ar(ax, p.x - 6 * s + i * 3 * s, p.y - 4 * s, 1 * s, 3 * s, '#a8aec0'); // 鋸齒
+      ar(ax, p.x - 6 * s, p.y - 1 * s, 12 * s, 1 * s, '#6a7084');
+    }
+  }
+  for (const d of A.drops) {
+    const p = aProj(d.u, d.z),
+      k = 1 - d.t / d.t0;
+    ar(ax, p.x - 3, p.y - 6, 6, 6, '#0b0a10');
+    ar(ax, p.x - 2, p.y - 5, 4, 4, '#4a6a34');
+    if (Math.sin(k * k * 50) > 0) ar(ax, p.x - 1, p.y - 8, 2, 2, '#ff3030');
+    ax.strokeStyle = 'rgba(255,60,40,' + (0.3 + k * 0.5) + ')';
+    ax.lineWidth = 1;
+    ax.beginPath();
+    ax.ellipse(
+      p.x,
+      p.y,
+      AR.grenade.boom.ru * aThrowR(d.z) * lerp(150, 214, d.z),
+      AR.grenade.boom.rz * aThrowR(d.z) * 50,
+      0,
+      0,
+      6.28,
+    );
+    ax.stroke();
+    ax.fillStyle = '#fff';
+    ax.font = '8px monospace';
+    ax.textAlign = 'center';
+    ax.fillText('E', p.x, p.y - 12);
+  }
+}
+/* 畫在怪身上的狀態（著火、冰殼、被夾住、防暴盾）與濺到畫面上的血 */
+function xDrawTop() {
+  for (const m of A.mons) {
+    if (m.st === 'dead' || m.away) continue;
+    const q = aPos(m),
+      s = q.s,
+      hh = m.M.h * s,
+      hw = m.M.hw * s;
+    if (m.M.shield && aShielded(m) && m.st !== 'attack') {
+      const bw = hw * 1.7,
+        by = q.y - hh * 0.8;
+      ar(ax, q.x - bw / 2 - 1, by - 1, bw + 2, hh * 0.6 + 2, '#0b0a10');
+      ar(ax, q.x - bw / 2, by, bw, hh * 0.6, '#1c2c50');
+      ar(ax, q.x - bw / 2, by, bw, Math.max(1, 2 * s), '#5a7ab8');
+      ar(ax, q.x - bw * 0.3, by + hh * 0.08, bw * 0.6, hh * 0.1, '#8ab8e8'); // 觀察窗
+      ar(ax, q.x - bw * 0.35, by + hh * 0.3, bw * 0.7, Math.max(1, 2 * s), '#e8e8e8');
+    }
+    if (m.ice > 0) {
+      ax.fillStyle = 'rgba(150,215,255,0.38)';
+      ax.fillRect(q.x - hw - 2, q.y - hh - 2, hw * 2 + 4, hh + 3);
+      for (let i = 0; i < 5; i++)
+        ar(
+          ax,
+          q.x - hw + ((i * 37 + m.id * 11) % (hw * 2 + 1)),
+          q.y - ((i * 53 + m.id * 7) % (hh | 1)),
+          1,
+          Math.max(2, 4 * s),
+          '#ffffff',
+        );
+    }
+    if (m.ablaze > 0)
+      for (let i = 0; i < 9; i++) {
+        const fx = q.x - hw + ((i + 0.5) * hw * 2) / 9,
+          fy = q.y - hh * (0.15 + ((i * 0.37) % 0.8)),
+          h = (8 + Math.sin(A.t * 15 + i * 2) * 5) * s;
+        ar(ax, fx - 1, fy - h, Math.max(2, 3 * s), h, '#ff6a1e');
+        ar(ax, fx, fy - h * 0.6, Math.max(1, 2 * s), h * 0.6, '#ffd85a');
+      }
+    if (m.rootT > 0) {
+      ar(ax, q.x - hw, q.y - 3 * s, hw * 2, Math.max(1, 2 * s), '#a8aec0');
+      for (let i = 0; i < 4; i++) ar(ax, q.x - hw + (i * hw * 2) / 3 - 1, q.y - 6 * s, Math.max(1, s), 4 * s, '#d8dce8');
+    }
+  }
+  for (const b of A.screenBlood) {
+    const k = b.t / b.life,
+      y = b.y + k * k * 60; // 慢慢往下滑
+    ax.globalAlpha = clamp((1 - k) * 1.4, 0, 0.8);
+    ax.fillStyle = b.green ? '#3a7a1e' : '#7a0c14';
+    ax.beginPath();
+    ax.ellipse(b.x, y, b.r, b.r * 1.15, 0, 0, 6.28);
+    ax.fill();
+    ax.fillRect(b.x - b.r * 0.25, y, b.r * 0.5, b.r * (1 + k * 3));
+    ax.fillStyle = b.green ? '#1e4a12' : '#4a060c';
+    ax.beginPath();
+    ax.ellipse(b.x + b.r * 0.2, y + b.r * 0.2, b.r * 0.5, b.r * 0.55, 0, 0, 6.28);
+    ax.fill();
+    ax.globalAlpha = 1;
+  }
+}

@@ -24,6 +24,8 @@ window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
   rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner',note:'入口最少；但巨口從這裡的房門闖進來',boss:true,fixtures:[['ext',0.55,0.5]]},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門',note:'正門最寬：猛攻大多衝這裡',surge:0.7,fixtures:[['lamp',0,0.42]]},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門',note:'有瓦斯桶；拆除者與膨脹者愛走這邊',bias:{wrecker:4,bloater:2.5},fixtures:[['barrel',-0.55,0.32],['barrel',0.6,0.36]]}],
   startScrap:8,
+  /* 天氣預報：第 from 夜起（從 0 算），不是 BOSS 夜或停電夜的晚上有 chance 的機率有天氣；白天的「今晚」會先告訴你 */
+  weather:{from:1,chance:0.55,kinds:{fog:{name:'濃霧',desc:'遠處的怪看不清楚，等牠們走近才看得到'},moon:{name:'滿月',desc:'怪比平常快'},rain:{name:'暴雨',desc:'火熄得快一倍（汽油彈、油桶的火只燒一半時間）'}}},
   ceiling:{from:2,chance:0.6,at:[0.25,0.6]},   // 守家也有「天花板掉下一群」：第 from 夜起，每晚有 chance 的機率在夜晚進行到 at 比例之間發生一次（掉在你面對的方向）
   bossLull:1,   // 巨口在場時，平常出怪的速度倍率（1＝不變；玩家希望保留牠的威脅）
   /* 屍變：從第 from 夜起，躺在沒開燈的方向超過 time 秒的屍體會站起來（血量 hpFrac）。開燈或用火燒掉屍體就不會 */

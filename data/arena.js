@@ -107,7 +107,7 @@ HG_DATA.arena={
      crash 一輛車撞破正門：門口的怪被撞飛，跟著湧進 n 隻（kinds）｜spiders 天花板掉下 n 隻 kind，落在你附近 */
   events:{chance:{arena:0.45,route:0.4},at:[6,14],
     kinds:{crash:{name:'一輛車撞破了門！',sub:'一大群跟著湧進來',n:6,gap:0.3,kinds:['shambler','shambler','runner','wrecker']},
-           spiders:{name:'天花板上有東西！',sub:'一大群掉下來了',n:7,kind:'crawler'}}},
+           spiders:{name:'天花板上有東西！',sub:'一大群掉下來了',n:5,kind:'crawler',z:[0.22,0.5],stun:1.1}}},   // z＝落在多遠的地方（離你有一段距離）｜stun＝落地後暈幾秒才開始爬
   /* 同行者（逃離小鎮路上救的人）：每 every 秒朝最靠近你的怪開一槍，傷害 dmg（跟著怪的血量成長） */
   buddy:{every:2.2,dmg:3},
   arenaScenes:3,

@@ -422,7 +422,8 @@ function aLevelEvent(k) {
       const m = aSpawn(E.kind, 'door');
       m.elite = null;
       m.u = m.tu = rand(-0.75, 0.75);
-      m.z = rand(0.45, 0.82);
+      m.z = rand(E.z[0], E.z[1]);
+      m.softT = E.stun;
       m.st = 'cfall'; // 從天花板掉下來
       m.soft = true; // 自己跳下來的，不會摔傷
       m.c0 = m.z * 0.9;
@@ -1839,7 +1840,7 @@ function aBehave(m, dt) {
       if (m.air >= 1) {
         m.air = 0;
         m.st = 'hurt';
-        m.t = m.soft ? 0.35 : 1.0;
+        m.t = m.soft ? m.softT || 0.35 : 1.0;
         if (!m.soft) m.hp -= 2;
         m.soft = false;
         A.shake = Math.max(A.shake, 0.3);

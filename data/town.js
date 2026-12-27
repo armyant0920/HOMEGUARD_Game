@@ -4,7 +4,7 @@
      戰鬥型（kind:'fight'）：每去一次等級 +1，怪更強、獎勵更好；levels 列出每一級的遭遇與獎勵（超過最後一級就重複最後一級）。
        enc 遭遇類型（defend 守夜、search 搜索、elite 菁英、boss）｜variant（survive 死守、breakout 突圍、hunt 獵殺）｜boss＝這一級的 BOSS（maw 巨口、hive 巢母、nest 蟲巢）
        reward：scrap 零件、ammo 幾份子彈、molotov/grenade/flash/frost/herb 數量、part 幾個插件、maxHp 心的上限 +幾
-       special＝這個地點的特色怪（第 2 級起每一波混進幾隻；怪的資料在 data/arena.js）
+       special＝這個地點的特色怪（每一波混進幾隻：第 1 級一隻，每升一級多一隻，最多四隻；怪的資料在 data/arena.js）
      最終地點（kind:'final'）：隨時可以去，去了就是最終關卡（最高難度＋關底 BOSS，每局隨機一種）。回合用完也只能去這裡。
    depth＝戰鬥地點第 1 級的難度、每升一級加多少、上限｜turnDepth＝每過一個回合全鎮再加多少｜finalDepth＝最終關卡的難度
    clinic：heal＝包紮回幾心（免費）｜maxHp＝[心的上限 +1 要幾個零件]

@@ -57,7 +57,8 @@ HG_DATA.arena={
   trap:{start:0,max:4,hold:5,bigMul:0.5,dmg:4,limp:0.5},
   oilLife:60,oilFire:6,rainFire:2,   // rainFire＝下雨時火熄得快幾倍   // 地上的油留多久｜油燒起來燒幾秒
   /* BOSS 階段（巨口、蟲巢、油罐、單一房間的巢母）：血掉到 at 的比例時發狂——叫來 pack 這一批怪、速度 ×rage */
-  phases:{at:[0.66,0.33],rage:1.15,pack:{n:4,gap:0.5,kinds:['runner','runner','shambler','crawler']}},
+  phases:{at:[0.66,0.33],rage:1.15,guard:1.5,   // guard＝剛發狂的幾秒內打不動；血量一次最多掉到下一個門檻
+    pack:{n:4,gap:0.5,kinds:['runner','runner','shambler','crawler']}},
   /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
      green＝這些怪種流綠色的血 */
   /* blood＝每次命中噴幾倍的血｜hitSplat＝每次命中在地上留下一小灘血的機率｜wallSplat＝命中時噴到後牆上的機率 */

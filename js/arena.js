@@ -999,6 +999,7 @@ function aHit(m, dmg, o) {
     if (m.kind === 'eye' && m.st !== 'windup' && Math.random() < 0.4) aText(hx, hy - 14, '閉著 — 等牠睜開', '#dc8ea0');
     if (m.kind === 'core' && h.stun <= 0 && Math.random() < 0.3) aText(hx, hy - 18, '眼睛閉著 — 先打觸手', '#dc8ea0');
   }
+  dmg = xGate(m, dmg); // BOSS 的每個階段一定會打到：一下打不穿門檻
   m.hp -= dmg;
   m.flash = 0.09;
   if (o.slow) m.slow = Math.min(0.72, m.slow + o.slow);

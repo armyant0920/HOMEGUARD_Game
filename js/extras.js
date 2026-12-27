@@ -337,10 +337,19 @@ function xUpdate(dt) {
   }
   for (let i = A.screenBlood.length - 1; i >= 0; i--)
     if ((A.screenBlood[i].t += dt) >= A.screenBlood[i].life) A.screenBlood.splice(i, 1);
-  xPhases();
+  xPhases(dt);
+}
+const xPhased = m => m.kind === 'boss' || !!m.M.nest || !!m.M.tanker || !!m.M.conductor;
+/* 階段門檻：血量一次最多掉到下一個門檻為止；剛發狂的 guard 秒內打不動 */
+function xGate(m, dmg) {
+  const P = AR.phases;
+  if (!xPhased(m)) return dmg;
+  if (m.guardT > 0) return 0;
+  const ph = m.ph || 0;
+  return ph < P.at.length ? Math.min(dmg, Math.max(0, m.hp - m.maxHp * P.at[ph])) : dmg;
 }
 /* BOSS 階段：血掉到某個比例時發狂——叫來一批怪、自己變快 */
-function xPhases() {
+function xPhases(dt) {
   const P = AR.phases,
     go = (who, name) => {
       A.banner = name + '發狂了！';
@@ -354,11 +363,13 @@ function xPhases() {
       TL.ev('phase', { k: who });
     };
   for (const m of A.mons) {
-    if (m.st === 'dead' || !(m.kind === 'boss' || m.M.nest || m.M.tanker || m.M.conductor)) continue;
+    if (m.st === 'dead' || !xPhased(m)) continue;
+    m.guardT = Math.max(0, (m.guardT || 0) - dt);
     m.ph = m.ph || 0;
     if (m.ph < P.at.length && m.hp <= m.maxHp * P.at[m.ph]) {
       m.ph++;
       if (m.spd0) m.spd0 *= P.rage;
+      m.guardT = P.guard;
       go(m.kind, m.M.name);
     }
   }

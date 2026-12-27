@@ -245,7 +245,7 @@ function townArrive(id) {
     }
   } else {
     // 這個地點的特色怪：第 2 級起每一波混進幾隻
-    const n = townLv(id);
+    const n = townLv(id) + 1; // 第 1 級就會遇到一隻，之後越來越多
     if (P.special && n > 0 && !boss && enc.endless) enc.endless.pool.push(P.special, P.special); // 一直出怪的關卡：加進會出的怪種
     if (P.special && n > 0 && !boss)
       enc.waves = enc.waves.map(w =>

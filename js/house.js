@@ -1457,7 +1457,12 @@ function houseDayButtons() {
         hLog(r.name + '擺了躲藏櫃。');
       },
     );
+    bs.slice(-6).forEach((b, k) => ((b.room = r.i), (b.slot = ['s0', 's1', 's2', 'turret', 'barrel', 'locker'][k]))); // 這六格各自是哪個方向的哪一格
   }
+  if (!sel.ent)
+    add(300, 384, 388, '到房間裡佈置工事 ▶', '用戰鬥時的視角看實際位置：' + HS.rooms[sel.room].name.split(' · ')[1], true, () =>
+      hPlaceOpen(sel.room),
+    );
   // 商店：每天進不同的貨（不花行動）
   add(712, 96, 224, '商店', '今天的貨：插件、消耗品', true, () => shopOpen(), { h: 88 });
   const nc = D.nailUp[HS.nailUp];

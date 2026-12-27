@@ -1447,6 +1447,7 @@ function aDrawCrosshair() {
   } else drawCross();
 }
 function aDrawHUD() {
+  if (A.phase === 'place') return; // 白天佈置工事的預覽：只要場景，不要戰鬥的介面
   aDrawFloatTexts();
   aDrawStatus();
   aDrawBossBars();

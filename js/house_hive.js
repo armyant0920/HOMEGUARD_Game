@@ -19,6 +19,7 @@ function hvStart() {
     closes: 0,
     giant: null,
     eyes: [0, 0, 0],
+    eyePos: [[], [], []], // 每個方向牆上小眼睛的位置（可以開槍打掉）
     mids: [null, null, null],
     outT: 1,
     outEvery: HVX.out.every,
@@ -95,6 +96,7 @@ function hvUpdate(dt, cur) {
   // 閃光彈：清掉這個方向的小眼睛，逼中眼閉上
   if (A.lightT > V.lastLight + 0.5) {
     V.eyes[HS.cur] = 0;
+    V.eyePos[HS.cur] = [];
     const m = V.mids[HS.cur];
     if (m && m.st === 'windup') hvShut(m, HS.cur, '閃光逼牠閉眼');
     aText(240, 110, '小眼睛被閃光清掉了', '#fff6a0', true);
@@ -146,6 +148,7 @@ function hvUpdate(dt, cur) {
     // 觸手：破口補起來就枯掉；打完一次就縮回門外，過一陣子再來（受的傷會留著）
     const ten = mons.filter(x => x.kind === 'tentacle' && x.st !== 'dead');
     for (const t of ten) {
+      if (t.creep && here && t.st === 'walk' && t.z < 0.78) t.z += HVX.out.creepSpd * dt; // 粗觸手往你這邊爬
       if (!t.fromE) continue;
       if (!t.fromE.open) ((t.st = 'dead'), (t.t = 0.3));
       else if (here) {
@@ -220,6 +223,13 @@ function hvEnter(o) {
     m = aSpawnPart('tentacle', u, rand(0.3, 0.46));
   m.fromE = E;
   m.lungeDmg = HVX.out.dmg;
+  if (Math.random() < HVX.out.creep) {
+    // 爬過來的粗觸手：不射刺、不縮回去，慢慢爬到你面前再砸
+    m.creep = true;
+    m.fromE = null;
+    m.size = HVX.out.creepSize;
+    m.maxHp *= HVX.out.creepHp;
+  }
   m.maxHp *= HVX.out.hp;
   m.hp = Math.max(1, Math.min(m.maxHp, o.fresh ? m.maxHp : o.hp));
   m.swayT = rand(HVX.out.wind[0], HVX.out.wind[1]); // 伸進來很快就出手
@@ -236,6 +246,17 @@ function hvEnter(o) {
 /* 沒打到怪的那一槍，有沒有打到破口上的尖刺 */
 function hvShotMiss(px, py, dmg) {
   if (!HS.hv || HS.hv.done) return false;
+  // 打到牆上的小眼睛：打爆一顆
+  const V = HS.hv,
+    L = V.eyePos[HS.cur];
+  for (let i = 0; i < L.length && i < Math.floor(V.eyes[HS.cur]); i++)
+    if (Math.hypot(px - L[i].x, py - L[i].y) <= L[i].r + 3) {
+      aBlood(L[i].x, L[i].y, 5, L[i].y + 30);
+      L.splice(i, 1);
+      V.eyes[HS.cur] = Math.max(0, V.eyes[HS.cur] - 1);
+      A.score += 5;
+      return true;
+    }
   for (const E of HS.rooms[HS.cur].ents) {
     if (!(E.spike > 0)) continue;
     const R = hRect(E);
@@ -286,11 +307,14 @@ function hvDrawEyes() {
       ax.fillRect(Math.round(sx - 1), Math.round(up ? R.y + R.h - len * 0.8 : R.y + len * 0.2), 2, Math.round(len * 0.6));
     }
   }
-  const n = Math.floor(V.eyes[HS.cur]);
+  const n = Math.floor(V.eyes[HS.cur]),
+    L = V.eyePos[HS.cur];
+  while (L.length < n) L.push({ x: 16 + Math.random() * 448, y: 46 + Math.random() * 78, r: 3 + ((Math.random() * 3) | 0) }); // 新長出來的
+  if (L.length > n) L.length = n;
   for (let i = 0; i < n; i++) {
-    const x = 16 + ((i * 97 + HS.cur * 53) % 448),
-      y = 46 + ((i * 61 + HS.cur * 29) % 78),
-      r = 3 + (i % 3),
+    const x = L[i].x,
+      y = L[i].y,
+      r = L[i].r,
       open = Math.sin(A.t * (0.7 + (i % 5) * 0.23) + i * 1.7) > -0.2;
     ax.fillStyle = '#1a0a12';
     ax.beginPath();

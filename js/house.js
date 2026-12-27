@@ -184,6 +184,7 @@ function hMkStore(room) {
   const store = aRoomNew(room.stage);
   for (let k = 0; k < room.barrels; k++) store.props.push(aMkProp('barrel', rand(-0.65, 0.65), rand(0.38, 0.62)));
   room.barrels = 0;
+  for (const f of AR_H.rooms[room.i].fixtures || []) store.props.push(aMkProp(f[0], f[1], f[2])); // 這個方向每晚都有的東西
   // 門一律先關著：對外的門跟著它的耐久開關，房門只有 BOSS 會撞開
   // 室內工事：沙包、躲藏櫃、砲塔
   const F = AR_H.forts;
@@ -225,6 +226,11 @@ function hLoad(i) {
 }
 function houseGo(i) {
   if (i < 0 || i >= HS.rooms.length || i === HS.cur || A.phase !== 'wave') return;
+  if (A.rootT > 0) {
+    aText(240, 150, '被蛛網黏住，轉不了身', '#e8e8f0', true);
+    sfx.empty();
+    return;
+  }
   aRoomLeave();
   HS.cur = i;
   hLoad(i);
@@ -269,6 +275,7 @@ function houseNight() {
   HS.dawn = false;
   HS.spawnT = 3;
   HS.bossDone = false;
+  aReturnStolen(); // 昨晚被搶走沒拿回來的槍
   HS.hv = null;
   HS.surgeI = 0;
   HS.nail = false;

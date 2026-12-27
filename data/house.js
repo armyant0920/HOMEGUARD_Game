@@ -1,7 +1,7 @@
 /* 守家模式的資料表。
    你站在屋子中央，背靠一面牆，要顧三個方向（rooms，由左到右）。A/D 轉身，一次只看得到一個方向。
    每個方向各有自己的怪、物件、血跡。沒看著的方向，怪照樣往你走，走到身邊就從背後打你。
-   rooms：name 方向與房間名｜stage 用的場景（AR.stages 的 id）｜door：'outer'＝這扇門對外（正門、後門），是一個比窗硬的入口；'inner'＝通往屋內的房門，平常關著，只有 BOSS 會從那裡撞進來
+   rooms：name 方向與房間名｜stage 用的場景（AR.stages 的 id）｜door：'outer'＝這扇門對外（正門、後門），是一個比窗硬的入口；'inner'＝通往屋內的房門，平常關著，只有 BOSS 會從那裡撞進來｜fixtures＝每晚都會有的東西 [種類,u,z]：客廳的吊燈（打下來砸一片、留火）、廚房的瓦斯桶、臥室的滅火器（結冰）
    startScrap：開局的零件（加固入口要花零件）
    ent：對外入口（窗、通風口）。
         hp[等級]＝耐久｜names＝各級的名稱｜thorns[等級]＝倒刺：正在打這個入口的每隻怪每秒受到的傷害
@@ -22,7 +22,7 @@
    day：白天行動點與各項價格（零件）。升級類的價格逐級倍增；perkGrow＝工坊的強化每買一個，之後的價格乘上這個倍率 */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
-  rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner'},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門'},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門'}],
+  rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner',fixtures:[['ext',0.55,0.5]]},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門',fixtures:[['lamp',0,0.42]]},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門',fixtures:[['barrel',-0.55,0.32],['barrel',0.6,0.36]]}],
   startScrap:8,
   bossLull:0.45,   // 巨口在場時，平常出怪的速度倍率
   /* 屍變：從第 from 夜起，躺在沒開燈的方向超過 time 秒的屍體會站起來（血量 hpFrac）。開燈或用火燒掉屍體就不會 */
@@ -38,7 +38,8 @@ HG_DATA.house={
      closes 逼閉幾次本體才露面｜giant.time 露面幾秒
      backEvery 沒看著又有破口的方向每幾秒被打一下 */
 hiveX:{hp:650,easyHp:0.6,
-    out:{every:5,mul:0.97,min:2.2,back:[6,10],dmg:0.5,hp:1.6,wind:[1,1.8]},   // 門外的觸手：一開始每 every 秒來一根，之後每根的間隔 ×mul（最短 min）；伸進來打完縮回去，過 back 秒再來；刺中扣 dmg 心；hp＝血量倍率；wind＝伸進來之後幾秒就出手
+    out:{every:5,mul:0.97,min:2.2,back:[6,10],dmg:0.5,hp:1.6,wind:[1,1.8],
+      creep:0.3,creepHp:1.6,creepSpd:0.045,creepSize:1.3},   // creep＝多少比例是「爬過來的粗觸手」：不縮回去，慢慢爬到你面前再砸（血 ×creepHp）   // 門外的觸手：一開始每 every 秒來一根，之後每根的間隔 ×mul（最短 min）；伸進來打完縮回去，過 back 秒再來；刺中扣 dmg 心；hp＝血量倍率；wind＝伸進來之後幾秒就出手
     roomMax:3,   // 一個方向屋內最多幾根觸手
     spike:{after:8,hp:12},   // 破口開著超過 after 秒會長出尖刺（血 hp），要先打掉才能補
     eyes:{rate:0.14,darkMul:2,mid:6,max:14},

@@ -868,6 +868,21 @@ function arenaRender() {
       ax.fillStyle = '#40e0ff';
       ax.fillRect(r * 1.6, -r * 0.5, r * 0.8, r);
       ax.restore();
+    } else if (pr.kind === 'web') {
+      ax.strokeStyle = '#e8e8f0';
+      ax.lineWidth = 1;
+      for (let i = 0; i < 4; i++) {
+        const an = pr.rot + i * 0.785;
+        ax.beginPath();
+        ax.moveTo(pp.x - Math.cos(an) * r * 1.3, pp.y - Math.sin(an) * r * 1.3);
+        ax.lineTo(pp.x + Math.cos(an) * r * 1.3, pp.y + Math.sin(an) * r * 1.3);
+        ax.stroke();
+      }
+      for (const k of [0.5, 0.9]) {
+        ax.beginPath();
+        ax.arc(pp.x, pp.y, r * k, 0, 6.28);
+        ax.stroke();
+      }
     } else if (pr.kind === 'acid') {
       ax.strokeStyle = 'rgba(210,255,106,' + (0.35 + Math.sin(A.t * 18) * 0.25) + ')';
       ax.lineWidth = 2;
@@ -958,6 +973,18 @@ function aDrawStatus() {
   rect(0, PANEL_Y, W, H - PANEL_Y, 'rgba(8,10,16,0.88)'); // 底部面板的底（模式自己的東西，例如小地圖，畫在它上面）
   rect(0, PANEL_Y, W, 2, '#2a3246');
   aHook('drawHud');
+  if (A.rootT > 0) {
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillStyle = '#e8e8f0';
+    ctx.fillText('被蛛網黏住 ' + A.rootT.toFixed(1) + 's', 480, 96);
+  }
+  if (A.stolen.length) {
+    ctx.textAlign = 'center';
+    ctx.font = '14px monospace';
+    ctx.fillStyle = '#ffd24a';
+    ctx.fillText('被搶走：' + A.stolen.map(k => aWbase(k).name).join('、') + '（殺掉小偷拿回來）', 480, 114);
+  }
   if (A.buddy) {
     ctx.textAlign = 'left';
     ctx.font = '13px monospace';

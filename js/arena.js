@@ -117,6 +117,8 @@ function aNewRun(mode, hooks) {
     wup: Object.fromEntries(AR.weaponOrder.map(k => [k, { dmg: 0, mag: 0, reload: 0, carry: 0 }])), // 每把槍各自買的升級等級
     partsBag: [], // 還沒裝上去的插件
     burstLeft: 0,
+    stolen: [], // 被小偷搶走、還沒拿回來的槍
+    rootT: 0, // 被蛛網黏住還剩幾秒
     drag: null, // 正在從面板拖出來的道具 { k }
     burstT: 0,
     kits: AR.deploy.start, // 攜帶式砲塔
@@ -344,6 +346,7 @@ function aNextWave() {
     (A.twist ? (moved ? '　·　' : '') + '異變「' + TW.kinds[A.twist].name + '」' + TW.kinds[A.twist].desc : '');
   A.bannerT = A.bannerSub ? 3.2 : 2.4;
   A.darkTarget = Math.max(A.stage.dark || 0, W.fx === 'dark' || A.twist === 'blackout' ? 1 : 0);
+  aReturnStolen(); // 上一波被搶走沒拿回來的槍：還你
   // 這一波會不會有突發事件
   A.evt =
     !W.boss && Math.random() < (A.enc.events || 0)
@@ -527,6 +530,7 @@ function aMkMon(kind, at, stage) {
     m.elite = ks[(Math.random() * ks.length) | 0];
     m.hp = m.maxHp = M.hp * AR.elite.hpMul;
     if (m.elite === 'frenzy') m.spdMul = 1.5;
+    if (m.elite === 'thief') m.spdMul = AR.elite.thief.spd;
     if (m.elite === 'shade') m.hp = m.maxHp = m.maxHp * AR.elite.shade.hpMul;
     if (m.elite === 'eater') m.spdMul = AR.elite.eater.spd;
     m.scrT = 2.5; // 尖叫者：多久後叫第一次
@@ -686,6 +690,14 @@ function aPlayerHurt(n, by) {
 }
 function aKill(m, o) {
   const p = aProj(m.u, m.z);
+  if (m.loot) {
+    // 小偷死了：槍掉回來
+    A.stolen.splice(A.stolen.indexOf(m.loot), 1);
+    if (A.owned.indexOf(m.loot) < 0) A.owned.push(m.loot);
+    A.owned.sort((x, y) => AR.weaponOrder.indexOf(x) - AR.weaponOrder.indexOf(y));
+    aText(p.x, p.y - 40 * p.s, '拿回' + aWbase(m.loot).name, '#9cff7a', true);
+    m.loot = null;
+  }
   if (m.st === 'ceil' || m.st === 'wallup') {
     m.z = clamp(m.c * 0.9, 0, 0.85);
   }
@@ -1244,6 +1256,7 @@ function aStartReload() {
 }
 function aSwitch(k) {
   if (A.owned.indexOf(k) < 0 || k === A.weapon) return;
+  if (A.rootT > 0 && !A.ui.lights) return sfx.empty(); // 被蛛網黏住（沒有「轉身」的模式：不能換槍）
   A.burstLeft = 0;
   A.weapon = k;
   A.reloading = 0;
@@ -1252,7 +1265,9 @@ function aSwitch(k) {
   sfx.swap();
 }
 function aDmgFor(m, ht, w, base) {
-  if (w.heavyMul && (m.kind === 'boss' || m.kind === 'brute' || m.M.part || m.elite)) base *= w.heavyMul;
+  const hard = m.kind === 'boss' || m.kind === 'brute' || m.M.part || m.M.nest || m.M.necro || m.elite;
+  if (w.heavyMul && hard) base *= w.heavyMul;
+  if (w.name === AR.weapons.pistol.name && hard) base *= AR.pistolHard; // 手槍打硬的東西打折
   if (m.kind === 'boss') return base * (ht.weak ? m.M.weakMul : m.M.bodyMul);
   return ht.crit && m.kind !== 'core' ? base * w.crit : base;
 }
@@ -1630,6 +1645,17 @@ function aBehave(m, dt) {
         A.banner = '發電機被毀了';
         A.bannerT = 1.8;
       }
+    } else if (m.elite === 'thief' && !m.loot && A.owned.length > 1) {
+      // 小偷：搶走一把沒拿在手上的槍，轉身就跑
+      const k = aPick(A.owned.filter(x => x !== A.weapon));
+      A.owned.splice(A.owned.indexOf(k), 1);
+      m.loot = k;
+      A.stolen.push(k);
+      m.st = 'flee';
+      aText(240, 130, aWbase(k).name + '被搶走了！殺掉牠拿回來', '#ffd24a', true);
+      sfx.alert();
+      TL.ev('steal', { k });
+      return;
     } else if (m.elite === 'grabber' && !A.grab) {
       A.grab = { m, t: AR.elite.grabber.hold }; // 抓住玩家：不能開槍，要推開
       m.t = AR.elite.grabber.hold + 0.1;
@@ -1773,6 +1799,10 @@ function aBehave(m, dt) {
       }
       return;
     case 'ceil':
+      if (!m.webbed && m.c > 0.25) {
+        m.webbed = true; // 每隻最多吐一次蛛網
+        if (Math.random() < AR.webChance) aLaunch(m, 'web');
+      }
       m.c += M.ceilSpd * dt * (1 - m.slow) * m.spdMul;
       m.u += clamp(m.tu - m.u, -1, 1) * dt * 0.5;
       if (m.c >= M.dropAt) {
@@ -2196,6 +2226,7 @@ function arenaUpdate(dt) {
       }
     }
   }
+  A.rootT = Math.max(0, A.rootT - dt);
   A.lightT = Math.max(0, A.lightT - dt);
   // 被圍住而且身上有閃光彈：提醒一下（玩家常常忘了有這個）
   A.tipT = (A.tipT || 0) - dt;
@@ -2894,7 +2925,11 @@ function aUpdProjectiles(dt) {
         A.acid = 2.6;
         sfx.spit();
       }
-      aPlayerHurt(pr.dmg, pr.by);
+      if (pr.kind === 'web') {
+        A.rootT = AR.webTime; // 被蛛網黏住
+        aText(240, 150, A.ui.lights ? '被蛛網黏住：暫時不能轉身' : '被蛛網黏住：暫時不能換槍', '#e8e8f0', true);
+        sfx.spit();
+      } else aPlayerHurt(pr.dmg, pr.by);
     }
   }
 }
@@ -3163,6 +3198,12 @@ function aApplyPerk(k) {
     const d = aWdef(w);
     A.ws[w].mag = d.mag;
   }
+}
+/* 被搶走的槍還回來（一場遭遇或一夜結束時） */
+function aReturnStolen() {
+  for (const k of A.stolen) if (A.owned.indexOf(k) < 0 && A.owned.length < 3) A.owned.push(k);
+  A.owned.sort((x, y) => AR.weaponOrder.indexOf(x) - AR.weaponOrder.indexOf(y));
+  A.stolen = [];
 }
 /* 帶／不帶這把槍（最多三把、至少一把）。回傳有沒有成功 */
 function aCarryToggle(k) {

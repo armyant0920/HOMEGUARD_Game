@@ -32,7 +32,11 @@ HG_DATA.arena={
   heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3},
   /* 飛過來可以打下來的東西。dur＝飛行秒數｜r＝判定半徑｜size＝飛到臉上時至少多大｜grow＝至少放大幾倍｜spread＝落點左右偏多少（畫面像素）
      acid 吐酸者的酸液｜spike 掩體射手的骨刺｜rock 巨口與巨怪丟的石塊（要打 hp 下） */
-  projectiles:{acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
+  /* web 蛛網：爬牆者在天花板上吐的。黏到你 webTime 秒內不能換方向（守家）、不能換槍（其他模式）；可以打下來 */
+  webTime:5,webChance:0.5,
+  /* 手槍打硬的東西（巨怪、菁英、BOSS、巢母的部位）傷害倍率 */
+  pistolHard:0.5,
+  projectiles:{web:{dur:1.8,r:8,size:3.2,grow:2.6,arc:26,spread:40,hp:1,dmg:0},acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
   /* 攜帶式砲塔（C）：放在準心指的地上，自己射最近的怪。ammo 發打完就報廢；也會被怪打壞。start＝開局帶幾座 */
   deploy:{start:1,max:3,ammo:36,rate:0.55,dmg:3},
   /* 手榴彈（V）：丟到準心的位置，fuse 秒後爆炸。離自己太近也會被炸到 */
@@ -117,7 +121,7 @@ HG_DATA.arena={
   goals:{survive:{time:[40,6]},hunt:{appear:5,hpMul:5,necro:{from:2,chance:0.55},   // necro：從第幾排起、多少機率首領是喚屍者
     deep:{from:4,kind:'brute',hpMul:2.2},kind:'spitter'},endlessRate:[1.5,0.11]},   // endlessRate＝每 1 成本隔幾秒＝[0]-[1]×排數
   /* 菁英詞綴（路線的菁英節點）：血量 ×hpMul、零件 ×scrapMul */
-  elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫',eater:'啃屍',shade:'暗影'},
+  elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫',eater:'啃屍',shade:'暗影',thief:'小偷'},
     /* 新詞綴的數值。commander：ru/rz 範圍內的其他怪速度 ×spd、受到的傷害 ×dmg
        shield：正面傷害 ×block（貫穿、爆炸、火焰、牠出手的瞬間不受影響）
        grabber：抓住玩家 hold 秒，這段時間不能開槍，推擊(F)可以掙脫；沒掙脫就扣 dmg 心
@@ -126,6 +130,8 @@ HG_DATA.arena={
              吃到第 dmgAt 具起攻擊多扣 1 心，最多長 max 次。火可以把屍體燒掉 */
     /* shade 暗影：只在有燈光系統的模式出現。在黑暗裡受到的傷害 ×dark；被燈或閃光彈照到時每秒燒掉 burn 比例的血 */
     shade:{dark:0.2,burn:0.12,hpMul:1.5},
+    /* thief 小偷：跑得快（spd）。碰到你不咬人，而是搶走你一把沒拿在手上的槍然後逃。逃走前殺掉牠槍就掉回來；逃掉的話這一場（這一夜）結束才還你 */
+    thief:{spd:1.5},
     commander:{ru:0.5,rz:0.3,spd:1.3,dmg:0.6},shield:{block:0.1},grabber:{hold:2.2,dmg:2},screamer:{holdZ:0.3,every:4.5,n:2,kind:'crawler'},eater:{spd:0.8,time:2.4,hp:1.5,size:0.22,grow:1.12,dmgAt:2,max:4}},
   /* 場景主題：各地點的配色、入口、有沒有燈、擺哪些物件。props＝[種類,u,z] */
   /* 場景。可以用 editor.html 的「場景」分頁用拖的編輯。

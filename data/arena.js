@@ -7,10 +7,10 @@ HG_DATA.arena={
      pierce 貫穿｜slow 每發緩速｜heat 連射擴散上限(px) */
   weapons:{
     pistol :{name:'手槍',  dmg:2.3,rate:0.16, mag:12,reload:0.9, reserve:-1, knock:0.035,stun:0.14,crit:2.2,kick:0.5},
-    shotgun:{name:'散彈槍',pellets:8,dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:30,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],   // nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿
+    shotgun:{name:'散彈槍',pellets:8,dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:18,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],   // nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿
       kick:1.6,gib:true},
-    smg    :{name:'衝鋒槍',dmg:2.1,rate:0.085,mag:36,reload:0.95, reserve:216,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
-    magnum :{name:'麥格農',pierce:3,dmg:13,  rate:0.5,  mag:6, reload:1.5, reserve:36, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
+    smg    :{name:'衝鋒槍',dmg:2.1,rate:0.085,mag:36,reload:0.95, reserve:108,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
+    magnum :{name:'麥格農',pierce:3,dmg:13,  rate:0.5,  mag:6, reload:1.5, reserve:18, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
        knock:0.15,stun:0.4, crit:2.0,kick:1.25},
   },
   weaponOrder:['pistol','shotgun','smg','magnum'],
@@ -23,6 +23,9 @@ HG_DATA.arena={
   /* 怪隨進度變硬：waveHp＝群戰每過一波血量多這麼多（比例）；守家與路線各自在開場時給倍率（enc.hpMul）
      heavyHit＝蓄力重擊：巨怪與菁英每 every 秒在遠處停下來蓄力 wind 秒，身上亮出一個要害（頭、手或腳）。
        蓄力期間打中那個部位累積到牠血量上限的 need 就破招（硬直 stagger 秒）；沒破掉就隔空重擊，扣 dmg 心。minZ＝離多近才會發動 */
+  /* 投擲物：傷害跟著怪的血量一起變強（難度的血量倍率 ^ throwPow，再乘上關卡與波次的血量倍率）；
+     丟得越近範圍越大：範圍 × near[0]（最遠）到 near[1]（最近） */
+  throwables:{throwPow:0.8,near:[0.8,1.3]},
   scaling:{waveHp:0.1},
   heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3},
   /* 飛過來可以打下來的東西。dur＝飛行秒數｜r＝判定半徑｜size＝飛到臉上時至少多大｜grow＝至少放大幾倍｜spread＝落點左右偏多少（畫面像素）
@@ -163,7 +166,7 @@ HG_DATA.arena={
     refill:0.1,lootAmmo:0.2,
     // 手槍子彈無限（但最弱）；其他槍的子彈很少，要省著用、或花零件買
     startWeapons:['pistol','shotgun'],
-    weapons:{pistol:{rate:0.34,dmg:3.4,mag:12,crit:2.2},shotgun:{reserve:30,dmg:4.4,nearZ:[0.18,0.62]},smg:{reserve:144,dmg:2.1},magnum:{reserve:24,dmg:15}},
+    weapons:{pistol:{rate:0.34,dmg:3.4,mag:12,crit:2.2},shotgun:{reserve:18,dmg:4.4,nearZ:[0.18,0.62]},smg:{reserve:72,dmg:2.1},magnum:{reserve:12,dmg:15}},
     limbs:{decay:0.35,staggerT:0.6,legSlow:0.35,legBreak:0.3,crippleSpd:0.35,armBreak:0.25,maimDmg:0.5,legKinds:['shambler'],   // maimDmg＝手廢了之後的傷害倍率；legKinds＝哪些怪的腿可以打斷（斷了改用爬的，有專屬造型）
       
       poise:{pistol:{torso:0.2,head:0.7,leg:0.4,arm:0.5},smg:{torso:0.08,head:0.2,leg:0.12,arm:0.15},magnum:{torso:1.2,head:1.5,leg:1.2,arm:1.2},shotgun:{far:0.4,near:1.8},turret:{torso:0.3}},
@@ -187,7 +190,7 @@ HG_DATA.arena={
   mods:{
     slots:{barrel:'槍管',mag:'彈匣',mech:'機構'},
     /* 每把槍各自花零件升級（在改裝畫面）。step＝每級的變化（reload 是負的＝變快）｜max 最高幾級｜cost＝[第一級的價錢, 每級乘多少]，每把槍每一項分開算 */
-    upgrades:{dmg:{name:'傷害',step:0.15,max:5},mag:{name:'彈匣',step:0.25,max:4},reload:{name:'裝填',step:-0.12,max:4}},
+    upgrades:{dmg:{name:'傷害',step:0.15,max:5},mag:{name:'彈匣',step:0.25,max:4},reload:{name:'裝填',step:-0.12,max:4},carry:{name:'攜彈',step:0.35,max:4}},   // carry＝這把槍最多能帶幾發備彈
     cost:[5,1.6],
     drop:0.25,price:10,sell:4,
     /* 買子彈：[一次買幾發, 幾個零件]。手槍不用買 */

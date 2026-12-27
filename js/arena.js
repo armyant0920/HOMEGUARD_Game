@@ -10,9 +10,20 @@ const aAlive = () => A.mons.filter(m => m.st !== 'dead');
 const aFoes = () => A.mons.filter(m => m.st !== 'dead' && !m.M.part); // 不含巢母的身體部位
 /* 武器的基本數值（套用規則的覆寫，不含這一局的強化） */
 function aWbase(k) {
-  const o = A && A.rules && A.rules.weapons && A.rules.weapons[k];
-  return o ? Object.assign({}, AR.weapons[k], o) : AR.weapons[k];
+  const o = A && A.rules && A.rules.weapons && A.rules.weapons[k],
+    b = o ? Object.assign({}, AR.weapons[k], o) : AR.weapons[k],
+    c = A && A.wup && A.wup[k] && A.wup[k].carry; // 「攜彈」升級：備彈上限變多
+  return c && b.reserve > 0
+    ? Object.assign({}, b, { reserve: Math.round(b.reserve * (1 + c * AR.mods.upgrades.carry.step)) })
+    : b;
 }
+/* 投擲物的傷害倍率：跟著怪的血量一起成長，後期才不會變得沒感覺 */
+function aThrowMul() {
+  const hp = (A.rules && A.rules.hpMul) || 1;
+  return Math.pow(hp, AR.throwables.throwPow) * (A.enc.hpMul || 1) * (1 + Math.max(0, A.wave) * (A.enc.waveHp || 0));
+}
+/* 投擲物的範圍倍率：丟得越近（z 越大）範圍越大 */
+const aThrowR = z => lerp(AR.throwables.near[0], AR.throwables.near[1], clamp(z, 0, 1));
 const aMaxAlive = () => (A.rules && A.rules.maxAlive) || AR.maxAlive;
 function aWdef(k) {
   const w = Object.assign({}, aWbase(k || A.weapon));
@@ -103,7 +114,7 @@ function aNewRun(mode, hooks) {
     herb: AR.herb.start,
     lightT: 0, // 閃光彈把場景照亮還剩幾秒
     wmods: Object.fromEntries(AR.weaponOrder.map(k => [k, { barrel: null, mag: null, mech: null }])), // 每把槍裝的插件
-    wup: Object.fromEntries(AR.weaponOrder.map(k => [k, { dmg: 0, mag: 0, reload: 0 }])), // 每把槍各自買的升級等級
+    wup: Object.fromEntries(AR.weaponOrder.map(k => [k, { dmg: 0, mag: 0, reload: 0, carry: 0 }])), // 每把槍各自買的升級等級
     partsBag: [], // 還沒裝上去的插件
     burstLeft: 0,
     drag: null, // 正在從面板拖出來的道具 { k }
@@ -2344,14 +2355,18 @@ function aUpdFires(dt) {
   for (let i = A.fires.length - 1; i >= 0; i--) {
     const f = A.fires[i];
     f.t -= dt;
-    aBurnCorpses(f.u, f.z, AR.molotov.ru, AR.molotov.rz);
+    const R = aThrowR(f.z),
+      ru = AR.molotov.ru * R,
+      rz = AR.molotov.rz * R,
+      dps = AR.molotov.dps * aThrowMul();
+    aBurnCorpses(f.u, f.z, ru, rz);
     if (f.t <= 0) {
       A.fires.splice(i, 1);
       continue;
     }
     for (const m of aAlive())
-      if (m.st !== 'ceil' && m.kind !== 'core' && Math.abs(m.u - f.u) <= AR.molotov.ru && Math.abs(m.z - f.z) <= AR.molotov.rz) {
-        m.burn += AR.molotov.dps * dt;
+      if (m.st !== 'ceil' && m.kind !== 'core' && Math.abs(m.u - f.u) <= ru && Math.abs(m.z - f.z) <= rz) {
+        m.burn += dps * dt;
         if (m.burn >= 1) {
           m.burn -= 1;
           aHit(m, 1, { w: 'molotov', stun: 0.1, raw: true });
@@ -2364,10 +2379,10 @@ function aUpdFires(dt) {
         p.kind !== 'gen' &&
         p.kind !== 'crate' &&
         p.kind !== 'exit' &&
-        Math.abs(p.u - f.u) <= AR.molotov.ru &&
-        Math.abs(p.z - f.z) <= AR.molotov.rz
+        Math.abs(p.u - f.u) <= ru &&
+        Math.abs(p.z - f.z) <= rz
       )
-        aHitProp(p, AR.molotov.dps * dt, 'molotov');
+        aHitProp(p, dps * dt, 'molotov');
   }
 }
 /* 被打爆的油桶延遲一下才炸 */
@@ -2402,8 +2417,11 @@ function aUpdBarrels(dt) {
     b.t -= dt;
     if (b.t <= 0) {
       A.bombs.splice(i, 1);
-      aBoomAt(b.u, b.z, AR.grenade.boom, 'grenade', null);
-      aBurnCorpses(b.u, b.z, AR.grenade.boom.ru, AR.grenade.boom.rz);
+      const G0 = AR.grenade.boom,
+        R = aThrowR(b.z),
+        B = { ru: G0.ru * R, rz: G0.rz * R, dmg: G0.dmg * aThrowMul() }; // 越近範圍越大；傷害跟著怪一起變強
+      aBoomAt(b.u, b.z, B, 'grenade', null);
+      aBurnCorpses(b.u, b.z, B.ru, B.rz);
     }
   }
   for (const p of A.props)

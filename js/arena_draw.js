@@ -652,15 +652,16 @@ function arenaRender() {
   // 火
   for (const f of A.fires) {
     const p = aProj(f.u, f.z),
-      hw = AR.molotov.ru * lerp(150, 214, f.z),
+      FR = aThrowR(f.z),
+      hw = AR.molotov.ru * FR * lerp(150, 214, f.z),
       a = clamp(f.t / 0.6, 0, 1);
     ax.fillStyle = 'rgba(255,120,30,0.22)';
     ax.beginPath();
-    ax.ellipse(p.x, p.y, hw * 1.05, AR.molotov.rz * (FLOOR1 - FLOOR0) * 0.9, 0, 0, 6.28);
+    ax.ellipse(p.x, p.y, hw * 1.05, AR.molotov.rz * FR * (FLOOR1 - FLOOR0) * 0.9, 0, 0, 6.28);
     ax.fill();
     for (let i = 0; i < 26; i++) {
       const fx = p.x - hw + ((i + 0.5) * hw * 2) / 26,
-        dz = Math.sin(i * 2.3) * AR.molotov.rz * (FLOOR1 - FLOOR0) * 0.7,
+        dz = Math.sin(i * 2.3) * AR.molotov.rz * FR * (FLOOR1 - FLOOR0) * 0.7,
         h = (12 + Math.sin(A.t * 14 + i * 1.9) * 6 + Math.sin(A.t * 7 + i) * 4) * p.s * a,
         w = Math.max(2, Math.round(3 * p.s));
       ar(ax, fx - w / 2, p.y + dz - h, w, h, '#ff6a1e');
@@ -678,7 +679,15 @@ function arenaRender() {
     ax.strokeStyle = 'rgba(255,60,40,' + (0.25 + k * 0.5) + ')';
     ax.lineWidth = 1;
     ax.beginPath();
-    ax.ellipse(p.x, p.y, AR.grenade.boom.ru * lerp(150, 214, b.z), AR.grenade.boom.rz * 50, 0, 0, 6.28);
+    ax.ellipse(
+      p.x,
+      p.y,
+      AR.grenade.boom.ru * aThrowR(b.z) * lerp(150, 214, b.z),
+      AR.grenade.boom.rz * aThrowR(b.z) * 50,
+      0,
+      0,
+      6.28,
+    );
     ax.stroke();
   }
   // 怪物：遠的先畫

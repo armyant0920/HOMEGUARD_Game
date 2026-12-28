@@ -1432,6 +1432,13 @@ function aFire(burstShot) {
     py += Math.sin(a) * r * Math.random();
     A.heat = Math.min(1, A.heat + 0.085);
   }
+  if (w.special) {
+    // 有自己打法的槍（榴彈發射器、電弧槍）
+    const hit = xGunFire(w, px, py);
+    TL.ev('shot', { w: A.weapon, hit: hit ? 1 : 0 });
+    if (s.mag <= 0) aStartReload();
+    return;
+  }
   A.parts.push({
     x: 300 + rand(-6, 6),
     y: 232,
@@ -2414,7 +2421,7 @@ function aUpdFires(dt) {
   for (let i = A.fires.length - 1; i >= 0; i--) {
     const f = A.fires[i];
     f.t -= dt * (A.rain && !f.acid ? AR.rainFire : 1);
-    const R = aThrowR(f.z),
+    const R = f.rm || aThrowR(f.z),
       ru = AR.molotov.ru * R,
       rz = AR.molotov.rz * R,
       dps = (f.acid ? AR.acid.dps : AR.molotov.dps) * aThrowMul();
@@ -2484,10 +2491,10 @@ function aUpdBarrels(dt) {
     b.t -= dt;
     if (b.t <= 0) {
       A.bombs.splice(i, 1);
-      const G0 = AR.grenade.boom,
-        R = aThrowR(b.z),
+      const G0 = b.boom || AR.grenade.boom, // b.boom、b.rm、b.by＝從榴彈發射器打出去的
+        R = b.rm || aThrowR(b.z),
         B = { ru: G0.ru * R, rz: G0.rz * R, dmg: G0.dmg }; // 越近範圍越大（傷害的成長在 aBoomAt 裡）
-      aBoomAt(b.u, b.z, B, 'grenade', null);
+      aBoomAt(b.u, b.z, B, b.by || 'grenade', null);
       aBurnCorpses(b.u, b.z, B.ru, B.rz);
     }
   }
@@ -3023,6 +3030,7 @@ function aPanel() {
 }
 /* 用掉一個道具，丟／放在準心的位置（快捷鍵和拖曳放開都走這裡） */
 function aUseItem(k) {
+  if (xGunItem(k)) return; // 拿著榴彈發射器：投擲物改成用打的
   if (A_ITEM_USE[k]) A_ITEM_USE[k]();
 }
 function arenaDown(button, mx, my) {

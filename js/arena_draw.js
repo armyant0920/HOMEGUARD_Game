@@ -79,6 +79,31 @@ function aBuildGuns() {
     hand(b, 32, 72);
     return 16;
   });
+  AGUN.launcher = mk(56, 112, b => {
+    arm(b, 32, 88, 112);
+    sCaps(b, 28, 12, 28, 56, 7.5, 7.5, 2); // 粗短的炮管
+    sCaps(b, 28, 12, 28, 18, 6, 6, 8);
+    rectf(b, 21, 30, 14, 3, 4);
+    rectf(b, 21, 44, 14, 3, 4);
+    sCaps(b, 28, 56, 28, 70, 5.5, 5, 13); // 轉輪
+    sCaps(b, 30, 70, 33, 86, 4.4, 4, 5);
+    hand(b, 32, 80);
+    hand(b, 18, 60);
+    return 8;
+  });
+  AGUN.arc = mk(56, 104, b => {
+    arm(b, 32, 80, 104);
+    rectf(b, 26, 14, 1, 14, 9); // 兩根電極
+    rectf(b, 30, 14, 1, 14, 9);
+    rectf(b, 27, 16, 3, 1, 11);
+    sCaps(b, 28, 28, 28, 62, 6, 6, 2);
+    for (let i = 0; i < 4; i++) rectf(b, 22, 32 + i * 7, 12, 3, 10); // 線圈
+    rectf(b, 34, 40, 4, 14, 3); // 電池
+    rectf(b, 35, 42, 2, 4, 11);
+    sCaps(b, 30, 62, 33, 78, 4.4, 4, 5);
+    hand(b, 32, 72);
+    return 12;
+  });
   AGUN.smg = mk(56, 104, b => {
     arm(b, 32, 80, 104);
     sCaps(b, 28, 14, 28, 30, 2.4, 2.4, 2);
@@ -702,7 +727,7 @@ function aDrawFires() {
   // 火
   for (const f of A.fires) {
     const p = aProj(f.u, f.z),
-      FR = aThrowR(f.z),
+      FR = f.rm || aThrowR(f.z),
       hw = AR.molotov.ru * FR * lerp(150, 214, f.z),
       a = clamp(f.t / 0.6, 0, 1);
     ax.fillStyle = f.acid ? 'rgba(140,220,60,' + (0.3 + Math.sin(A.t * 6) * 0.08) * a + ')' : 'rgba(255,120,30,0.22)';
@@ -745,8 +770,8 @@ function aDrawBombs() {
     ax.ellipse(
       p.x,
       p.y,
-      AR.grenade.boom.ru * aThrowR(b.z) * lerp(150, 214, b.z),
-      AR.grenade.boom.rz * aThrowR(b.z) * 50,
+      (b.boom || AR.grenade.boom).ru * (b.rm || aThrowR(b.z)) * lerp(150, 214, b.z),
+      (b.boom || AR.grenade.boom).rz * (b.rm || aThrowR(b.z)) * 50,
       0,
       0,
       6.28,

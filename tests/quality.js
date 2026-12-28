@@ -13,6 +13,7 @@ const SHARED = [
   'arena_foes.js',
   'extras.js',
   'timed.js',
+  'guns.js',
   'bench.js',
   'shop.js',
   'stage.js',

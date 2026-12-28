@@ -14,13 +14,21 @@ HG_DATA.arena={
        knock:0.15,stun:0.4, crit:2.0,kick:1.25,sig:{name:'致命',stat:'crit',step:0.3,text:'爆頭倍率 +0.3'}},
     /* 釘槍：傷害低，但打中的怪被釘在原地 pin 秒（巨怪與 BOSS 只有三成）。extra＝不是一開始就有的槍，要買或撿 */
     nailgun:{name:'釘槍',  dmg:1.5,rate:0.15, mag:24,reload:1.2, reserve:72, knock:0,stun:0.1,crit:1.5,kick:0.3,pin:1.3,extra:true,sig:{name:'釘牢',stat:'pin',step:0.3,text:'釘住 +0.3 秒'}},
+    /* 榴彈發射器（遠距離版的散彈槍）：瞄準地板上的落點，榴彈飛 fly 秒後爆炸。dmg＝爆炸傷害、boom＝範圍；far＝範圍倍率 [落在最近, 落在最遠]（越遠越大）
+       拿著它的時候用汽油彈、手榴彈、冰霜彈，會改成從發射器打出去：範圍 ×itemBoost，而且不會因為落點遠而變小 */
+    launcher:{name:'榴彈槍',special:'launcher',dmg:18,rate:0.9,mag:1,reload:1.5,reserve:8,knock:0,stun:0,crit:1,kick:1.7,fly:0.35,boom:{ru:0.26,rz:0.2},far:[0.85,1.5],itemBoost:1.5,extra:true,
+              sig:{name:'裝藥',stat:'dmg',step:2.5,text:'爆炸傷害 +2.5'}},
+    /* 電弧槍：打中一隻，電流跳到旁邊 chain 隻（每跳一次傷害 ×fall；能跳的距離 chainR [橫向, 遠近]）。
+       導電的目標（淋濕、結冰、被釘住或夾住、站在酸液或油裡）：多跳 wetChain 隻，而且這條電路上的怪都麻痺 shock 秒 */
+    arc:{name:'電弧槍',special:'arc',dmg:2.4,rate:0.12,mag:40,reload:1.5,reserve:120,knock:0,stun:0.05,crit:1.3,kick:0.12,chain:2,chainR:[0.3,0.2],fall:0.7,wetChain:3,shock:0.6,extra:true,
+         sig:{name:'導電',stat:'chain',step:0.5,text:'每兩級多跳 1 隻'}},
   },
   /* 每把槍自己的「特性」升級（sig）：name 名稱｜stat 加強哪一個數值｜step 每級加多少｜text 畫面上的說明。等級上限在 mods.upgrades.sig。
      hardMul＝這把槍打硬目標（巨怪、菁英、BOSS）的傷害倍率（手槍 0.5，可以用特性升級補回來）
      pinVuln＝被釘住或被捕獸夾夾住的怪，受到「釘槍以外」的傷害倍率 */
   pinVuln:1.5,
-  weaponSfx:{pistol:'shot',shotgun:'shell',smg:'smg',magnum:'revolver',nailgun:'smg'},   // 每把槍開火的音效（data/sounds.js 的名稱）
-  weaponOrder:['pistol','shotgun','smg','magnum','nailgun'],
+  weaponSfx:{pistol:'shot',shotgun:'shell',smg:'smg',magnum:'revolver',nailgun:'smg',launcher:'shell',arc:'smg'},   // 每把槍開火的音效（data/sounds.js 的名稱）
+  weaponOrder:['pistol','shotgun','smg','magnum','nailgun','launcher','arc'],
   /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
      dark＝黑暗（場景本來就暗、停電、熄燈）時：spd 怪的速度倍率；blind＝準心不再變色提示打不打得到 */
   holster:1.8,
@@ -32,7 +40,7 @@ HG_DATA.arena={
   /* 投擲物：傷害跟著怪的血量一起變強（難度的血量倍率 ^ throwPow，再乘上關卡與波次的血量倍率）；
      丟得越近範圍越大：範圍 × near[0]（最遠）到 near[1]（最近） */
   throwables:{throwPow:0.8,near:[0.8,1.3]},
-  selfBoom:['grenade','barrel','lamp','mine','gas'],   // 這些爆炸炸到自己時不會致命（最多剩半顆心）
+  selfBoom:['grenade','barrel','lamp','mine','gas','launcher'],   // 這些爆炸炸到自己時不會致命（最多剩半顆心）
   openTime:1.3,   // 物資箱：準心指著它按住 E 幾秒打開（開的時候不能開槍）
   /* 酸液（膨脹者炸完留下的）：dps 每秒傷害（對怪會跟著血量成長）｜nearZ 落在這麼近的地方你也會被腐蝕｜hurtEvery 每幾秒扣 hurt 心 */
   acid:{dps:1.6,nearZ:0.7,hurtEvery:1.4,hurt:0.5},
@@ -322,7 +330,7 @@ HG_DATA.arena={
     cost:[5,1.6],
     drop:0.25,price:10,sell:4,
     /* 買子彈：[一次買幾發, 幾個零件]。手槍不用買 */
-    ammo:{shotgun:[6,3],smg:[36,3],magnum:[6,4],nailgun:[24,3]},   // sell＝多的插件拆掉換幾個零件
+    ammo:{shotgun:[6,3],smg:[36,3],magnum:[6,4],nailgun:[24,3],launcher:[2,5],arc:[40,4]},   // sell＝多的插件拆掉換幾個零件
     parts:{
       long   :{rare:1,name:'長槍管',slot:'barrel',for:['pistol','smg','magnum'],desc:'傷害 +25%',fx:{dmg:1.25}},
       rifled :{rare:2,name:'穿甲膛線',slot:'barrel',for:['pistol','smg','magnum'],desc:'多貫穿 1 個目標',fx:{pierce:1}},
@@ -358,6 +366,8 @@ HG_DATA.arena={
     smg    :{name:'衝鋒槍',desc:'高射速、每發緩速。對付成群的快怪。',weapon:'smg'},
     magnum :{name:'麥格農',desc:'高傷害、貫穿排成一線的所有怪。',weapon:'magnum'},
     nailgun:{name:'釘槍',desc:'傷害低，但把打中的怪釘在原地。',weapon:'nailgun'},
+    launcher:{name:'榴彈槍',desc:'瞄準地板的落點，越遠炸得越大。拿著它用投擲物會從發射器打出去、範圍更大。',weapon:'launcher'},
+    arc:{name:'電弧槍',desc:'電流會跳到旁邊的怪；淋濕、結冰、被釘住的怪會導電，跳更多隻並麻痺。',weapon:'arc'},
     heal   :{name:'急救包',desc:'回復 3 心。'},
     ammo   :{name:'彈藥箱',desc:'所有武器備彈回滿。'},
     mag    :{name:'擴充彈匣',desc:'所有武器彈匣 +25%。'},

@@ -724,6 +724,7 @@ function xDrawDevices() {
 }
 function xDrawTop() {
   xDrawDevices();
+  xGunDraw();
   for (const m of A.mons) {
     if (m.st === 'dead' || m.away) continue;
     const q = aPos(m),

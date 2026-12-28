@@ -62,7 +62,7 @@ HG_DATA.sounds={
     hit_heavy:{"volume":1,"vary":0.07,"layers":[{"wave":"sine","duration":0.13,"freq":95,"freqEnd":48,"gain":0.38},{"wave":"noise","duration":0.07,"gain":0.2,"filter":{"type":"lowpass","freq":1400,"freqEnd":300}},{"wave":"sawtooth","start":0.02,"duration":0.07,"freq":210,"freqEnd":120,"gain":0.08}]},
     hit_nail:{"volume":1,"vary":0.06,"layers":[{"wave":"square","duration":0.03,"freq":2100,"freqEnd":1500,"gain":0.07},{"wave":"triangle","start":0.01,"duration":0.07,"freq":190,"freqEnd":120,"gain":0.2}]},
     hit_zap:{"volume":1,"vary":0.15,"layers":[{"wave":"square","duration":0.05,"freq":2600,"freqEnd":900,"gain":0.06,"vibrato":{"rate":40,"depth":600}},{"wave":"noise","duration":0.04,"gain":0.07,"filter":{"type":"highpass","freq":4000,"freqEnd":6000}}]},
-    hit_burn:{"volume":0.7,"vary":0.15,"layers":[{"wave":"noise","duration":0.09,"attack":0.02,"gain":0.07,"filter":{"type":"bandpass","freq":3800,"freqEnd":2200}}]},
+    hit_burn:{"volume":1,"vary":0.15,"layers":[{"wave":"noise","duration":0.09,"attack":0.01,"gain":0.2,"filter":{"type":"bandpass","freq":3800,"freqEnd":2200}}]},
     shot:{"volume":1,"vary":0.06,"layers":[{"wave":"noise","duration":0.08,"gain":0.25,"filter":{"type":"lowpass","freq":9000,"freqEnd":1800}},{"wave":"sawtooth","duration":0.05,"freq":190,"freqEnd":171,"gain":0.15}]},
     shell:{"volume":1,"vary":0.06,"layers":[{"wave":"noise","duration":0.2,"gain":0.5,"filter":{"type":"lowpass","freq":9000,"freqEnd":1800}},{"wave":"sawtooth","duration":0.14,"freq":100,"freqEnd":90,"gain":0.28}]},
     smg:{"volume":1,"vary":0.06,"layers":[{"wave":"noise","duration":0.05,"gain":0.18,"filter":{"type":"lowpass","freq":9000,"freqEnd":1800}},{"wave":"square","duration":0.03,"freq":240,"freqEnd":216,"gain":0.1}]},

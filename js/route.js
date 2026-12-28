@@ -26,7 +26,7 @@ function routeNode(step, type, extra) {
       step,
       type,
       variant: vr && step > 0 && Math.random() < 0.5 ? aPick(vr) : null,
-      loc: !combat ? null : step === 0 ? 'house' : aPick(locIds),
+      loc: !combat ? null : step === 0 ? 'house' : aPick(locIds.filter(id => !G.map.path.slice(-2).some(q => q.loc === id))), // 不連著去同一個地點
       done: false,
       dark: combat && type !== 'boss' && Math.random() < ROUTE.stormChance,
       peek: pickWeighted(ROUTE.branch, e => e[1])[0],

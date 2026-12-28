@@ -14,7 +14,7 @@ const TL = {
     this.log = {
       format: 'homeguard-playlog',
       version: 1,
-      build: 'v84',
+      build: 'v85',
       mode,
       meta: Object.assign({ hard: META.heavy !== false }, meta), // hard＝一般難度（false＝簡單）
       started: new Date().toISOString(),
@@ -55,11 +55,11 @@ const TL = {
         w.shots++;
         if (e.hit) w.hits++;
         if (e.crit) w.crits++;
-        if (e.kill) w.kills += e.kill;
         if (e.n > 1) w.multi++;
       } else if (e.e === 'kill') {
         S.killsByKind[e.k] = (S.killsByKind[e.k] || 0) + 1;
         if (e.w && !S.weapons[e.w]) S.weapons[e.w] = { shots: 0, hits: 0, crits: 0, kills: 0, multi: 0 };
+        if (e.w) S.weapons[e.w].kills++; // 從擊殺事件算：連鎖、爆炸殺的也算在那把槍上
       } else if (e.e === 'hurt') {
         S.hurtBy[e.by || '?'] = (S.hurtBy[e.by || '?'] || 0) + (e.n || 1);
       } else if (e.e === 'mark') S.marks++;

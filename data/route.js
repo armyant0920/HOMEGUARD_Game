@@ -4,7 +4,7 @@
    scale(d)：第 d 排戰鬥節點的強度。 */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.route={
-  steps:10,depthMax:7,   // steps＝終點 BOSS 之前要走幾站｜depthMax＝終點的難度（中間照比例）
+  steps:10,depthMax:8,   // steps＝終點 BOSS 之前要走幾站｜depthMax＝終點的難度（中間照比例）
   branch:[[1,25],[2,50],[3,25]],   // 每個節點之後有幾條路 [數量, 權重]。路線是邊走邊產生的，不會匯合
   bossChoices:3,   // 終點給幾隻 BOSS 讓你選
   bossStage:{conductor:'subway',tanker:'gas'},   // 這些 BOSS 一定在這個場景
@@ -34,7 +34,7 @@ conductor:{name:'列車長',desc:'車廂一節一節進站倒出怪，牠在最�
   /* 波次產生器：cost 每隻怪的成本｜from 第幾排開始出現｜max 單一批的上限｜budget＝[基礎, 每排加多少, 每波加多少] */
   waveGen:{cost:{shambler:1,runner:1.5,crawler:0.6,spitter:2.2,climber:1.6,bloater:2.2,sniper:2.6,wrecker:2.4,thief:2.6,howler:2.4,brute:6},
     from:{shambler:1,runner:1,crawler:2,climber:2,spitter:3,sniper:3,wrecker:3,thief:4,bloater:4,brute:5,howler:3},
-    max:{spitter:2,sniper:2,bloater:3,brute:2,climber:4,crawler:8,howler:1},budget:[9,3.4,3]},
+    max:{spitter:2,sniper:2,bloater:3,brute:2,climber:4,crawler:8,howler:1},budget:[10,4.2,3]},
   /* 各遭遇的基礎參數 */
   defendDuration:[50,6],        // 秒＝[0]+[1]×排數
   spawn:[[4.0,5.0],0.34],       // 第 1 排的出怪間隔，之後每排各減 [1] 秒

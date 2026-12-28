@@ -144,14 +144,21 @@ function xOvertime(dt) {
     A.bannerT = 2;
     sfx.boom();
   }
-  const B = o.burn;
+  const B = o.burn,
+    live = A.fires.filter(f => f.ot).length; // 現在還在燒的有幾處（被灑水滅掉就歸零）
+  if (B.n > 0 && live === 0) {
+    B.n = 0; // 火被滅了：緩一陣子才會再燒起來，這段時間沒有濃煙
+    B.t = V.relief;
+    B.hurtT = V.hurtEvery;
+    aText(240, 150, '火滅了 — 暫時安全 ' + V.relief + ' 秒', '#7fe0c0', true);
+  }
   B.t -= dt;
   if (B.t <= 0) {
     B.t = V.spread; // 又多一處火：從最遠處一排一排燒過來
-    A.fires.push({ u: rand(-0.8, 0.8), z: Math.min(0.78, 0.12 + B.n * 0.09), t: 99999 });
+    A.fires.push({ u: rand(-0.8, 0.8), z: Math.min(0.78, 0.12 + B.n * 0.09), t: 99999, ot: true });
     B.n++;
   }
-  if (B.n >= V.smokeAt) {
+  if (live >= V.smokeAt) {
     B.hurtT -= dt;
     if (B.hurtT <= 0) {
       B.hurtT = V.hurtEvery;
@@ -182,7 +189,7 @@ function xTimedHud() {
   ctx.fillText(
     left > 0
       ? '失火前 ' + Math.ceil(left) + ' 秒'
-      : '火勢蔓延中' + (o.burn && o.burn.n >= AR.goals.overtime.smokeAt ? ' · 濃煙讓你一直掉血' : ''),
+      : '火勢蔓延中' + (A.fires.filter(f => f.ot).length >= AR.goals.overtime.smokeAt ? ' · 濃煙讓你一直掉血' : ''),
     480,
     108,
   );

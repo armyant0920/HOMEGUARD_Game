@@ -294,6 +294,8 @@ function aBegin(enc) {
     A.obj = { kind: 'guard', gen: g, failed: false };
   } else if (enc.type === 'survive') {
     A.obj = { kind: 'survive', t: enc.time, done: false };
+  } else if (enc.type === 'timed') {
+    A.obj = xTimedStart(enc.timed);
   } else if (enc.type === 'rush') {
     A.obj = { kind: 'rush', need: enc.need, kills: 0, done: false };
   } else if (enc.type === 'breakout') {
@@ -315,45 +317,46 @@ function aBegin(enc) {
 }
 /* 群戰模式：一個房間、6 波加 BOSS */
 const ARENA_HOOKS = {
-  onEnd(win) {
+  onEnd() {
+    const B = (META.bestTimed = META.bestTimed || {});
+    if (A.score > (B[A.stageId] || 0)) B[A.stageId] = A.score; // 每個場景各記最高分
     if (A.score > (META.bestArena || 0)) META.bestArena = A.score;
-    if (win) META.arenaWins = (META.arenaWins || 0) + 1;
   },
-  summary: () => '群戰 · 分數 ' + A.score,
-  ui: { best: () => '最佳分數 ' + (META.bestArena || 0) },
+  summary: () => '群戰 · ' + A.stage.name + ' · 擊殺 ' + A.kills + ' · 最高連殺 ' + A.bestCombo + ' · 分數 ' + A.score,
+  ui: {
+    winTitle: '時間到',
+    stageInTitle: true,
+    best: () => '這個場景的最佳 ' + ((META.bestTimed || {})[A.stageId] || 0) + ' 分',
+  },
 };
 registerMode({
   id: 'arena',
   order: 3,
-  label: '群戰 · 三個場景',
+  label: '群戰 · 限時拚分',
   rulesToggle: true, // 標題畫面可以切換難度（一般＝怪少而硬｜簡單＝成群雜魚）
-  lines: ['一個房間、6 波加 BOSS。怪物成群湧入，會被擊退、撞成一團、轟碎。', '每清完一波三選一。', '最後一波隨機是巨口或巢母。'],
+  lines: [
+    '一個隨機的場景、一個倒數。殺怪、連殺、打破牆上的東西都會加時間；打警報器叫下一批提前進場。',
+    '殺到一定數量會出菁英和首領。時間到就結算，每個場景各記最高分。',
+    '三把槍都帶著，每殺幾隻掉一份子彈。',
+  ],
   start: () => arenaStart(),
-  best: () => '群戰 ' + (META.bestArena || 0) + ' 分',
+  best: () => '群戰最高 ' + (META.bestArena || 0) + ' 分',
 });
 function arenaStart() {
   aNewRun('arena', Object.assign({}, ARENA_HOOKS, { rules: META.heavy === false ? null : AR.heavy }));
-  const waves = AR.waves.slice(),
-    bossKind = aPick(['maw', 'hive', 'nest']),
-    bw = aBossWave(bossKind);
-  if (bw) waves[waves.length - 1] = bw;
-  TL.start('arena', { hearts: A.hearts, boss: bossKind });
-  // 一局經過幾個不同的場景
+  A.arsenal = AR.weaponOrder.filter(k => !AR.weapons[k].extra);
+  A.owned = A.arsenal.slice(0, 3);
   const pool = Object.keys(AR.stages).filter(id => !AR.stages[id].reserved),
-    stageSeq = [];
-  while (stageSeq.length < AR.arenaScenes && pool.length) stageSeq.push(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
-  const forced = new URLSearchParams(location.search).get('stage'); // 編輯器的「試玩這個場景」
-  if (AR.stages[forced]) ((stageSeq.length = 0), stageSeq.push(forced));
+    forced = new URLSearchParams(location.search).get('stage'), // 編輯器的「試玩這個場景」
+    stage = AR.stages[forced] ? forced : aPick(pool);
+  TL.start('arena', { hearts: A.hearts, stage });
   aBegin({
-    waves,
-    stage: stageSeq[0],
-    stageSeq,
-    type: 'arena',
+    waves: [{ name: '限時', events: [{ t: 1, at: 'door', k: 'shambler', n: 2, gap: 0.8 }] }],
+    stage,
+    type: 'timed',
+    timed: xTimedCfg(2, true),
     final: true,
-    perksBetween: true,
-    twists: AR.twists.chance.arena,
     events: AR.events.chance.arena,
-    waveHp: AR.scaling.waveHp,
   });
 }
 /* 這隻 BOSS 的那一波（hive＝巢母沒有本體的怪，另外寫；沒有專屬的波＝巨口，用群戰的最後一波） */
@@ -584,7 +587,8 @@ function aMkMon(kind, at, stage) {
   };
   // 菁英：菁英節點機率高；其他場合從第 3 波起偶爾出現
   const eliteChance = A.enc.elite ? AR.elite.chance : A.wave >= 2 || A.enc.eliteBase ? AR.elite.base : 0; // eliteBase：沒有波次的模式（守家）用它開啟
-  if (!M.part && !big && Math.random() < eliteChance) {
+  if (!M.part && !big && (A.forceElite || Math.random() < eliteChance)) {
+    A.forceElite = false; // 限時：殺到一定數量，下一隻指定是菁英
     const ks = Object.keys(AR.elite.affixes).filter(k => k !== 'shade' || A.ui.lights); // 暗影只在有燈光系統的模式出現
     m.elite = ks[(Math.random() * ks.length) | 0];
     m.hp = m.maxHp = M.hp * AR.elite.hpMul;
@@ -1598,7 +1602,9 @@ function aFire(burstShot) {
       hits = 1;
       sfx.crack();
       aDebris(bk.x + bk.w / 2, bk.y + bk.h / 2, 10, FLOOR0 + rand(0, 8), ['#6a5a40', '#d8d0b8', '#2a2030']);
-      if (Math.random() < AR.breaks.chance) aLoot(bk.x + bk.w / 2, bk.y + bk.h / 2);
+      if (xBreak(bk)) {
+        // 限時：打破東西是加時間，不掉物資
+      } else if (Math.random() < AR.breaks.chance) aLoot(bk.x + bk.w / 2, bk.y + bk.h / 2);
       else aText(bk.x + bk.w / 2, bk.y, '空的', '#889');
     } else aDecalHole(px, py);
   }

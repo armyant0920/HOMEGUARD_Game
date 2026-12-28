@@ -300,6 +300,7 @@ function xMoved(m, z0, u0, dt) {
 }
 function xKill(m, o, p) {
   o = o || {};
+  xTimedKill(m, p);
   const R = A.obj && A.obj.kind === 'rush' && !A.obj.done && !m.M.part ? A.obj : null;
   if (R) {
     R.kills++;
@@ -476,6 +477,7 @@ const X_DEV = {
   alarm(p, D) {
     A.gadgets.push({ k: 'decoy', u: p.u, z: p.z + 0.02, t: D.t, age: 0, fixed: true });
     sfxAtA({ u: p.u, z: p.z }, 'alert');
+    xTimedCall();
     return '警報響了：怪都往這邊走';
   },
 };
@@ -548,6 +550,8 @@ function xFixtures(dt) {
 /* ---------- 每幀 ---------- */
 function xUpdate(dt) {
   xGadgets(dt);
+  xTimedUpdate(dt);
+  xOvertime(dt);
   xOiled(dt);
   xFixtures(dt);
   // 地上的油：碰到火就燒起來（火會沿著相鄰的油一路燒過去）

@@ -169,7 +169,7 @@ HG_DATA.arena={
            flank:{name:'兩邊同時衝進來！',sub:'左右都有',n:4,kinds:['runner','shambler','shambler']}}},   // flank＝左右兩側貼近的位置同時冒出一批   // z＝落在多遠的地方（離你有一段距離）｜stun＝落地後暈幾秒才開始爬
   /* 同行者（逃離小鎮路上救的人）：每 every 秒朝最靠近你的怪開一槍，傷害 dmg（跟著怪的血量成長） */
   buddy:{every:2.2,dmg:3},
-  arenaScenes:3,
+  arenaScenes:1,
   /* 關卡中的補給來源。
      bird：不時飛過畫面的烏鴉（中立），射中會掉東西。every＝間隔秒數範圍；speed＝橫越速度(px/s)
      breaks：牆上可以打破的裝飾（位置由場景的 decor 決定），chance＝打破後掉東西的機率
@@ -183,7 +183,17 @@ HG_DATA.arena={
   pulse:{surge:9,lull:6},
   /* rush 湧入：不分波次，怪照固定的節奏一直進來，不管場上已經有幾隻（上限是平常的 capMul 倍，最多 cap 隻）；殺滿 need[0]＋深度×need[1] 隻就過關（一般難度怪少而硬，數量照比例減少）。
      rate＝出怪間隔的倍率（越小越快）｜ammoEvery＝每殺幾隻掉一份子彈 */
-  goals:{rush:{need:[20,4],capMul:2.4,cap:26,rate:0.7,ammoEvery:5},survive:{time:[40,6]},hunt:{appear:5,hpMul:5,necro:{from:2,chance:0.55},   // necro：從第幾排起、多少機率首領是喚屍者
+  /* timed 限時：一場有固定數量的怪（total[0]＋深度×total[1]，一般難度照比例減少）和一個倒數（time 秒）。
+       怪照你殺的速度補：場上少於平常上限的 keep 倍就補下一隻。每殺一隻加 addKill 秒；連殺到 combo 的那幾個數字時各加那麼多秒。
+       打破牆上的東西（時鐘、畫…）加 clock 秒，不掉物資｜打警報器馬上多叫 call 隻進場
+       每殺 eliteEvery 隻，下一隻是菁英｜殺到總數的 bossAt 比例時各來一隻首領（bosses 依序）｜ammoEvery＝每殺幾隻掉一份子彈
+       時間到：score（群戰）＝結算分數；小鎮＝算失敗、沒有獎勵。提早全滅：每剩 1 秒多 endScore 分；小鎮每剩 scrapPer 秒多 1 個零件
+     overtime 拖太久：突圍、搜索這種可以一直耗的目標，超過 after[0]＋深度×after[1] 秒後失火——每 spread 秒多一處火（從最遠處往你這邊燒，怪也會被燒），
+       燒到第 smokeAt 處之後，你每 hurtEvery 秒被濃煙嗆掉 hurt 心 */
+  goals:{timed:{time:60,total:[36,5],keep:0.8,addKill:1.3,combo:{5:3,10:5,15:7,20:9,30:12},clock:5,call:4,eliteEvery:10,bossAt:[0.5,0.85],bosses:['brute','necro'],ammoEvery:6,endScore:25,scrapPer:4,
+           arena:{time:75,total:90,depthPer:9}},   // arena＝群戰（純拚分）的設定：總數、每殺幾隻難度升一級
+    overtime:{after:{breakout:[45,5],search:[55,6]},spread:6,smokeAt:4,hurtEvery:5,hurt:0.5},
+    rush:{need:[20,4],capMul:2.4,cap:26,rate:0.7,ammoEvery:5},survive:{time:[40,6]},hunt:{appear:5,hpMul:5,necro:{from:2,chance:0.55},   // necro：從第幾排起、多少機率首領是喚屍者
     deep:{from:4,kind:'brute',hpMul:2.2},kind:'spitter'},endlessRate:[1.5,0.11]},   // endlessRate＝每 1 成本隔幾秒＝[0]-[1]×排數
   /* 菁英詞綴（路線的菁英節點）：血量 ×hpMul、零件 ×scrapMul */
   elite:{base:0.07,chance:0.3,hpMul:2,scrapMul:3,affixes:{armored:'裝甲',frenzy:'狂暴',cloaked:'隱形',commander:'指揮官',shield:'持盾',grabber:'抓人',screamer:'尖叫',eater:'啃屍',shade:'暗影'},

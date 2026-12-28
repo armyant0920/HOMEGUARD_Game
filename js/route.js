@@ -203,6 +203,10 @@ function routeEnc(nd, d, bossKind) {
       ),
     };
     if (nd.variant === 'survive') enc.time = GL.survive.time[0] + GL.survive.time[1] * d;
+    if (nd.variant === 'timed') {
+      enc.endless = null; // 限時有自己的補怪方式
+      enc.timed = xTimedCfg(d, false);
+    }
     if (nd.variant === 'rush') {
       enc.need = Math.round((GL.rush.need[0] + GL.rush.need[1] * d) * ((A.rules && A.rules.countMul) || 1));
       enc.endless.rate *= GL.rush.rate;

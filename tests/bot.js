@@ -210,7 +210,11 @@ function step(policy, noise, react, st) {
 }
 function run(policy, noise, react, maxT, setup, mode) {
   newGame(mode || 'arena');
-  if (setup) setup();
+  if (setup) {
+    A.obj = null; // 固定情境：不要限時模式自己補怪
+    A.owned = A.arsenal.slice(); // 每把槍都要能測
+    setup();
+  }
   const st = { t: 0, rt: 0 };
   let steps = 0;
   const hp0 = A.hearts;

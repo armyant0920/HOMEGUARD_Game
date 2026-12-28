@@ -21,7 +21,7 @@ function xIgnite(m) {
     if (m.st === 'hurt') m.st = 'walk';
   }
   const q = aPos(m);
-  aText(q.x, q.y - m.M.h * q.s - 14, m.M.tanker ? '燒起來了 — 牠衝過來了！' : '點著了 — 牠衝過來了！', '#ffb040', true);
+  aText(q.x, q.y - m.M.h * q.s - 14, m.M.tanker ? '燒起來了 — 牠急了！' : '點著了 — 牠衝過來自爆！', '#ffb040', true);
   sfx.boom();
 }
 /* 油罐的閥門在畫面上的位置 */
@@ -41,6 +41,7 @@ function xValves(m) {
 function xTankerHit(m, o) {
   const T = m.M.tanker;
   if (o.pure) return 1; // 閥門爆掉扣的那一段
+  if (m.st === 'windup' && o.crit) m.flGot = (m.flGot || 0) + o.dmg0; // 蓄力噴火時打頭：累積夠了就打斷
   if (o.raw) return 0.5; // 爆炸、陷阱
   const v = o.hx === undefined ? null : xValves(m).find(v => !v.open && Math.hypot(o.hx - v.x, o.hy - v.y) <= v.r + 2);
   if (!v) {
@@ -126,37 +127,116 @@ function xPre(m, dt) {
       aLaunch(m, 'rock'); // 丟剪票鉗（可以打下來）
     }
   }
-  if (m.M.tanker && m.st !== 'dead' && m.st !== 'enter') xTanker(m, dt);
+  if (m.M.oil && m.st !== 'dead') {
+    const O = m.M.oil,
+      boss = A.mons.find(o => o.M.tanker && o.st !== 'dead');
+    if (!m.ablaze && boss && (boss.ph || 0) >= boss.M.tanker.prelit && m.st === 'walk') xIgnite(m); // 油罐發狂之後：護衛一進場就著火
+    if (m.ablaze > 0 && m.z >= AR.atkZ - 0.03) {
+      aPlayerHurt(O.hurt, 'oilman'); // 著火的油人衝到面前：自爆
+      aText(240, 160, '油人在你面前炸開！', '#ff6a1e', true);
+      aKill(m, { w: 'fire', gib: true });
+    }
+  }
 }
+/* 油罐的行為（A_AI.tanker）：在遠處甩油、甩火，走到近處噴火，再退回去 */
 function xTanker(m, dt) {
-  const T = m.M.tanker;
+  if (m.st === 'enter') return false; // 進場用一般的走法
+  const T = m.M.tanker,
+    q = aPos(m),
+    rate = (m.ablaze > 0 ? T.hurry : 1) * (1 + (m.ph || 0) * 0.15),
+    say = (s, c) => aText(q.x, q.y - m.M.h * q.s - 14, s, c || '#ffd24a', true);
   if (m.chunk > 0) {
     const c = m.chunk; // 閥門爆掉扣的那一大段血（照樣受階段門檻限制）
     m.chunk = 0;
     aHit(m, c, { w: 'valve', raw: true, pure: true });
     if (m.st === 'dead') return;
   }
-  if (m.leak) {
-    // 一路走一路漏：身後拖出一條油跡（引線）
-    if (m.trailZ === undefined || m.z - m.trailZ >= T.trail) {
-      m.trailZ = m.z;
-      A.oils.push({ u: m.u + rand(-0.03, 0.03), z: Math.max(0.05, m.z - 0.03), t: AR.oilLife });
+  if (m.leak && (m.trailZ === undefined || Math.abs(m.z - m.trailZ) >= T.trail)) {
+    m.trailZ = m.z; // 一路走一路漏：地上拖出一條油跡
+    A.oils.push({ u: m.u + rand(-0.03, 0.03), z: Math.max(0.05, m.z - 0.02), t: AR.oilLife });
+  }
+  m.anim += dt * 0.7 * rate;
+  if (m.st === 'hurt') {
+    m.t -= dt;
+    if (m.t <= 0) m.st = 'walk';
+    return;
+  }
+  if (m.st === 'windup') {
+    // 蓄力噴火：頭上的火變大。打頭打斷
+    m.t -= dt * rate;
+    if ((m.flGot || 0) >= m.maxHp * T.flame.need) {
+      m.st = 'hurt';
+      m.hf = 0;
+      m.t = T.flame.stagger;
+      m.goal = 'far';
+      m.step = 0;
+      m.actT = T.toss.first;
+      say('打斷了 — 趁現在打閥門！', '#7fe0c0');
+      sfx.stagger();
+    } else if (m.t <= 0) {
+      m.st = 'attack';
+      m.t = T.flame.dur;
+      m.tick = 0;
+      sfx.boom();
     }
+    return;
   }
-  m.spdMul *= m.ablaze > 0 ? T.burnSpd : 1;
-  m.tossT = (m.tossT === undefined ? T.toss.first : m.tossT) - dt;
-  if (m.tossT <= 0 && m.st === 'walk') {
-    m.tossT = T.toss.every;
+  if (m.st === 'attack') {
+    // 噴火：燒你，也點燃牠前方地上的油
+    m.t -= dt;
+    m.tick -= dt;
+    A.shake = Math.max(A.shake, 0.3);
+    for (const o of A.oils) if (o.z > m.z + 0.04) o.lit = true;
+    if (m.tick <= 0) {
+      m.tick = T.flame.every;
+      A.graceUntil = 0;
+      aPlayerHurt(T.flame.dmg + (A.oiled > 0 ? T.oiled.dmg : 0), 'flame');
+      if (A.oiled > 0) ((A.oiled = 0), aText(240, 170, '身上的油燒起來了！', '#ff6a1e', true));
+    }
+    if (m.t <= 0) ((m.st = 'walk'), (m.goal = 'far'), (m.step = 0), (m.actT = T.toss.rest));
+    return;
+  }
+  // 走向目前要去的位置（遠或近）
+  const gz = m.goal === 'near' ? T.nearZ : T.farZ,
+    sp = m.M.spd * (m.spd0 || 1) * (m.goal === 'near' ? T.rush : 3.5) * rate * dt;
+  m.u += clamp((m.tu || 0) - m.u, -dt * 0.1, dt * 0.1);
+  if (Math.abs(m.z - gz) > 0.012) {
+    m.z += clamp(gz - m.z, -sp, sp);
+    return;
+  }
+  if (m.goal === 'near') {
+    m.st = 'windup';
+    m.t = T.flame.wind;
+    m.flGot = 0;
+    say('要噴火了 — 打牠頭上的火打斷！', '#ff8070');
+    sfxAtA(m, 'alert');
+    return;
+  }
+  m.actT = (m.actT === undefined ? T.toss.first : m.actT) - dt * rate;
+  if (m.actT > 0) return;
+  m.step = m.step || 0;
+  if (m.step === 0) {
     aLaunch(m, 'oil');
-    aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 14, '甩油 — 打下來！', '#ffd24a', true);
-  }
-  if (m.z >= T.blowZ) {
-    aPlayerHurt(T.hurt, 'tanker'); // 走到你面前：整個炸開
-    aKill(m, { w: 'tanker', gib: true });
-  }
+    say('甩油 — 打下來！');
+    m.actT = T.toss.gap;
+  } else if (m.step === 1) {
+    aLaunch(m, 'ember');
+    say('甩火 — 打下來！', '#ff8070');
+    m.actT = T.toss.rest;
+  } else m.goal = 'near';
+  m.step++;
 }
 /* 有自己效果的飛行物打到你。回傳 true＝已經處理 */
 function xProjHit(pr) {
+  if (pr.kind === 'ember') {
+    const O = AR.monsters.tanker.tanker.oiled,
+      wet = A.oiled > 0;
+    A.oiled = 0;
+    aPlayerHurt(pr.dmg + (wet ? O.dmg : 0), 'ember');
+    if (wet) aText(240, 170, '身上的油燒起來了！', '#ff6a1e', true);
+    sfx.boom();
+    return true;
+  }
   if (pr.kind !== 'oil') return false;
   A.oiled = AR.monsters.tanker.tanker.oiled.t;
   aText(240, 150, '被潑了一身油 — 附近有火就會燒到你！', '#ffd24a', true);
@@ -181,11 +261,13 @@ function xBossNote(m) {
     const n = (m.valve || []).filter(v => v < 0).length;
     return (
       '油罐 — ' +
-      (m.ablaze > 0
-        ? '燒起來了！牠會衝得更快'
-        : n
-          ? '漏油了：把地上的油點起來燒牠（閥門 ' + n + '/4）'
-          : '身體打不穿：瞄準肚子上發亮的閥門')
+      (m.st === 'windup'
+        ? '要噴火了：打牠頭上的火打斷'
+        : m.ablaze > 0
+          ? '燒起來了！牠的動作變快'
+          : n
+            ? '漏油了：把地上的油點起來燒牠（閥門 ' + n + '/4）'
+            : '身體打不穿：瞄準肚子上發亮的閥門')
     );
   }
   return m.M.name + ' — 牠倒了其他的也跟著倒；丟過來的東西可以打下來';
@@ -223,6 +305,7 @@ function xKill(m, o, p) {
   if (m.M.conductor)
     for (const o2 of A.mons) if (o2 !== m && o2.st !== 'dead') aHit(o2, 9999, { w: 'boss', gib: true, raw: true }); // 列車長倒了，其他的跟著倒
   if (m.M.oil) A.oils.push({ u: m.u, z: m.z, t: AR.oilLife, lit: m.ablaze > 0 });
+  if (m.M.oil && m.ablaze > 0) aBoomAt(m.u, m.z, m.M.oil.boom, 'oilman', m); // 著火的油人死在哪就炸在哪
   if (m.M.ammoDrop) aText(p.x, p.y - m.M.h * p.s - 22, aGiveAmmo() || '子彈都是滿的', '#9cff7a', true);
   if (m.M.pin) {
     A.drops.push({ u: m.u, z: Math.min(m.z, 0.86), t: m.M.pin.fuse, t0: m.M.pin.fuse });
@@ -538,6 +621,24 @@ function xDrawTop() {
       s = q.s,
       hh = m.M.h * s,
       hw = m.M.hw * s;
+    if (m.M.tanker) {
+      // 頭上的母火：蓄力時變大；噴火時一道火柱朝你噴過來
+      const hx = q.x,
+        hy = q.y - hh * 0.97,
+        big = m.st === 'windup' ? 1 + (1 - m.t / m.M.tanker.flame.wind) * 3 : m.st === 'attack' ? 3 : 1;
+      for (let i = 0; i < 3; i++) {
+        const fh = (5 + Math.sin(A.t * 16 + i * 2) * 2) * s * big;
+        ar(ax, hx - (3 - i) * s * big, hy - fh, Math.max(2, 2 * s * big), fh, i === 1 ? '#ffd85a' : '#ff6a1e');
+      }
+      if (m.st === 'attack')
+        for (let i = 0; i < 60; i++) {
+          const k = (A.t * 2.4 + i / 60) % 1,
+            fx = lerp(hx, 240 + Math.sin(i * 1.7) * 150 * k, k),
+            fy = lerp(hy, 262, k * k),
+            w = 3 + k * 20;
+          ar(ax, fx - w / 2, fy - w / 2, w, w, i % 3 ? 'rgba(255,106,30,0.75)' : 'rgba(255,216,90,0.8)');
+        }
+    }
     if (m.M.tanker)
       for (const v of xValves(m)) {
         // 閥門：沒爆的發亮（可以打），爆了的一直噴油

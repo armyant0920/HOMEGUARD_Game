@@ -1278,7 +1278,7 @@ function aZone(m, q, px, py) {
 function aHitTest(m, px, py, pad, pierce) {
   if (m.away) return null; // 逃到場外去了
   if (m.st === 'enter' && m.kind !== 'boss' && !m.M.part) return null; // 還在翻進來的怪打不到，避免守在入口點名
-  if (m.st === 'hide' && m.cover && !m.cover.dead && !pierce) return null; // 躲在掩體後面
+  if (m.st === 'hide' && m.cover && !m.cover.dead && !pierce && aPropHit(m.cover, px, py, 0)) return null; // 躲在掩體後面：被掩體擋住的部分打不到，露出來的照樣打得到
   const q = aPos(m),
     f = aFrame(m),
     s = q.s,
@@ -1507,7 +1507,8 @@ function aFire(burstShot) {
     const nz = w.nearZ;
     for (const m of aAlive()) {
       if (m.st === 'enter' && m.kind !== 'boss' && !m.M.part) continue;
-      if (m.st === 'hide' && m.cover && !m.cover.dead) continue;
+      if (m.st === 'hide' && m.cover && !m.cover.dead && aPropHit(m.cover, aPos(m).x, aPos(m).y - m.M.h * aPos(m).s * 0.9, 0))
+        continue; // 整個頭都縮在掩體後面才打不到
       const q = aPos(m),
         cx = q.x,
         cy = m.kind === 'core' ? q.y - 36 : q.y - m.M.h * q.s * (q.flip ? -0.5 : 0.5),

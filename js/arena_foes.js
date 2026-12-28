@@ -8,6 +8,7 @@ const A_AI = {
   nest: (m, dt) => aNest(m, dt),
   necro: (m, dt) => aNecro(m, dt),
   thief: (m, dt) => aThief(m, dt),
+  tanker: (m, dt) => xTanker(m, dt),
 };
 function aBoss(m, dt) {
   const M = m.M,

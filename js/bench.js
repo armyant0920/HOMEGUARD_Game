@@ -18,7 +18,7 @@ function benchCost(k, u) {
 function benchRects() {
   const R = { weapons: [], slots: [], bag: [], ups: [], back: { x: 712, y: 478, w: 224, h: 46 } };
   Object.keys(AR.mods.upgrades)
-    .filter(u => !(u === 'carry' && aWbase(BENCH.weapon).reserve < 0)) // 子彈無限的槍沒有「攜彈」可以升
+    .filter(u => !(u === 'carry' && aWbase(BENCH.weapon).reserve < 0) && !(u === 'sig' && !aWbase(BENCH.weapon).sig)) // 子彈無限的槍沒有「攜彈」；沒有特性的槍沒有「特性」
     .forEach((u, i) => R.ups.push({ x: 250 + i * 85, y: 482, w: 81, h: 44, u }));
   A.arsenal
     .slice()
@@ -217,7 +217,7 @@ function benchDraw() {
   }
   // 升級：每把槍每一項分開買
   for (const r of R.ups) {
-    const U = AR.mods.upgrades[r.u],
+    const U = r.u === 'sig' ? Object.assign({}, AR.mods.upgrades.sig, aWbase(k).sig) : AR.mods.upgrades[r.u], // 特性：名稱與說明是這把槍自己的
       lv = A.wup[k][r.u],
       c = benchCost(k, r.u),
       ok = c !== null && A.scrap >= c;
@@ -229,7 +229,11 @@ function benchDraw() {
     ctx.fillText(U.name + ' ' + lv + '/' + U.max, r.x + 6, r.y + 18);
     ctx.fillStyle = ok ? '#ffd24a' : '#667';
     ctx.font = '11px monospace';
-    ctx.fillText(c === null ? '已滿' : (U.step > 0 ? '+' : '') + Math.round(U.step * 100) + '% ' + c + '零件', r.x + 6, r.y + 36);
+    ctx.fillText(
+      c === null ? '已滿' : (U.text || (U.step > 0 ? '+' : '') + Math.round(U.step * 100) + '%') + ' ' + c + '零件',
+      r.x + 6,
+      r.y + 36,
+    );
   }
   {
     const B = AR.mods.ammo[k],

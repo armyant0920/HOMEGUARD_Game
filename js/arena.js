@@ -35,6 +35,7 @@ function aWdef(k) {
   w.dmg *= 1 + U.dmg * UP.dmg.step;
   w.mag *= 1 + U.mag * UP.mag.step;
   w.reload *= 1 + U.reload * UP.reload.step;
+  if (w.sig && U.sig) w[w.sig.stat] = (w[w.sig.stat] || 0) + U.sig * w.sig.step; // 這把槍自己的特性
   // 裝在這把槍上的插件
   const M = A.wmods[k || A.weapon];
   for (const slot in M) {
@@ -110,7 +111,7 @@ function aNewRun(mode, hooks) {
     screenBlood: [], // 濺到畫面上的血
     lightT: 0, // 閃光彈把場景照亮還剩幾秒
     wmods: Object.fromEntries(AR.weaponOrder.map(k => [k, { barrel: null, mag: null, mech: null }])), // 每把槍裝的插件
-    wup: Object.fromEntries(AR.weaponOrder.map(k => [k, { dmg: 0, mag: 0, reload: 0, carry: 0 }])), // 每把槍各自買的升級等級
+    wup: Object.fromEntries(AR.weaponOrder.map(k => [k, { dmg: 0, mag: 0, reload: 0, carry: 0, sig: 0 }])), // 每把槍各自買的升級等級
     partsBag: [], // 還沒裝上去的插件
     burstLeft: 0,
     order: AR.weaponOrder.slice(), // 槍的排列順序（1、2、3 鍵）
@@ -1020,6 +1021,7 @@ function aHit(m, dmg, o) {
     if (m.kind === 'eye' && m.st !== 'windup' && Math.random() < 0.4) aText(hx, hy - 14, '閉著 — 等牠睜開', '#dc8ea0');
     if (m.kind === 'core' && h.stun <= 0 && Math.random() < 0.3) aText(hx, hy - 18, '眼睛閉著 — 先打觸手', '#dc8ea0');
   }
+  if (m.rootT > 0 && o.w !== 'nailgun' && !o.pure) dmg *= AR.pinVuln; // 被釘住／夾住：其他來源的傷害更痛
   dmg = xGate(m, dmg); // BOSS 的每個階段一定會打到：一下打不穿門檻
   m.hp -= dmg;
   m.flash = 0.09;
@@ -1377,7 +1379,7 @@ function aSwitch(k) {
 function aDmgFor(m, ht, w, base) {
   const hard = m.M.hard || m.elite;
   if (w.heavyMul && hard) base *= w.heavyMul;
-  if (w.name === AR.weapons.pistol.name && hard && m.kind !== 'tentacle' && m.kind !== 'eye') base *= AR.pistolHard; // 手槍打硬的東西打折（觸手和牆上的眼睛不算）
+  if (w.hardMul && hard && m.kind !== 'tentacle' && m.kind !== 'eye') base *= Math.min(1, w.hardMul); // 打硬的東西打折（觸手和牆上的眼睛不算）
   if (m.kind === 'boss') return base * (ht.weak ? m.M.weakMul : m.M.bodyMul);
   return ht.crit && m.kind !== 'core' ? base * w.crit : base;
 }

@@ -236,6 +236,7 @@ function run(policy, noise, react, maxT, setup, mode) {
 }
 function runRoute(noise, react) {
   newGame('route');
+  if (G.kit) (G.kit.opts[0].act(), (G.kit = null)); // 開局選槍：自動玩家固定拿散彈槍
   const st = { t: 0, rt: 0 };
   let steps = 0;
   const path = [];

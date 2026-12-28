@@ -6,15 +6,19 @@ HG_DATA.arena={
      knock 擊退（z 單位）｜stun 硬直秒數｜crit 爆頭倍率｜radius 範圍（畫面像素，散彈）｜near 貼臉加成：傷害與擊退從 [遠,近] 內插
      pierce 貫穿｜slow 每發緩速｜heat 連射擴散上限(px) */
   weapons:{
-    pistol :{name:'手槍',  dmg:2.3,rate:0.16, mag:12,reload:0.9, reserve:-1, knock:0.035,stun:0.14,crit:2.2,kick:0.5},
+    pistol :{name:'手槍',  dmg:2.3,rate:0.16, mag:12,reload:0.9, reserve:-1, knock:0.035,stun:0.14,crit:2.2,kick:0.5,hardMul:0.5,sig:{name:'穿甲',stat:'hardMul',step:0.1,text:'對硬目標 +10%'}},
     shotgun:{name:'散彈槍',pellets:8,dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:18,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],   // nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿
-      kick:1.6,gib:true},
-    smg    :{name:'衝鋒槍',dmg:2.1,rate:0.085,mag:36,reload:0.95, reserve:108,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28},
+      kick:1.6,gib:true,sig:{name:'轟退',stat:'knock',step:0.012,text:'擊退 +20%'}},
+    smg    :{name:'衝鋒槍',dmg:2.1,rate:0.085,mag:36,reload:0.95, reserve:108,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28,sig:{name:'緩速',stat:'slow',step:0.06,text:'每發多緩 6%'}},
     magnum :{name:'麥格農',pierce:3,dmg:13,  rate:0.5,  mag:6, reload:1.5, reserve:18, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
-       knock:0.15,stun:0.4, crit:2.0,kick:1.25},
+       knock:0.15,stun:0.4, crit:2.0,kick:1.25,sig:{name:'致命',stat:'crit',step:0.3,text:'爆頭倍率 +0.3'}},
     /* 釘槍：傷害低，但打中的怪被釘在原地 pin 秒（巨怪與 BOSS 只有三成）。extra＝不是一開始就有的槍，要買或撿 */
-    nailgun:{name:'釘槍',  dmg:1.5,rate:0.15, mag:24,reload:1.2, reserve:72, knock:0,stun:0.1,crit:1.5,kick:0.3,pin:1.3,extra:true},
+    nailgun:{name:'釘槍',  dmg:1.5,rate:0.15, mag:24,reload:1.2, reserve:72, knock:0,stun:0.1,crit:1.5,kick:0.3,pin:1.3,extra:true,sig:{name:'釘牢',stat:'pin',step:0.3,text:'釘住 +0.3 秒'}},
   },
+  /* 每把槍自己的「特性」升級（sig）：name 名稱｜stat 加強哪一個數值｜step 每級加多少｜text 畫面上的說明。等級上限在 mods.upgrades.sig。
+     hardMul＝這把槍打硬目標（巨怪、菁英、BOSS）的傷害倍率（手槍 0.5，可以用特性升級補回來）
+     pinVuln＝被釘住或被捕獸夾夾住的怪，受到「釘槍以外」的傷害倍率 */
+  pinVuln:1.5,
   weaponSfx:{pistol:'shot',shotgun:'shell',smg:'smg',magnum:'revolver',nailgun:'smg'},   // 每把槍開火的音效（data/sounds.js 的名稱）
   weaponOrder:['pistol','shotgun','smg','magnum','nailgun'],
   /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
@@ -40,11 +44,14 @@ HG_DATA.arena={
   /* web 蛛網：爬牆者在天花板上吐的。黏到你 webTime 秒內不能換方向（守家）、不能換槍（其他模式）；可以打下來 */
   webTime:5,webChance:0.5,
   /* 手槍打硬的東西（巨怪、菁英、BOSS、巢母的部位）傷害倍率 */
-  pistolHard:0.5,
+
   projectiles:{web:{dur:1.8,r:8,size:3.2,grow:2.6,arc:26,spread:40,hp:1,dmg:0},acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},oil:{dur:1.7,r:8,size:3.4,grow:2.6,arc:46,spread:50,hp:3,dmg:0,col:['#0b0a10','#1a1a26','#6a5ab0']},ember:{dur:1.5,r:8,size:3.4,grow:2.6,arc:40,spread:50,hp:3,dmg:1,col:['#3a1206','#ff6a1e','#ffd85a']},soul:{dur:1.5,r:7,size:3.2,grow:2.6,arc:18,spread:50,hp:2,dmg:1,col:['#0b140a','#4a9a3a','#c8ff9a']},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
   /* 攜帶式砲塔（C）：放在準心指的地上，自己射最近的怪。ammo 發打完就報廢；也會被怪打壞。start＝開局帶幾座 */
   /* 物品欄的道具：itemOrder＝在面板上的順序。每一種的資料在自己的那一行（砲塔在 deploy）：
      name 名稱｜key 快捷鍵｜start 開局帶幾個｜max 最多帶幾個；其他欄位是各自的效果 */
+  /* 開局選一把槍（撤離路線、逃離小鎮）：每把附帶不同的東西，讓選擇不只看槍本身。items＝多帶的道具 */
+  startKits:{shotgun:{desc:'貼臉爆發、把怪轟飛。沒有附帶別的',items:{}},smg:{desc:'射速高、每發緩速。附閃光彈 ×1、冰霜彈 ×1',items:{flash:1,frost:1}},
+             magnum:{desc:'單發高傷害、貫穿、打硬目標。附手榴彈 ×1、草藥 ×1',items:{grenade:1,herb:1}},nailgun:{desc:'把怪釘在原地，被釘住的怪受到的傷害 +50%。附捕獸夾 ×2、地雷 ×1、誘餌 ×1',items:{trap:2,mine:1,decoy:1}}},
   itemOrder:['molotov','grenade','flash','frost','herb','decoy','mine','trap','turret'],
   deploy:{name:'攜帶式砲塔',key:'C',start:1,max:3,ammo:36,rate:0.55,dmg:3},
   /* 手榴彈（V）：丟到準心的位置，fuse 秒後爆炸。離自己太近也會被炸到 */
@@ -311,7 +318,7 @@ HG_DATA.arena={
   mods:{
     slots:{barrel:'槍管',mag:'彈匣',mech:'機構'},
     /* 每把槍各自花零件升級（在改裝畫面）。step＝每級的變化（reload 是負的＝變快）｜max 最高幾級｜cost＝[第一級的價錢, 每級乘多少]，每把槍每一項分開算 */
-    upgrades:{dmg:{name:'傷害',step:0.15,max:5},mag:{name:'彈匣',step:0.25,max:4},reload:{name:'裝填',step:-0.12,max:4},carry:{name:'攜彈',step:0.35,max:4}},   // carry＝這把槍最多能帶幾發備彈
+    upgrades:{dmg:{name:'傷害',step:0.15,max:5},mag:{name:'彈匣',step:0.25,max:4},reload:{name:'裝填',step:-0.12,max:4},carry:{name:'攜彈',step:0.35,max:4},sig:{name:'特性',step:0,max:5}},   // carry＝這把槍最多能帶幾發備彈
     cost:[5,1.6],
     drop:0.25,price:10,sell:4,
     /* 買子彈：[一次買幾發, 幾個零件]。手槍不用買 */

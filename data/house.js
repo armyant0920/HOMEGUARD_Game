@@ -76,12 +76,12 @@ hiveX:{hp:650,easyHp:0.6,
     nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5,tentacle:1},bored:9},
   /* special＝這一夜會混進來的特色怪（data/arena.js）、tier＝牠們的行為等級｜necro＝夜晚進行到這個比例時，喚屍者從你面對的方向進來 */
   nights:[
-    {name:'第一夜',  dur:60, rate:1.7},
-    {name:'騷動',    dur:70, rate:1.4},
-    {name:'圍屋',    dur:75, rate:1.2,special:['soldier'],tier:2},
+    {name:'第一夜',  dur:60, rate:1.9},
+    {name:'騷動',    dur:70, rate:1.55},
+    {name:'圍屋',    dur:75, rate:1.2},
     {name:'巨影',    dur:80, rate:1.3,boss:'maw',bossHp:0.6},
     {name:'停電夜',  dur:85, rate:1.05,dark:true},
-    {name:'圍攻',    dur:90, rate:0.9,special:['soldier','oilman'],tier:3,necro:0.4},
+    {name:'圍攻',    dur:90, rate:0.9,necro:0.4},
     {name:'最後一夜',dur:100,rate:0.95,boss:'hive',bossHp:0.65},
   ],
   /* cap＝發電機各等級的電容量上限｜outage＝停電夜開場有多久（佔整夜的比例）完全沒電，只有電工所在的方向有電
@@ -90,6 +90,15 @@ hiveX:{hp:650,easyHp:0.6,
     hiveSpike:1.6},   // 守家的巢母夜要顧三個方向：牠射尖刺的間隔乘上這個倍率
   turret:[[0,0],[3,0.8],[4.5,0.6],[6,0.45]],
   back:{slow:1.25,firstHit:1.0,hitEvery:2.2},
+  startGuns:['pistol','shotgun'],   // 開局有的槍。衝鋒槍、麥格農在白天的商店買（shopGuns，每把 gunPrice 零件、每多一把再加 gunGrow）；其他的槍只能從外出的危險地點或訪客拿到
+  shopGuns:['smg','magnum'],gunPrice:16,gunGrow:6,
+  /* 白天「外出」：安全的地點不用打（就是原本的搜刮）；危險的地點一定有一場「搜索物資箱」的戰鬥。
+     perDay＝一天能去幾次危險地點｜offer＝每天從 places 抽幾個給你選｜minHp＝血少於這個不能去
+     戰鬥的難度＝depth[0] + 夜數×depth[1] + 這個地點的等級×depth[2]（最高 7）；那個地點的特色怪行為等級＝地點等級+1
+     可以隨時按 T 撤退：帶走已經打開的箱子，其他都沒有。全部打開並清完：零件 +full，加上這個地點的 gun（已經有了就改給 parts 個插件），地點升一級
+     傷和用掉的子彈都會帶進當晚。 */
+  trips:{perDay:1,offer:2,minHp:2,depth:[1,0.5,1],full:8,parts:2,
+    places:{gas:{stage:'gas',gun:'launcher'},store:{stage:'store',gun:'arc'},warehouse:{stage:'warehouse',gun:'nailgun'},basement:{stage:'basement',gun:null}}},
   day:{apBase:2,rest:2,turretFix:5,fence:8,sandbag:6,locker:8,scavenge:{again:0.65,scrap:[5,9],hurt:0.3,minHp:1.5,   // hurt＝回程被咬的機率（-1 心）｜minHp＝血少於這個不能出門
     weapon:0.35},upgrade:[8,20,48],turret:[14,30,60],generator:[12,32],barrels:2,perk:8,perkGrow:1.45,nailUp:[7,10],lootUp:[7,10]},
 };

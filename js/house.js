@@ -108,6 +108,8 @@ const HOUSE_HOOKS = {
     spikeMul: AR_H.power.hiveSpike,
     noKits: true,
     scrapMul: AR_H.scrapMul,
+    gunPrice: AR_H.gunPrice,
+    gunGrow: AR_H.gunGrow,
     actionX: W - 470,
     best: () => '最佳：撐過 ' + (META.bestNight || 0) + ' 夜',
   },
@@ -194,8 +196,8 @@ function houseStart() {
     backSide: 0,
   };
   A.scrap = AR_H.startScrap;
-  HS.carry = AR.weaponOrder.filter(k => !AR.weapons[k].extra).slice(0, AR.carryMax); // 一開始有的槍都帶著（最多 AR.carryMax 把；白天上方可以換）
-  A.arsenal = AR.weaponOrder.filter(k => !AR.weapons[k].extra);
+  HS.carry = AR_H.startGuns.slice(); // 開局只有這幾把；其他的要買或從外面帶回來
+  A.arsenal = AR_H.startGuns.slice();
   A.owned = HS.carry.slice();
   HS.night = 0; // 先到白天的畫面選同伴，按「入夜」才是第一夜
   houseDay();
@@ -1292,7 +1294,8 @@ function houseDay() {
   );
   for (const E of hEnts()) ((E.cameLast = E.came || 0), (E.came = 0));
   HS.scavToday = 0;
-  shopRoll(false); // 每天進一批新貨
+  shopRoll(AR_H.shopGuns); // 每天進一批新貨（也賣還沒有的基本槍）
+  hTripRoll();
   HS.dayPerks = [];
   while (HS.dayPerks.length < 3 && pool.length)
     HS.dayPerks.push({ k: pool.splice((Math.random() * pool.length) | 0, 1)[0], sold: false });
@@ -1320,6 +1323,42 @@ function hEntRect(E) {
     w: Math.max(26, R.w * k + 12),
     h: E.type === 'vent' ? 18 : 44,
   };
+}
+/* 到附近安全的地方搜刮（不用打）：一些零件和子彈，偶爾有別的；回程有機率被咬 */
+function hScavenge() {
+  const D = AR_H.day;
+  const S = D.scavenge,
+    got = [],
+    n = Math.round(rand(S.scrap[0], S.scrap[1]) * Math.pow(S.again, HS.scavToday++)); // 同一天越搜越少
+  A.scrap += n;
+  got.push('零件 +' + n);
+  {
+    const w = aPick(Object.keys(AR.mods.ammo).filter(k => A.arsenal.indexOf(k) >= 0)), // 只找得到你有的槍的子彈
+      s = A.ws[w];
+    s.reserve = Math.min(aWbase(w).reserve, s.reserve + AR.mods.ammo[w][0]);
+    got.push(aWbase(w).name + '子彈 +' + AR.mods.ammo[w][0]);
+  }
+  const r = Math.random();
+  if (r < 0.35) {
+    for (const k of AR.weaponOrder) if (aWbase(k).reserve > 0) A.ws[k].reserve = aWbase(k).reserve;
+    got.push('備彈回滿');
+  } else if (r < 0.7) {
+    A.scrap += 4;
+    got.push('另外找到零件 +4');
+  }
+  if (Math.random() < 0.35) {
+    got.push('插件「' + AR.mods.parts[aGivePart()].name + '」');
+  } else {
+    A.molotov = Math.min(AR.molotov.max, A.molotov + 2);
+    got.push('汽油彈 +2');
+  }
+  let msg = '搜刮：' + got.join('、') + '。';
+  if (Math.random() < S.hurt) {
+    A.hearts--;
+    msg += ' 回程被咬了一口（-1 心）。';
+    sfx.hurt();
+  } else sfx.pickup();
+  hLog(msg);
 }
 function houseDayButtons() {
   const D = AR_H.day,
@@ -1362,47 +1401,8 @@ function houseDayButtons() {
     hLog('所有入口修好了。');
   });
   const fit = A.hearts >= D.scavenge.minHp; // 傷太重不能出門
-  add(24, 144, 256, '外出搜刮', fit ? '1 行動 · 三成機率被咬（-1 心）' : '傷太重，先休息', ap && fit, () => {
-    HS.ap--;
-    const S = D.scavenge,
-      got = [],
-      n = Math.round(rand(S.scrap[0], S.scrap[1]) * Math.pow(S.again, HS.scavToday++)); // 同一天越搜越少
-    A.scrap += n;
-    got.push('零件 +' + n);
-    {
-      const w = aPick(Object.keys(AR.mods.ammo).filter(k => A.arsenal.indexOf(k) >= 0)), // 只找得到你有的槍的子彈
-        s = A.ws[w];
-      s.reserve = Math.min(aWbase(w).reserve, s.reserve + AR.mods.ammo[w][0]);
-      got.push(aWbase(w).name + '子彈 +' + AR.mods.ammo[w][0]);
-    }
-    const miss = AR.weaponOrder.filter(k => AR.weapons[k].extra && A.arsenal.indexOf(k) < 0); // 外面才找得到的槍：釘槍、榴彈槍、電弧槍
-    if (miss.length && Math.random() < S.weapon * 0.5) {
-      const k = miss[(Math.random() * miss.length) | 0];
-      aApplyPerk(k);
-      got.push('找到【' + aWbase(k).name + '】');
-    } else {
-      const r = Math.random();
-      if (r < 0.35) {
-        for (const k of AR.weaponOrder) if (aWbase(k).reserve > 0) A.ws[k].reserve = aWbase(k).reserve;
-        got.push('備彈回滿');
-      } else if (r < 0.7) {
-        A.scrap += 4;
-        got.push('另外找到零件 +4');
-      }
-      if (Math.random() < 0.35) {
-        got.push('插件「' + AR.mods.parts[aGivePart()].name + '」');
-      } else {
-        A.molotov = Math.min(AR.molotov.max, A.molotov + 2);
-        got.push('汽油彈 +2');
-      }
-    }
-    let msg = '搜刮：' + got.join('、') + '。';
-    if (Math.random() < S.hurt) {
-      A.hearts--;
-      msg += ' 回程被咬了一口（-1 心）。';
-      sfx.hurt();
-    } else sfx.pickup();
-    hLog(msg);
+  add(24, 144, 256, '外出', fit ? '1 行動 · 選要去哪裡' : '傷太重，先休息', ap && fit, () => {
+    HS.tripPick = true;
   });
   add(24, 192, 256, '休息', '1 行動 · 回復 ' + D.rest + ' 心', ap && A.hearts < A.maxHearts, () => {
     HS.ap--;

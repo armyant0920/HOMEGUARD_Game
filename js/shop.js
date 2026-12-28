@@ -25,7 +25,7 @@ function shopPick(ids, weight, n) {
   }
   return out;
 }
-/* 進一批新貨。guns＝這家店賣不賣槍 */
+/* 進一批新貨。guns＝這家店賣不賣槍（true＝全部都賣｜陣列＝只賣這幾把｜false＝不賣） */
 function shopRoll(guns) {
   const S = AR.shop,
     P = AR.mods.parts,
@@ -36,13 +36,13 @@ function shopRoll(guns) {
     guns: guns
       ? AR.weaponOrder
           .slice(1)
-          .filter(k => A.arsenal.indexOf(k) < 0)
+          .filter(k => A.arsenal.indexOf(k) < 0 && (guns === true || guns.indexOf(k) >= 0))
           .map(k => ({ k, sold: false }))
       : [],
   };
 }
 function shopOpen() {
-  if (!A.shop) shopRoll(false);
+  if (!A.shop) shopRoll(A.ui.shopGuns || false);
   SHOP.from = state;
   state = 'shop';
   sfx.toggle();
@@ -96,7 +96,7 @@ function shopRects() {
       desc: '新武器（最多帶 ' + AR.carryMax + ' 把）',
       sub: '武器',
       rare: 3,
-      price: S.weapon + S.weaponGrow * Math.max(0, A.arsenal.length - 2), // 手上的槍越多，下一把越貴
+      price: (A.ui.gunPrice || S.weapon) + (A.ui.gunGrow || S.weaponGrow) * Math.max(0, A.arsenal.length - 2), // 手上的槍越多，下一把越貴
       gone: it.sold,
     }),
   );

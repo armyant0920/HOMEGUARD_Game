@@ -97,8 +97,8 @@ function hVisitClick(mx, my) {
 {
   const day = SCREENS.hday;
   SCREENS.hday = {
-    draw: () => (day.draw(), HS.visitor && modalDraw(hVisitInfo())),
-    click: (x, y) => (HS.visitor ? hVisitClick(x, y) : day.click(x, y)),
+    draw: () => (day.draw(), HS.visitor ? modalDraw(hVisitInfo()) : HS.tripPick && modalDraw(hTripInfo())),
+    click: (x, y) => (HS.visitor ? hVisitClick(x, y) : HS.tripPick ? hTripClick(x, y) : day.click(x, y)),
     music: day.music,
   };
 }

@@ -333,8 +333,7 @@ function runHouse(noise, react, easy) {
           weak.hp = weak.maxHp;
         } else {
           HS.ap--;
-          const b = houseDayButtons().find(b => b.label === '外出搜刮');
-          b.act();
+          hScavenge();
         }
       }
       for (const pk of HS.dayPerks)

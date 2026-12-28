@@ -96,7 +96,7 @@ function xTimedUpdate(dt) {
 /* 殺了一隻：加時間；連殺到門檻再加；首領多加；每幾隻掉子彈 */
 function xTimedKill(m, p) {
   const o = A.obj;
-  if (!o || o.kind !== 'timed' || o.done || m.M.part) return;
+  if (!o || o.kind !== 'timed' || o.done || m.M.part || m.raisedBy) return; // 喚屍者叫起來的不算（不然可以一直刷時間）
   const T = AR.goals.timed,
     y = p.y - m.M.h * p.s - 30;
   o.kills++;

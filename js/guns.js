@@ -24,6 +24,17 @@ const X_GUN = {
       rm: lerp(w.far[1], w.far[0], clamp(g.z, 0, 1)),
       by: 'launcher',
     });
+    // 子母彈（插件）：主彈之後，周圍再炸幾顆小的
+    for (let i = 0; i < (w.cluster || 0); i++)
+      A.bombs.push({
+        u: clamp(g.u + Math.cos(i * 2.1) * 0.2, -1, 1),
+        z: clamp(g.z + Math.sin(i * 2.1) * 0.1, 0.05, 0.86),
+        t: w.fly + 0.25 + i * 0.08,
+        t0: 0.3,
+        boom: { ru: w.boom.ru * 0.7, rz: w.boom.rz * 0.7, dmg: w.dmg * 0.4 },
+        rm: 1,
+        by: 'launcher',
+      });
     return true;
   },
   /* 電弧：打中準心下最近的那一隻，再往旁邊跳 */

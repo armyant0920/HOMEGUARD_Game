@@ -57,6 +57,8 @@ function aWdef(k) {
     if (fx.burst) w.burst = fx.burst;
     if (fx.spread && w.radius) w.radius *= fx.spread;
     if (fx.pellets && w.pellets) w.pellets += fx.pellets;
+    for (const st of ['pin', 'chain', 'blast']) if (fx[st]) w[st] = (w[st] || 0) + fx[st]; // 專用插件：釘住的時間、電弧多跳幾隻、爆炸範圍
+    if (fx.cluster) w.cluster = fx.cluster;
     if (fx.far && w.near) w.near = [w.near[0] * fx.far, w.near[1]];
   }
   w.mag = Math.ceil(w.mag * A.mod.mag);
@@ -1006,7 +1008,7 @@ function aHit(m, dmg, o) {
   }
   if (m.M.necro && A.mons.some(x => x.raisedBy === m.id && x.st !== 'dead')) {
     dmg *= AR.necro.guardMul; // 牠叫起來的還活著：替牠擋掉大部分傷害
-    if (Math.random() < 0.4) aText(hx, hy - 16, '死者護著牠 — 先殺牠叫起來的', '#9cff7a');
+    if (!o.raw && A.t > (m.hintT || 0)) ((m.hintT = A.t + 2.5), aText(hx, hy - 16, '死者護著牠 — 先殺牠叫起來的', '#9cff7a')); // 火之類持續的傷害不提示；最多兩秒半一次
   }
   if (m.elite === 'armored' && !o.crit && !o.raw) {
     dmg *= 0.25;
@@ -1146,7 +1148,9 @@ function aHitProp(p, dmg, by) {
   p.flash = 0.09;
   const q = aProj(p.u, p.z);
   if (p.hp > 0) {
-    sfx.hit();
+    // 火是每一幀都在燒：不能每一幀都發聲（會變成一長串嗡嗡聲），改成偶爾一聲劈啪
+    if (by !== 'molotov') sfx.hit();
+    else if ((p.burnS = (p.burnS || 0) - 1) <= 0) ((p.burnS = 18), sfx.hit_burn());
     return;
   }
   p.dead = true;

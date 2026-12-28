@@ -96,7 +96,7 @@ function shopRects() {
       desc: '新武器（最多帶三把）',
       sub: '武器',
       rare: 3,
-      price: S.weapon,
+      price: S.weapon + S.weaponGrow * Math.max(0, A.arsenal.length - 2), // 手上的槍越多，下一把越貴
       gone: it.sold,
     }),
   );

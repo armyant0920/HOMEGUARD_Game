@@ -336,21 +336,27 @@ HG_DATA.arena={
     /* 買子彈：[一次買幾發, 幾個零件]。手槍不用買 */
     ammo:{shotgun:[6,3],smg:[36,3],magnum:[6,4],nailgun:[24,3],launcher:[2,5],arc:[40,4]},   // sell＝多的插件拆掉換幾個零件
     parts:{
-      long   :{rare:1,name:'長槍管',slot:'barrel',for:['pistol','smg','magnum'],desc:'傷害 +25%',fx:{dmg:1.25}},
-      rifled :{rare:2,name:'穿甲膛線',slot:'barrel',for:['pistol','smg','magnum'],desc:'多貫穿 1 個目標',fx:{pierce:1}},
+      long   :{rare:1,name:'長槍管',slot:'barrel',for:['pistol','smg','magnum','nailgun','arc','launcher'],desc:'傷害 +25%',fx:{dmg:1.25}},
+      rifled :{rare:2,name:'穿甲膛線',slot:'barrel',for:['pistol','smg','magnum','nailgun'],desc:'多貫穿 1 個目標',fx:{pierce:1}},
       choke  :{rare:2,name:'收束器',slot:'barrel',for:['shotgun'],desc:'擴散範圍 -40%、遠距離傷害 ×2',fx:{spread:0.6,far:2}},
       flare  :{rare:2,name:'喇叭口',slot:'barrel',for:['shotgun'],desc:'擴散範圍 +50%、彈丸 +4',fx:{spread:1.5,pellets:4}},
-      ext    :{rare:1,name:'加長彈匣',slot:'mag',for:['nailgun','pistol','smg','magnum','shotgun'],desc:'彈匣 +50%',fx:{mag:1.5}},
-      drum   :{rare:3,name:'彈鼓',slot:'mag',for:['smg','shotgun'],desc:'彈匣 ×2、裝填慢 30%',fx:{mag:2,reload:1.3}},
-      quick  :{rare:1,name:'快拆彈匣',slot:'mag',for:['nailgun','pistol','smg','magnum'],desc:'裝填時間 -40%',fx:{reload:0.6}},
+      ext    :{rare:1,name:'加長彈匣',slot:'mag',for:['pistol','smg','magnum','shotgun','nailgun','arc'],desc:'彈匣 +50%',fx:{mag:1.5}},
+      drum   :{rare:3,name:'彈鼓',slot:'mag',for:['smg','shotgun','nailgun','arc'],desc:'彈匣 ×2、裝填慢 30%',fx:{mag:2,reload:1.3}},
+      quick  :{rare:1,name:'快拆彈匣',slot:'mag',for:['pistol','smg','magnum','nailgun','arc','launcher'],desc:'裝填時間 -40%',fx:{reload:0.6}},
       burst  :{rare:3,name:'三連發',slot:'mech',for:['pistol','magnum'],desc:'按一下連射 3 發',fx:{burst:3}},
-      rapid  :{rare:2,name:'輕扳機',slot:'mech',for:['nailgun','pistol','smg','shotgun','magnum'],desc:'射速 +30%',fx:{rate:0.77}},
+      rapid  :{rare:2,name:'輕扳機',slot:'mech',for:['pistol','smg','shotgun','magnum','nailgun','arc','launcher'],desc:'射速 +30%',fx:{rate:0.77}},
       heavy  :{rare:2,name:'重型復進簧',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'硬直力 +50%、擊退 +50%',fx:{poise:1.5,knock:1.5}},
+      /* 專用插件（只有一把槍能裝）：pin 釘住多幾秒｜chain 電弧多跳幾隻｜blast 爆炸範圍多幾成｜cluster 主彈之後再炸幾顆小的 */
+      barbed :{rare:2,name:'倒鉤釘',slot:'barrel',for:['nailgun'],desc:'釘住的時間 +0.8 秒',fx:{pin:0.8}},
+      coil   :{rare:2,name:'增幅線圈',slot:'barrel',for:['arc'],desc:'電弧多跳 1 隻',fx:{chain:1}},
+      airburst:{rare:2,name:'空爆引信',slot:'barrel',for:['launcher'],desc:'爆炸範圍 +30%',fx:{blast:0.3}},
+      cluster:{rare:3,name:'子母彈',slot:'mech',for:['launcher'],desc:'主彈之後，周圍再炸 3 顆小的',fx:{cluster:3}},
     }},
   /* 商店（js/shop.js）。每次進貨：三種插件、三種消耗品，依稀有度（rare 1 普通｜2 少見｜3 稀有）加權抽。
      weights＝三種稀有度被抽中的權重｜part＝三種稀有度的插件價錢｜items：price 價錢、stock 一次進幾個（預設 2）
      weapon＝一把槍的價錢（只有路線的商店賣）｜sellRate＝賣消耗品拿回幾成 */
-  shop:{weights:[6,3,1],part:[8,14,22],weapon:16,sellRate:0.5,
+  shop:{weights:[6,3,1],part:[8,14,22],weapon:32,weaponGrow:8,sellRate:0.5,   // weapon＝買一把槍的價錢；手上每多一把（手槍和開局那把不算）再貴 weaponGrow
+    
     items:{
       ammo   :{name:'彈藥',rare:1,price:4,stock:3,desc:'補一份子彈給備彈最少的那把槍'},
       molotov:{name:'汽油彈',rare:1,price:5,desc:'G：在地上燒一陣子'},

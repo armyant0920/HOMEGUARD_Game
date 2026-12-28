@@ -289,6 +289,7 @@ function aRevive(c, frac, text, by) {
   m.z = c.z;
   m.hp = Math.max(1, m.maxHp * frac);
   m.revived = true;
+  if (by) m.spd0 *= AR.necro.raisedSpd; // 喚屍者叫起來的比較快
   m.raisedBy = by || 0; // 是誰叫起來的（喚屍者靠牠們擋子彈）
   const p = aProj(c.u, c.z);
   A.fx.push({ kind: 'pop', x: p.x, y: p.y - 10 * p.s, r: 26 * p.s, t: 0, life: 0.4, c: '#9cff7a' });
@@ -461,7 +462,7 @@ function aNecro(m, dt) {
         c: '#9cff7a',
         s: 1,
       });
-    if (m.hp <= m.castHp - N.breakDmg) {
+    if (m.hp <= m.castHp - m.maxHp * N.breakFrac) {
       m.st = 'hurt';
       m.t = 1;
       m.castT = N.every * 0.6;
@@ -485,6 +486,11 @@ function aNecro(m, dt) {
   if (m.z < N.holdZ) m.z = Math.min(N.holdZ, m.z + Math.max(0.05, m.M.spd) * m.spdMul * dt);
   m.u += clamp(m.tu - m.u, -dt * 0.15, dt * 0.15);
   if (Math.abs(m.tu - m.u) < 0.02) m.tu = rand(-0.5, 0.5);
+  m.boltT = (m.boltT === undefined ? N.bolt : m.boltT) - dt;
+  if (m.boltT <= 0 && m.z >= N.holdZ - 0.02) {
+    m.boltT = N.bolt;
+    aLaunch(m, 'soul'); // 魂火：可以打下來
+  }
   m.castT -= dt;
   if (m.castT <= 0 && m.z >= N.holdZ - 0.02) {
     m.st = 'windup';

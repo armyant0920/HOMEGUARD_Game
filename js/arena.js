@@ -2347,7 +2347,7 @@ function aHeavy(m, dt) {
     }
     return true;
   }
-  if (!(m.elite || m.kind === 'brute') || m.st !== 'walk' || m.z < HV.minZ || m.elite === 'screamer') return false;
+  if (!(m.elite || m.M.heavy) || m.st !== 'walk' || m.z < HV.minZ || m.elite === 'screamer') return false;
   if (A.mons.some(o => o.hv)) return false; // 同時只會有一隻在蓄力，才看得清楚要打誰
   m.hvT -= dt;
   if (m.hvT > 0) return false;
@@ -2657,6 +2657,7 @@ function aUpdProjectiles(dt) {
     }
     if (pr.t >= pr.dur) {
       A.projs.splice(i, 1);
+      if (xProjHit(pr)) continue; // 有自己效果的飛行物（油）
       if (pr.kind === 'acid') {
         A.acid = 2.6;
         sfx.spit();

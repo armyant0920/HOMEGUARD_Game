@@ -940,11 +940,12 @@ function aDrawProjs() {
       ax.save();
       ax.translate(pp.x, pp.y);
       ax.rotate(pr.rot + pr.t * 5);
-      ax.fillStyle = '#0b0a10';
+      const C = AR.projectiles[pr.kind].col || ['#0b0a10', '#5a4a40', '#7a6a58']; // 外框、主色、亮面
+      ax.fillStyle = C[0];
       ax.fillRect(-r - 1, -r - 1, r * 2 + 2, r * 2 + 2);
-      ax.fillStyle = '#5a4a40';
+      ax.fillStyle = C[1];
       ax.fillRect(-r, -r, r * 2, r * 2);
-      ax.fillStyle = '#7a6a58';
+      ax.fillStyle = C[2];
       ax.fillRect(-r, -r, r * 1.2, r * 0.8);
       ax.restore();
     }
@@ -1141,76 +1142,57 @@ function aDrawStatus() {
   }
 }
 /* BOSS 血條與當下的提示 */
+/* 一條 BOSS 血條：frac 0..1、底色、上面的字 */
+function aBossBar(y, frac, col, text, dark) {
+  rect(280, y, 400, 14, '#200');
+  rect(280, y, 400 * clamp(frac, 0, 1), 14, col);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(280, y, 400, 14);
+  ctx.textAlign = 'center';
+  ctx.font = '12px monospace';
+  ctx.fillStyle = dark ? '#000' : '#fff';
+  ctx.fillText(text, 480, y + 11);
+}
 function aDrawBossBars() {
-  const nec = A.mons.find(m => m.M.necro && m.st !== 'dead');
-  if (nec) {
-    rect(280, 58, 400, 14, '#200');
-    rect(280, 58, (400 * Math.max(0, nec.hp)) / nec.maxHp, 14, nec.away ? '#555' : '#6fae50');
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(280, 58, 400, 14);
-    ctx.textAlign = 'center';
-    ctx.font = '12px monospace';
-    ctx.fillStyle = '#fff';
-    ctx.fillText(
-      nec.away ? '喚屍者 — 躲起來了，馬上回來' : '喚屍者 — 牠舉手時集火打斷；受傷會逃走再回來；燒掉屍體牠就沒得叫',
-      480,
-      69,
+  const nec = A.mons.find(m => m.M.necro && m.st !== 'dead'),
+    nest = A.mons.find(m => m.M.nest && m.st !== 'dead'),
+    boss = A.mons.find(m => m.kind === 'boss' && m.st !== 'dead'),
+    other = A.mons.find(m => m.M.phased && m.st !== 'dead' && m !== nec && m !== nest && m !== boss),
+    h = A.hive;
+  if (nec)
+    aBossBar(
+      58,
+      nec.hp / nec.maxHp,
+      nec.away ? '#555' : '#6fae50',
+      nec.away ? '喚屍者 — 躲起來了，馬上回來' : '喚屍者 — 舉手時集火打斷；牠叫起來的還活著時幾乎打不動；燒掉屍體',
     );
-  }
-  const nest = A.mons.find(m => m.M.nest && m.st !== 'dead');
-  if (nest) {
-    rect(280, 58, 400, 14, '#200');
-    rect(280, 58, (400 * Math.max(0, nest.hp)) / nest.maxHp, 14, '#b08a3a');
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(280, 58, 400, 14);
-    ctx.textAlign = 'center';
-    ctx.font = '12px monospace';
-    ctx.fillStyle = '#fff';
-    ctx.fillText('蟲巢 — 飛蟲會擋子彈：用貫穿（麥格農）、散彈或爆炸', 480, 69);
-  }
-  const boss = A.mons.find(m => m.kind === 'boss' && m.st !== 'dead');
-  if (A.hive && A.hive.hp > 0) {
-    const h = A.hive;
-    rect(280, 58, 400, 14, '#200');
-    rect(280, 58, (400 * h.hp) / h.maxHp, 14, h.stun > 0 ? '#ffd23a' : '#a4506a');
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(280, 58, 400, 14);
-    ctx.textAlign = 'center';
-    ctx.font = '12px monospace';
-    ctx.fillStyle = h.stun > 0 ? '#000' : '#fff';
-    ctx.fillText(
+  if (nest) aBossBar(58, nest.hp / nest.maxHp, '#b08a3a', '蟲巢 — 飛蟲會擋子彈：用貫穿（麥格農）、散彈或爆炸');
+  if (other) aBossBar(58, other.hp / other.maxHp, '#c87a30', xBossNote(other));
+  if (h && h.hp > 0)
+    aBossBar(
+      58,
+      h.hp / h.maxHp,
+      h.stun > 0 ? '#ffd23a' : '#a4506a',
       h.note
         ? h.note
         : h.stun > 0
           ? '巢母 — 眼睛睜開了！射眼睛 ' + h.stun.toFixed(1) + 's'
           : '巢母 — 打觸手和尖刺都會扣血；再打斷 ' + (AR.hive.stunEvery - (h.tk % AR.hive.stunEvery)) + ' 根觸手逼牠睜眼',
-      480,
-      69,
+      h.stun > 0,
     );
-  }
-  if (boss) {
-    rect(280, 44, 400, 14, '#200');
-    rect(280, 44, (400 * boss.hp) / boss.maxHp, 14, '#cc1818');
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(280, 44, 400, 14);
-    ctx.textAlign = 'center';
-    ctx.font = '12px monospace';
-    ctx.fillStyle = '#fff';
-    ctx.fillText(
+  if (boss)
+    aBossBar(
+      44,
+      boss.hp / boss.maxHp,
+      '#cc1818',
       '巨口' +
         (boss.st === 'b_roar' || boss.st === 'b_stag'
           ? ' — 弱點外露！射發光的核心'
           : boss.st === 'b_wind'
             ? ' — 蓄力中，重擊打斷'
             : ''),
-      480,
-      55,
     );
-  }
 }
 /* 下方：武器格、推擊冷卻、汽油彈 */
 /* 道具的小圖示（面板上、拖曳時跟著滑鼠） */

@@ -41,7 +41,7 @@ HG_DATA.arena={
   webTime:5,webChance:0.5,
   /* 手槍打硬的東西（巨怪、菁英、BOSS、巢母的部位）傷害倍率 */
   pistolHard:0.5,
-  projectiles:{web:{dur:1.8,r:8,size:3.2,grow:2.6,arc:26,spread:40,hp:1,dmg:0},acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
+  projectiles:{web:{dur:1.8,r:8,size:3.2,grow:2.6,arc:26,spread:40,hp:1,dmg:0},acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},oil:{dur:1.7,r:8,size:3.4,grow:2.6,arc:46,spread:50,hp:3,dmg:0,col:['#0b0a10','#1a1a26','#6a5ab0']},soul:{dur:1.5,r:7,size:3.2,grow:2.6,arc:18,spread:50,hp:2,dmg:1,col:['#0b140a','#4a9a3a','#c8ff9a']},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
   /* 攜帶式砲塔（C）：放在準心指的地上，自己射最近的怪。ammo 發打完就報廢；也會被怪打壞。start＝開局帶幾座 */
   /* 物品欄的道具：itemOrder＝在面板上的順序。每一種的資料在自己的那一行（砲塔在 deploy）：
      name 名稱｜key 快捷鍵｜start 開局帶幾個｜max 最多帶幾個；其他欄位是各自的效果 */
@@ -62,6 +62,7 @@ HG_DATA.arena={
   /* BOSS 階段（巨口、蟲巢、油罐、單一房間的巢母）：血掉到 at 的比例時發狂——叫來 pack 這一批怪、速度 ×rage */
   /* 怪的共用特性（寫在 monsters 的每一行）：hard＝硬目標（麥格農加成、手槍打折）｜big＝體型大（誘餌不理、捕獸夾與釘槍只有部分效果）｜phased＝有階段的 BOSS
      ai＝用哪一套專屬行為（part 巢母的部位、maw 巨口、nest 蟲巢、necro 喚屍者、thief 竊賊；沒寫＝一般的怪）｜bossWave＝牠當 BOSS 時用哪一波（下面的 xxxWave） */
+  /* heavy＝會蓄力重擊（heavyHit）的怪。菁英一律會 */
   phases:{at:[0.66,0.33],rage:1.15,guard:1.5,   // guard＝剛發狂的幾秒內打不動；血量一次最多掉到下一個門檻
     pack:{n:4,gap:0.5,kinds:['runner','runner','shambler','crawler']}},
   /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
@@ -76,7 +77,7 @@ HG_DATA.arena={
     crawler :{name:'爬行者',hp:3, spd:0.27, dmg:0.5,kb:1.4,hw:15,h:16,score:8,scrap:0.5},
     spitter :{name:'吐酸者',hp:9, spd:0.075,dmg:1,kb:1,  hw:9, h:56,score:20,scrap:2,holdZ:0.4,spitEvery:4.2},
     bloater :{name:'膨脹者',hp:12,spd:0.06, dmg:2,kb:0.6,hw:17,h:50,score:20,scrap:2,boom:{ru:0.34,rz:0.2,dmg:9,propMul:2,acid:6}},   // propMul＝爆炸對工事的傷害倍率｜acid＝炸完留下一灘酸液幾秒
-    brute   :{hard:true,big:true,throwEvery:10,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
+    brute   :{hard:true,big:true,heavy:true,throwEvery:10,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
     /* 爬牆者：從窗戶爬上牆、沿天花板倒掛著過來，到頭頂才落下。在天花板上被打中會摔下來。ceilSpd＝天花板上的前進速度；dropAt＝爬到多近才落下 */
     climber :{name:'爬牆者',hp:7, spd:0.1,  dmg:0.5,kb:1.2,hw:15,h:16,score:25,scrap:2,ceilSpd:0.21,dropAt:0.74},
     /* 掩體射手：躲到掩體後面，探頭射骨刺（很快、很難擊落）。只有探頭時打得到，或用貫穿武器、燒牠、打爛掩體 */
@@ -100,9 +101,15 @@ HG_DATA.arena={
     /* 列車長（火車站的關底）：停在 holdZ 不靠近；每 whistle 秒吹一次哨，從車門叫來 pack 這一批；每 shoot 秒丟一次東西（可以打下來）。牠死了其他的怪也跟著倒 */
     conductor:{hard:true,big:true,phased:true,bossWave:'conductorWave',name:'列車長',hp:95,spd:0.08,dmg:1,kb:0.2,hw:10,h:70,score:800,scrap:10,conductor:{holdZ:0.34,whistle:8,shoot:4.5,pack:{n:3,kinds:['runner','shambler','crawler','riot','soldier']}}},
     soldier :{name:'感染的士兵',hp:15,spd:0.09,dmg:1,kb:1,hw:9,h:54,score:30,scrap:2,pin:{fuse:2.4}},
-    tanker  :{hard:true,big:true,phased:true,bossWave:'tankerWave',name:'油罐',  hp:230,spd:0.024,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
-              tanker:{leakAt:[0.8,0.6,0.4,0.2],slow:0.88,burn:4,dps:0.04,blowZ:0.8,hurt:2}},
-    necro   :{hard:true,ai:'necro',name:'喚屍者',hp:70,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
+    tanker  :{hard:true,big:true,phased:true,heavy:true,bossWave:'tankerWave',name:'油罐',  hp:240,spd:0.026,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
+              /* bodyMul＝打身體的傷害倍率（要打閥門）｜valves＝四個閥門的位置 [橫向（身體半寬的倍數）, 高度（身高的比例）]、valveR 命中半徑（身高的比例）
+                 valveHp＝一個閥門要吃多少傷害才爆（血量上限的比例）｜valveDmg＝爆一個扣多少血（比例）｜trail＝開始漏油後每走多遠滴一灘
+                 burn/dps＝漏油後被火點著一次燒幾秒、每秒扣血量的比例｜burnSpd＝著火時走路的速度倍率（火會把牠趕到你面前）
+                 toss＝每 every 秒甩一團油過來（可以打下來）；被潑到之後 oiled.t 秒內只要附近有火就會燒到你，扣 oiled.dmg 心
+                 blowZ＝走到多近就整個炸開、hurt＝炸到你扣幾心 */
+              tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.05,valveDmg:0.2,trail:0.045,
+                      burn:4,dps:0.022,burnSpd:1.5,toss:{every:6,first:4},oiled:{t:9,dmg:2,fireZ:0.5},blowZ:0.8,hurt:3}},
+    necro   :{hard:true,phased:true,ai:'necro',name:'喚屍者',hp:120,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
     nest    :{hard:true,big:true,phased:true,ai:'nest',bossWave:'nestWave',name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
     boss    :{hard:true,big:true,phased:true,ai:'maw',name:'巨口',  hp:210,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:2.2},
   },
@@ -206,7 +213,10 @@ HG_DATA.arena={
   nest:{size:0.8,z:0.2,keep:[8,13],hatch:0.5,dive:[2.2,0.9],diveDur:1.3,bugDmg:0.5,guard:70},
   /* 喚屍者（獵殺目標）：站在遠處（holdZ）不靠近。每 every 秒舉手施法 cast 秒，把最多 raise 具屍體叫起來（血量 hpFrac）；
      沒有屍體就叫 summon。施法時打掉牠 breakDmg 的血可以打斷。牠叫起來的只要還有活著的，牠受到的傷害 ×guardMul。每損失 fleeAt 比例的血就逃出去，過 back 秒從門回來。 */
-  necro:{holdZ:0.24,every:5,guardMul:0.2,cast:1.8,raise:2,hpFrac:0.6,breakDmg:8,fleeAt:0.34,maxFlee:2,back:[5,8],summon:{kind:'crawler',n:2}},
+  /* 喚屍者：every 幾秒喚屍一次、cast 舉手多久、raise 一次叫起幾具、hpFrac 叫起來的有幾成血、raisedSpd 叫起來的速度倍率
+     breakFrac＝舉手時要打掉牠多少血（血量上限的比例）才能打斷｜guardMul＝有牠叫起來的還活著時牠受到的傷害倍率
+     bolt＝每幾秒丟一團魂火（可以打下來）｜summon＝沒有屍體可叫時直接叫出來的怪 */
+  necro:{holdZ:0.24,every:4,guardMul:0.15,cast:1.5,raise:3,hpFrac:0.9,raisedSpd:1.25,breakFrac:0.07,bolt:3.5,fleeAt:0.34,maxFlee:2,back:[4,6],summon:{kind:'runner',n:3}},
   /* 竊賊：走到 holdZ 就停下來盯著你，蓄力 wind 秒後伸出舌頭捲走一把你沒拿在手上的槍（蓄力時打掉牠 breakDmg 的血可以打斷，retry 秒後再來）。
      得手之後不再攻擊，只會躲：守家時逃到別的方向（優先挑沒開燈的）；其他模式縮到場外 away 秒再回來躲在遠處。
      每被打掉 fleeAt 比例的血就再逃一次。殺掉牠槍就掉回來；一場（一夜）結束時還沒殺掉，牠會丟下槍逃走。同時最多一隻。 */
@@ -218,7 +228,7 @@ HG_DATA.arena={
      limb＝腿／手累積多少傷害（血量比例）會瘸／廢｜move＝血量掉到這些比例時撞破牆換到隔壁的方向（守家；腿瘸了就換不了） */
   maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33]},
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
-  tankerWave:{name:'BOSS · 油罐',boss:true,events:[{t:1,at:'door',k:'tanker',n:1,gap:1},{t:14,at:'winR',k:'oilman',n:2,gap:9},{t:30,at:'vent',k:'crawler',n:4,gap:3},{t:44,at:'winR',k:'oilman',n:2,gap:8}]},
+  tankerWave:{name:'BOSS · 油罐',boss:true,events:[{t:1,at:'door',k:'tanker',n:1,gap:1},{t:8,at:'winR',k:'oilman',n:6,gap:9},{t:16,at:'vent',k:'crawler',n:9,gap:5},{t:26,at:'winL',k:'runner',n:4,gap:11}]},
   /* 列車長的關卡：車廂一節一節進站（車門同時打開倒出一批），列車長在最後一節 */
   conductorWave:{name:'BOSS · 列車長',boss:true,events:[{t:1,at:'trainL',k:'shambler',n:4,gap:0.2},{t:1,at:'trainR',k:'crawler',n:5,gap:0.2},{t:15,at:'trainL',k:'runner',n:3,gap:0.2},{t:15,at:'trainR',k:'riot',n:2,gap:0.3},{t:30,at:'trainL',k:'soldier',n:3,gap:0.3},{t:30,at:'trainR',k:'brute',n:1,gap:1},{t:44,at:'trainL',k:'conductor',n:1,gap:1},{t:44,at:'trainR',k:'frozen',n:2,gap:0.3}]},
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},

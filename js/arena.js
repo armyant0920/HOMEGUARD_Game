@@ -995,7 +995,7 @@ function aHit(m, dmg, o) {
     !pierces &&
     m.st !== 'attack' &&
     m.st !== 'hurt' &&
-    !(m.M.shield && (o.zone === 'leg' || o.crit))
+    !(!m.elite && (o.zone === 'leg' || o.crit))
   ) {
     // 防暴盾只擋得住身體：打腳和爆頭照樣有效
     dmg *= EL.shield.block;

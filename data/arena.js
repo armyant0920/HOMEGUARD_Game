@@ -28,6 +28,7 @@ HG_DATA.arena={
      hardMul＝這把槍打硬目標（巨怪、菁英、BOSS）的傷害倍率（手槍 0.5，可以用特性升級補回來）
      pinVuln＝被釘住或被捕獸夾夾住的怪，受到「釘槍以外」的傷害倍率 */
   pinVuln:1.5,
+  tierDefault:2,
   weaponSfx:{pistol:'shot',shotgun:'shell',smg:'smg',magnum:'revolver',nailgun:'nailgun',launcher:'launch',arc:'zap'},
   /* 命中的聲音（依傷害來源；沒寫的用 hit） */
   weaponHit:{pistol:'hit',smg:'hit_soft',shotgun:'hit_heavy',magnum:'hit_heavy',nailgun:'hit_nail',arc:'hit_zap',turret:'hit_soft',buddy:'hit_soft',molotov:'hit_burn',acid:'hit_burn',steam:'hit_burn'},   // 每把槍開火的音效（data/sounds.js 的名稱）
@@ -114,21 +115,27 @@ HG_DATA.arena={
     core    :{hard:true,ai:'part',name:'巢母之眼',hp:9999,spd:0,dmg:0,kb:0,hw:40,h:84,score:800,scrap:0,part:true},
     thief   :{ai:'thief',name:'竊賊',  hp:14,spd:0.16,dmg:0,kb:0.8,hw:8, h:48,score:60,scrap:4,thief:true},   // 不咬人，專偷槍。行為見下面的 thief
     wrecker :{name:'拆除者',hp:22,spd:0.1, dmg:1,kb:0.6,hw:13,h:56,score:35,scrap:3,wrecker:true,propDmg:16},   // 專拆工事：先去打沙包、砲塔、掩體（每下 propDmg），拆光了才來找你
-    /* 地點特色怪（逃離小鎮的戰鬥地點第 2 級起混進來）。行為在 js/extras.js。
+    /* 地點特色怪。行為在 js/extras.js。
+       tiers＝隨地點等級解鎖的行為（第 1、2、3、4 級各一格，寫的是「這一級起多了什麼」，會累加）：hpMul／spdMul 血量與速度的倍率，其他欄位是各怪自己的開關。
+         小鎮的戰鬥地點用地點的等級；其他場合（限時、撤離路線、關底）一律用 tierDefault。
        oil＝油人：burn 點著後燒幾秒就死、spd 點著後速度倍率（死後留一灘油，油碰到火會燒起來）
        shield＝防暴盾：hp 盾吸收多少傷害會碎（打斷手也會掉盾；貫穿、火、爆炸不受盾影響）｜ammoDrop＝死後掉子彈
        ice＝凍屍：t 幾秒後解凍、block 冰殼還在時受到的傷害倍率、spd 解凍後的速度倍率（火可以馬上融掉）
        pin＝感染的士兵：死後掉一顆拔了插銷的手榴彈，fuse 秒後爆炸（指著它按 E 可以撿走）
        tanker＝油罐（BOSS）：leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
-    oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:7,spd:5.5,igniteAt:0.55,hurt:2,reachZ:0.55,reachHurt:1,boom:{ru:0.42,rz:0.28,dmg:12,fire:3}}},   // 身上帶著火苗：血掉到 igniteAt 以下（或碰到火）就整個燒起來。著火後衝到你面前自爆扣 hurt 心；在半路被打死或燒完就原地爆炸（boom，會炸到旁邊的怪），離你夠近（z ≥ reachZ）的話你也被波及 reachHurt 心
-    riot    :{name:'防暴警察',hp:20,spd:0.07,dmg:1,kb:0.5,hw:11,h:56,score:35,scrap:3,shield:{hp:16},ammoDrop:true},
-    frozen  :{name:'凍屍',  hp:13,spd:0.035,dmg:1,kb:0.7,hw:9,h:52,score:30,scrap:2,ice:{t:7,block:0.3,spd:6,shatter:{ru:0.4,rz:0.3,t:4}}},   // shatter＝還凍著的時候被殺：冰殼碎裂，範圍內的怪結冰 t 秒
+    oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:7,spd:5.5,igniteAt:0.55,hurt:2,reachZ:0.55,reachHurt:1,boom:{ru:0.42,rz:0.28,dmg:12,fire:3}},
+              tiers:[{},{trail:0.1},{hpMul:1.3,boomMul:1.3},{splash:true}]},   // 2 級：一路滴油｜3 級：更硬、炸得更大｜4 級：在你附近炸開會潑你一身油   // 身上帶著火苗：血掉到 igniteAt 以下（或碰到火）就整個燒起來。著火後衝到你面前自爆扣 hurt 心；在半路被打死或燒完就原地爆炸（boom，會炸到旁邊的怪），離你夠近（z ≥ reachZ）的話你也被波及 reachHurt 心
+    riot    :{name:'防暴警察',hp:20,spd:0.07,dmg:1,kb:0.5,hw:11,h:56,score:35,scrap:3,shield:{hp:16},ammoDrop:true,
+              tiers:[{},{shieldHp:28,spdMul:1.2},{hpMul:1.3,solid:true},{hpMul:1.3,spdMul:1.15}]},   // 2 級：盾更耐打、走得快｜3 級：盾打不碎（只能打腳、爆頭、打斷手、貫穿或用火）｜4 級：更硬更快
+    frozen  :{name:'凍屍',  hp:13,spd:0.035,dmg:1,kb:0.7,hw:9,h:52,score:30,scrap:2,ice:{t:7,block:0.3,spd:6,shatter:{ru:0.4,rz:0.3,t:4}},
+              tiers:[{},{block:0.2},{thaw:5,hpMul:1.3},{mend:true}]},   // 2 級：冰殼更硬｜3 級：解凍更快、更硬｜4 級：解凍的時候血回滿（所以要在凍著的時候殺掉）   // shatter＝還凍著的時候被殺：冰殼碎裂，範圍內的怪結冰 t 秒
     /* 列車長（火車站的關底）：停在 holdZ 不靠近；每 whistle 秒吹一次哨，從車門叫來 pack 這一批；每 shoot 秒丟一次東西（可以打下來）。牠死了其他的怪也跟著倒 */
     conductor:{hard:true,big:true,phased:true,bossWave:'conductorWave',name:'列車長',hp:95,spd:0.08,dmg:1,kb:0.2,hw:10,h:70,score:800,scrap:10,conductor:{holdZ:0.34,whistle:8,shoot:4.5,pack:{n:3,kinds:['runner','shambler','crawler','riot','soldier']}}},
     soldier :{name:'感染的士兵',hp:18,spd:0.09,dmg:1,kb:1,hw:9,h:54,score:40,scrap:3,pin:{fuse:2.4},
               /* 在遠處（z < aimZ）每 nadeEvery 秒停下來拔插銷 nadeWind 秒，丟一顆手榴彈過來（可以打下來）；走近之後每 aimEvery 秒舉槍瞄準 aimWind 秒，然後開一槍扣 aimDmg 心（擋不掉）。
                  準備的時候把牠打出硬直、或把手打廢，就會中斷 */
-              sol:{aimZ:0.42,nadeEvery:7,nadeWind:1.2,aimEvery:4.5,aimWind:1.3,aimDmg:1}},
+              sol:{aimZ:0.42,nadeEvery:7,nadeWind:1.2,aimEvery:4.5,aimWind:1.3,aimDmg:1,shieldHp:20},
+              tiers:[{spdMul:1.25,hpMul:1.2},{aim:true},{nade:true},{shield:true}]},   // 1 級：只是比較快、比較硬｜2 級：帶槍｜3 級：會丟手榴彈｜4 級：拿盾，只有準備攻擊時才露出來
     tanker  :{hard:true,big:true,phased:true,ai:'tanker',bossWave:'tankerWave',name:'油罐',  hp:320,spd:0.03,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
               /* 牠在遠處（farZ）和近處（nearZ）之間來回：在遠處甩東西，然後走到近處噴火，噴完退回去。
                  bodyMul＝打身體的傷害倍率（要打閥門）｜valves＝四個閥門的位置 [橫向（身體半寬的倍數）, 高度（身高的比例）]、valveR 命中半徑（身高的比例）
@@ -136,12 +143,12 @@ HG_DATA.arena={
                  burn/dps＝漏油後被火點著一次燒幾秒、每秒扣血量的比例｜hurry＝著火時牠所有動作快幾倍
                  toss＝在遠處的連招：先甩一團油，gap 秒後甩一團火，再過 rest 秒往前走（兩樣都可以打下來）
                  oiled＝被油潑到之後 t 秒內，被火打中、被牠噴到、或近處（z ≥ fireZ）有火，就燒起來扣 dmg 心
-                 flame＝噴火：走到近處後蓄力 wind 秒（肚子正中噴嘴的火變大；這時射中噴嘴 hits 次就打斷（散彈槍一槍算兩次），牠會暈 stagger 秒），
+                 flame＝噴火：走到近處後蓄力 wind 秒（肚子正中噴嘴的火變大；這時對噴嘴打出血量上限 need 比例的傷害就打斷——要有爆發力的槍才做得到，牠會暈 stagger 秒），
                         沒打斷就噴 dur 秒、每 every 秒燒你 dmg 心，並點燃牠前方地上的油｜rush＝往前走的速度倍率
                  prelit＝過了第幾個階段之後，護衛的油人一進場就是著火的 */
               tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.05,valveDmg:0.2,trail:0.045,
                       burn:4,dps:0.022,hurry:1.35,farZ:0.2,nearZ:0.42,rush:4,toss:{first:1.5,gap:2.2,rest:1.2},oiled:{t:9,dmg:2,fireZ:0.5},
-                      flame:{wind:2.2,hits:4,dur:2,every:1,dmg:1,stagger:3},prelit:1}},
+                      flame:{wind:2.2,need:0.03,dur:2,every:1,dmg:1,stagger:3},prelit:1}},
     necro   :{hard:true,phased:true,ai:'necro',name:'喚屍者',hp:120,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
     nest    :{hard:true,big:true,phased:true,ai:'nest',bossWave:'nestWave',name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
     boss    :{hard:true,big:true,phased:true,ai:'maw',name:'巨口',  hp:300,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:2.2},

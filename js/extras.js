@@ -8,7 +8,24 @@ const X_FIRE = ['molotov', 'barrel', 'lamp', 'fire', 'tanker']; // 這些來源�
 const xBig = m => !!m.M.big;
 const xNear = (a, b, ru, rz) => Math.abs(a.u - b.u) <= ru && Math.abs(a.z - b.z) <= rz;
 /* 有盾（菁英的持盾，或防暴警察還拿著盾） */
-const aShielded = m => m.elite === 'shield' || (!!m.M.shield && !m.noShield && !m.maimed);
+/* 這隻怪依等級解鎖的行為（資料的 tiers 累加起來）。第一次問的時候決定牠的等級並套用血量、速度 */
+function xTier(m) {
+  if (m.tv) return m.tv;
+  const T = m.M.tiers,
+    lv = clamp((A.enc && A.enc.tier) || AR.tierDefault, 1, T.length);
+  m.tier = lv;
+  m.tv = Object.assign({}, ...T.slice(0, lv));
+  let hp = 1,
+    sp = 1;
+  for (const t of T.slice(0, lv)) ((hp *= t.hpMul || 1), (sp *= t.spdMul || 1));
+  m.hp = m.maxHp = m.maxHp * hp;
+  m.spd0 = (m.spd0 || 1) * sp;
+  return m.tv;
+}
+const xTv = (m, k) => (m.M.tiers ? xTier(m)[k] : undefined);
+/* 有沒有拿盾：防暴警察；4 級的士兵（準備攻擊時會放下來） */
+const xCarriesShield = m => !!m.M.shield || (!!xTv(m, 'shield') && !m.prep);
+const aShielded = m => m.elite === 'shield' || (xCarriesShield(m) && !m.noShield && !m.maimed);
 
 /* ---------- 怪 ---------- */
 function xIgnite(m) {
@@ -44,9 +61,7 @@ function xTankerHit(m, o) {
   const q0 = aPos(m), // 噴嘴在肚子正中、四個閥門之間
     onNozzle = o.hx !== undefined && Math.hypot(o.hx - q0.x, o.hy - (q0.y - m.M.h * q0.s * 0.5)) <= m.M.h * q0.s * 0.1;
   if (m.st === 'windup' && onNozzle) {
-    m.flGot = (m.flGot || 0) + (o.w === 'shotgun' ? 2 : 1); // 蓄力噴火時射中噴嘴：算次數，不看傷害（什麼槍都打斷得了）
-    aText(o.hx, o.hy - 12, '噴嘴 ' + Math.min(m.flGot, T.flame.hits) + '/' + T.flame.hits, '#7fe0c0', true);
-    sfx.clang();
+    m.flGot = (m.flGot || 0) + o.dmg0; // 蓄力噴火時射中噴嘴：累積傷害，夠了就打斷（要有爆發力的槍）
     return T.bodyMul;
   }
   if (o.raw) return 0.5; // 爆炸、陷阱
@@ -83,11 +98,11 @@ function xHitMul(m, o) {
       return 1;
     }
     if (Math.random() < 0.3) aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, '冰殼：傷害大減（火可以融掉）', '#9ad8ff');
-    return m.M.ice.block;
+    return xTv(m, 'block') || m.M.ice.block;
   }
-  if (m.M.shield && aShielded(m) && !o.raw && m.st !== 'attack' && m.st !== 'hurt') {
+  if (!m.elite && aShielded(m) && !xTv(m, 'solid') && !o.raw && m.st !== 'attack' && m.st !== 'hurt') {
     m.shieldDmg = (m.shieldDmg || 0) + (o.dmg0 || 1);
-    if (m.shieldDmg >= m.M.shield.hp) {
+    if (m.shieldDmg >= (xTv(m, 'shieldHp') || (m.M.shield || m.M.sol).hp || m.M.sol.shieldHp)) {
       m.noShield = true;
       const q = aPos(m);
       aDebris(q.x, q.y - m.M.h * q.s * 0.5, 14, q.y, ['#4a6a94', '#8ab8e8', '#22386a']);
@@ -99,10 +114,13 @@ function xHitMul(m, o) {
 }
 /* 每隻活著的怪每幀 */
 function xPre(m, dt) {
+  if (m.M.tiers) xTier(m); // 進場時就決定等級
+  if (m.M.ice && m.iceInit === undefined) ((m.iceInit = 1), xTv(m, 'thaw') && (m.ice = Math.min(m.ice, xTv(m, 'thaw'))));
   if (m.ice > 0) {
     m.ice -= dt;
     if (m.ice <= 0) {
       m.spd0 *= m.M.ice.spd; // 解凍：變得和衝刺者一樣快
+      if (xTv(m, 'mend')) m.hp = m.maxHp; // 4 級：解凍時血回滿
       const q = aPos(m);
       aDebris(q.x, q.y - m.M.h * q.s * 0.5, 16, q.y, ['#bfe8ff', '#7ac0e8', '#ffffff']);
       aText(q.x, q.y - m.M.h * q.s - 12, '解凍了！', '#9ad8ff', true);
@@ -139,7 +157,10 @@ function xPre(m, dt) {
     const O = m.M.oil,
       boss = A.mons.find(o => o.M.tanker && o.st !== 'dead');
     if (!m.ablaze && boss && (boss.ph || 0) >= boss.M.tanker.prelit && m.st === 'walk') xIgnite(m); // 油罐發狂之後：護衛一進場就著火
-    if (!m.ablaze && m.hp <= m.maxHp * O.igniteAt) xIgnite(m); // 被打到一定程度：身上的火苗把整身的油點著
+    if (!m.ablaze && m.hp <= m.maxHp * O.igniteAt) xIgnite(m);
+    const tr = xTv(m, 'trail');
+    if (tr && !m.ablaze && m.st === 'walk' && (m.trZ === undefined || m.z - m.trZ >= tr))
+      ((m.trZ = m.z), A.oils.push({ u: m.u, z: m.z, t: AR.oilLife })); // 2 級起：一路滴油 // 被打到一定程度：身上的火苗把整身的油點著
     if (m.ablaze > 0 && m.z >= AR.atkZ - 0.03) {
       aPlayerHurt(O.hurt, 'oilman'); // 著火的油人衝到面前：自爆
       aText(240, 160, '油人在你面前炸開！', '#ff6a1e', true);
@@ -169,8 +190,9 @@ function xSoldier(m, dt) {
     m.prep = null;
     return;
   }
-  if (m.st !== 'walk' || m.maimed || m.away) return;
-  const near = m.z >= S.aimZ;
+  const V = xTier(m);
+  if (m.st !== 'walk' || m.maimed || m.away || !V.aim) return; // 1 級的士兵沒有槍
+  const near = m.z >= S.aimZ || !V.nade; // 還不會丟手榴彈的：在遠處也只會舉槍
   m.solT = (m.solT === undefined ? 2 : m.solT) - dt;
   if (m.solT > 0) return;
   m.solT = near ? S.aimEvery : S.nadeEvery;
@@ -204,7 +226,7 @@ function xTanker(m, dt) {
   if (m.st === 'windup') {
     // 蓄力噴火：頭上的火變大。打頭打斷
     m.t -= dt * rate;
-    if ((m.flGot || 0) >= T.flame.hits) {
+    if ((m.flGot || 0) >= m.maxHp * T.flame.need) {
       m.st = 'hurt';
       m.hf = 0;
       m.t = T.flame.stagger;
@@ -248,7 +270,7 @@ function xTanker(m, dt) {
     m.st = 'windup';
     m.t = T.flame.wind;
     m.flGot = 0;
-    say('要噴火了 — 射中肚子正中的噴嘴 ' + T.flame.hits + ' 次！', '#ff8070');
+    say('要噴火了 — 集火肚子正中的噴嘴！', '#ff8070');
     sfxAtA(m, 'alert');
     return;
   }
@@ -360,7 +382,7 @@ function xBossNote(m) {
     return (
       '油罐 — ' +
       (m.st === 'windup'
-        ? '要噴火了：射中肚子正中的噴嘴 4 次打斷'
+        ? '要噴火了：集火肚子正中的噴嘴（要夠強的火力）'
         : m.ablaze > 0
           ? '燒起來了！牠的動作變快'
           : n
@@ -413,9 +435,13 @@ function xKill(m, o, p) {
     for (const o2 of A.mons) if (o2 !== m && o2.st !== 'dead') aHit(o2, 9999, { w: 'boss', gib: true, raw: true }); // 列車長倒了，其他的跟著倒
   if (m.M.oil) A.oils.push({ u: m.u, z: m.z, t: AR.oilLife, lit: m.ablaze > 0 });
   if (m.M.oil && m.ablaze > 0) {
-    aBoomAt(m.u, m.z, m.M.oil.boom, 'oilman', m); // 著火的油人死在哪就炸在哪
-    if (m.z >= m.M.oil.reachZ && m.z < AR.atkZ - 0.14)
-      (aPlayerHurt(m.M.oil.reachHurt, 'oilman'), aText(240, 160, '被油人的爆炸波及！', '#ff6a1e', true)); // 夠近的話你也被波及
+    const O = m.M.oil,
+      k = xTv(m, 'boomMul') || 1,
+      near = m.z >= O.reachZ && m.z < AR.atkZ - 0.14;
+    aBoomAt(m.u, m.z, { ru: O.boom.ru * k, rz: O.boom.rz * k, dmg: O.boom.dmg * k, fire: O.boom.fire }, 'oilman', m); // 著火的油人死在哪就炸在哪
+    if (near) (aPlayerHurt(O.reachHurt, 'oilman'), aText(240, 160, '被油人的爆炸波及！', '#ff6a1e', true)); // 夠近的話你也被波及
+    if (xTv(m, 'splash') && m.z >= O.reachZ)
+      ((A.oiled = AR.monsters.tanker.tanker.oiled.t), aText(240, 176, '還被潑了一身油', '#ffd24a', true)); // 4 級
   }
   if (m.M.ammoDrop) aText(p.x, p.y - m.M.h * p.s - 22, aGiveAmmo() || '子彈都是滿的', '#9cff7a', true);
   if (m.M.pin) {
@@ -471,7 +497,7 @@ function xChunk(m, zone, hx, hy) {
     });
 }
 function xLimbOff(m, zone, hx, hy) {
-  if (zone === 'arm' && m.M.shield && !m.noShield) aText(hx, hy - 26, '盾掉了！', '#7fe0c0', true);
+  if (zone === 'arm' && xCarriesShield(m) && !m.noShield) aText(hx, hy - 26, '盾掉了！', '#7fe0c0', true);
   xChunk(m, zone, hx, hy);
 }
 
@@ -849,6 +875,9 @@ function xDrawTop() {
           ar(ax, fx - w / 2, fy - w / 2, w, w, i % 3 ? 'rgba(255,106,30,0.75)' : 'rgba(255,216,90,0.8)');
         }
     }
+    if (m.M.tiers && xTier(m) && m.tier > 1)
+      for (let i = 0; i < m.tier; i++)
+        ar(ax, q.x - m.tier * 2 + i * 4, q.y - hh - 5 * s - 3, 3, 3, i < m.tier ? '#ffd24a' : '#333'); // 等級：頭上幾顆黃點
     if (m.prep) {
       // 士兵在準備：舉槍＝一條瞄準你的紅線；丟手榴彈＝頭上一顆閃紅燈的手榴彈
       const k = 1 - m.prep.t / m.prep.t0;
@@ -892,7 +921,7 @@ function xDrawTop() {
     if (m.M.tanker && m.st === 'windup') {
       // 蓄力噴火：頭上一個要打的圈，下面一條「打斷」的進度
       const F = m.M.tanker.flame,
-        k = clamp((m.flGot || 0) / F.hits, 0, 1),
+        k = clamp((m.flGot || 0) / (m.maxHp * F.need), 0, 1),
         hy = q.y - hh * 0.5,
         r = hh * 0.1;
       ax.strokeStyle = Math.sin(A.t * 22) > 0 ? '#ffffff' : '#ff3030';
@@ -905,7 +934,7 @@ function xDrawTop() {
       ax.fillStyle = '#fff';
       ax.font = 'bold 9px monospace';
       ax.textAlign = 'center';
-      ax.fillText('射這裡 ' + F.hits + ' 次打斷', q.x, hy - r - 12);
+      ax.fillText('集火這裡打斷 ' + Math.round(k * 100) + '%', q.x, hy - r - 12);
     }
     if (m.M.tanker)
       for (const v of xValves(m)) {
@@ -923,7 +952,7 @@ function xDrawTop() {
         ax.stroke();
         ar(ax, v.x - 1, v.y - 1, 2, 2, '#fff2a0');
       }
-    if (m.M.shield && aShielded(m) && m.st !== 'attack') {
+    if (!m.elite && aShielded(m) && m.st !== 'attack') {
       const bw = hw * 1.7,
         by = q.y - hh * 0.8;
       ar(ax, q.x - bw / 2 - 1, by - 1, bw + 2, hh * 0.6 + 2, '#0b0a10');

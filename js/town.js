@@ -237,6 +237,7 @@ function townArrive(id) {
           ]),
         }),
       );
+    enc.tier = townLv(id) + 1; // 特色怪的行為隨地點的等級解鎖
     enc.final = false; // 地點的 BOSS 不是關底：打贏回地圖
     enc.onClear = () => townFinish(id, A.obj && A.obj.failed);
   }

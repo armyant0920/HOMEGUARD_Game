@@ -223,13 +223,7 @@ function townArrive(id) {
     },
     enc = routeEnc(nd, d, boss);
   if (fin) {
-    if (T.boss === 'maw') {
-      // 關底是巨口的話，多一隻喚屍者
-      const w = enc.waves[enc.waves.length - 1];
-      enc.waves[enc.waves.length - 1] = Object.assign({}, w, {
-        events: w.events.concat([{ t: 9, at: 'door', k: 'necro', n: 1, gap: 1 }]),
-      });
-    }
+    // 關底只有 BOSS 自己那一波，不另外加怪
   } else {
     // 這個地點的特色怪：第 2 級起每一波混進幾隻
     const n = townLv(id) + 1; // 第 1 級就會遇到一隻，之後越來越多
@@ -294,7 +288,7 @@ function townDraw() {
   for (let i = 0; i < TOWN.turns; i++)
     rect(190 + i * 20, 36, 16, 14, i < T.turns ? (T.turns <= 3 ? '#ff5040' : '#ffd24a') : '#2a2e3a');
   ctx.fillStyle = '#ff8090';
-  ctx.fillText('關底：' + TOWN_BOSS[T.boss] + (T.boss === 'maw' ? '＋喚屍者' : ''), 410, 48);
+  ctx.fillText('關底：' + TOWN_BOSS[T.boss], 410, 48);
   for (let k = 0; k < A.maxHearts; k++) {
     ctx.fillStyle = k + 1 <= A.hearts ? '#ff2d3d' : k + 0.5 <= A.hearts ? '#a8202c' : '#3a0d12';
     heart(560 + k * 20, 30, 7);

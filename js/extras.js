@@ -41,7 +41,9 @@ function xValves(m) {
 function xTankerHit(m, o) {
   const T = m.M.tanker;
   if (o.pure) return 1; // 閥門爆掉扣的那一段
-  if (m.st === 'windup' && o.crit) m.flGot = (m.flGot || 0) + o.dmg0; // 蓄力噴火時打頭：累積夠了就打斷
+  const q0 = aPos(m), // 噴嘴在肚子正中、四個閥門之間（頭在畫面外，看不到）
+    onHead = o.hx !== undefined && Math.hypot(o.hx - q0.x, o.hy - (q0.y - m.M.h * q0.s * 0.5)) <= m.M.h * q0.s * 0.09;
+  if (m.st === 'windup' && onHead) m.flGot = (m.flGot || 0) + o.dmg0; // 蓄力噴火時打頭：累積夠了就打斷
   if (o.raw) return 0.5; // 爆炸、陷阱
   const v = o.hx === undefined ? null : xValves(m).find(v => !v.open && Math.hypot(o.hx - v.x, o.hy - v.y) <= v.r + 2);
   if (!v) {
@@ -131,6 +133,7 @@ function xPre(m, dt) {
     const O = m.M.oil,
       boss = A.mons.find(o => o.M.tanker && o.st !== 'dead');
     if (!m.ablaze && boss && (boss.ph || 0) >= boss.M.tanker.prelit && m.st === 'walk') xIgnite(m); // 油罐發狂之後：護衛一進場就著火
+    if (!m.ablaze && m.hp <= m.maxHp * O.igniteAt) xIgnite(m); // 被打到一定程度：身上的火苗把整身的油點著
     if (m.ablaze > 0 && m.z >= AR.atkZ - 0.03) {
       aPlayerHurt(O.hurt, 'oilman'); // 著火的油人衝到面前：自爆
       aText(240, 160, '油人在你面前炸開！', '#ff6a1e', true);
@@ -175,8 +178,9 @@ function xTanker(m, dt) {
       sfx.stagger();
     } else if (m.t <= 0) {
       m.st = 'attack';
+      m.goal = 'far'; // 噴完就退回去（中途被打到硬直也一樣）
       m.t = T.flame.dur;
-      m.tick = 0;
+      m.tick = T.flame.every * 0.4;
       sfx.boom();
     }
     return;
@@ -189,7 +193,6 @@ function xTanker(m, dt) {
     for (const o of A.oils) if (o.z > m.z + 0.04) o.lit = true;
     if (m.tick <= 0) {
       m.tick = T.flame.every;
-      A.graceUntil = 0;
       aPlayerHurt(T.flame.dmg + (A.oiled > 0 ? T.oiled.dmg : 0), 'flame');
       if (A.oiled > 0) ((A.oiled = 0), aText(240, 170, '身上的油燒起來了！', '#ff6a1e', true));
     }
@@ -208,7 +211,7 @@ function xTanker(m, dt) {
     m.st = 'windup';
     m.t = T.flame.wind;
     m.flGot = 0;
-    say('要噴火了 — 打牠頭上的火打斷！', '#ff8070');
+    say('要噴火了 — 射肚子正中的噴嘴打斷！', '#ff8070');
     sfxAtA(m, 'alert');
     return;
   }
@@ -262,7 +265,7 @@ function xBossNote(m) {
     return (
       '油罐 — ' +
       (m.st === 'windup'
-        ? '要噴火了：打牠頭上的火打斷'
+        ? '要噴火了：射肚子正中的噴嘴打斷'
         : m.ablaze > 0
           ? '燒起來了！牠的動作變快'
           : n
@@ -622,9 +625,9 @@ function xDrawTop() {
       hh = m.M.h * s,
       hw = m.M.hw * s;
     if (m.M.tanker) {
-      // 頭上的母火：蓄力時變大；噴火時一道火柱朝你噴過來
+      // 肚子正中的噴嘴（母火）：蓄力時變大；噴火時一道火柱朝你噴過來
       const hx = q.x,
-        hy = q.y - hh * 0.97,
+        hy = q.y - hh * 0.5,
         big = m.st === 'windup' ? 1 + (1 - m.t / m.M.tanker.flame.wind) * 3 : m.st === 'attack' ? 3 : 1;
       for (let i = 0; i < 3; i++) {
         const fh = (5 + Math.sin(A.t * 16 + i * 2) * 2) * s * big;
@@ -638,6 +641,29 @@ function xDrawTop() {
             w = 3 + k * 20;
           ar(ax, fx - w / 2, fy - w / 2, w, w, i % 3 ? 'rgba(255,106,30,0.75)' : 'rgba(255,216,90,0.8)');
         }
+    }
+    if (m.M.oil && !(m.ablaze > 0)) {
+      const fh = (4 + Math.sin(A.t * 14 + m.id) * 1.5) * s; // 油人頭上的火苗
+      ar(ax, q.x - s, q.y - hh - fh, Math.max(2, 2 * s), fh, '#ff6a1e');
+      ar(ax, q.x - s * 0.5, q.y - hh - fh * 0.6, Math.max(1, s), fh * 0.6, '#ffd85a');
+    }
+    if (m.M.tanker && m.st === 'windup') {
+      // 蓄力噴火：頭上一個要打的圈，下面一條「打斷」的進度
+      const F = m.M.tanker.flame,
+        k = clamp((m.flGot || 0) / (m.maxHp * F.need), 0, 1),
+        hy = q.y - hh * 0.5,
+        r = hh * 0.075;
+      ax.strokeStyle = Math.sin(A.t * 22) > 0 ? '#ffffff' : '#ff3030';
+      ax.lineWidth = 2;
+      ax.beginPath();
+      ax.arc(q.x, hy, r, 0, 6.28);
+      ax.stroke();
+      ar(ax, q.x - 21, hy - r - 9, 42, 5, '#0b0a10');
+      ar(ax, q.x - 20, hy - r - 8, 40 * k, 3, '#7fe0c0');
+      ax.fillStyle = '#fff';
+      ax.font = 'bold 9px monospace';
+      ax.textAlign = 'center';
+      ax.fillText('射這裡打斷', q.x, hy - r - 12);
     }
     if (m.M.tanker)
       for (const v of xValves(m)) {

@@ -64,7 +64,7 @@ HG_DATA.arena={
      ai＝用哪一套專屬行為（part 巢母的部位、maw 巨口、nest 蟲巢、necro 喚屍者、thief 竊賊；沒寫＝一般的怪）｜bossWave＝牠當 BOSS 時用哪一波（下面的 xxxWave） */
   /* heavy＝會蓄力重擊（heavyHit）的怪。菁英一律會 */
   phases:{at:[0.66,0.33],rage:1.15,guard:1.5,   // guard＝剛發狂的幾秒內打不動；血量一次最多掉到下一個門檻
-    pack:{n:4,gap:0.5,kinds:['runner','runner','shambler','crawler']}},
+    pack:{n:2,gap:0.8,kinds:['runner','shambler','crawler']}},
   /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
      green＝這些怪種流綠色的血 */
   /* blood＝每次命中噴幾倍的血｜hitSplat＝每次命中在地上留下一小灘血的機率｜wallSplat＝命中時噴到後牆上的機率 */
@@ -95,28 +95,28 @@ HG_DATA.arena={
        ice＝凍屍：t 幾秒後解凍、block 冰殼還在時受到的傷害倍率、spd 解凍後的速度倍率（火可以馬上融掉）
        pin＝感染的士兵：死後掉一顆拔了插銷的手榴彈，fuse 秒後爆炸（指著它按 E 可以撿走）
        tanker＝油罐（BOSS）：leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
-    oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:4.5,spd:4.5,hurt:2,boom:{ru:0.3,rz:0.2,dmg:12,fire:3}}},   // 著火後衝到你面前自爆扣 hurt 心；在半路被打死就原地爆炸（boom，會炸到旁邊的怪）
+    oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:4.5,spd:4.5,igniteAt:0.55,hurt:2,boom:{ru:0.3,rz:0.2,dmg:12,fire:3}}},   // 身上帶著火苗：血掉到 igniteAt 以下（或碰到火）就整個燒起來。著火後衝到你面前自爆扣 hurt 心；在半路被打死就原地爆炸（boom，會炸到旁邊的怪）
     riot    :{name:'防暴警察',hp:20,spd:0.07,dmg:1,kb:0.5,hw:11,h:56,score:35,scrap:3,shield:{hp:16},ammoDrop:true},
     frozen  :{name:'凍屍',  hp:13,spd:0.035,dmg:1,kb:0.7,hw:9,h:52,score:30,scrap:2,ice:{t:7,block:0.3,spd:6,shatter:{ru:0.4,rz:0.3,t:4}}},   // shatter＝還凍著的時候被殺：冰殼碎裂，範圍內的怪結冰 t 秒
     /* 列車長（火車站的關底）：停在 holdZ 不靠近；每 whistle 秒吹一次哨，從車門叫來 pack 這一批；每 shoot 秒丟一次東西（可以打下來）。牠死了其他的怪也跟著倒 */
     conductor:{hard:true,big:true,phased:true,bossWave:'conductorWave',name:'列車長',hp:95,spd:0.08,dmg:1,kb:0.2,hw:10,h:70,score:800,scrap:10,conductor:{holdZ:0.34,whistle:8,shoot:4.5,pack:{n:3,kinds:['runner','shambler','crawler','riot','soldier']}}},
     soldier :{name:'感染的士兵',hp:15,spd:0.09,dmg:1,kb:1,hw:9,h:54,score:30,scrap:2,pin:{fuse:2.4}},
-    tanker  :{hard:true,big:true,phased:true,ai:'tanker',bossWave:'tankerWave',name:'油罐',  hp:240,spd:0.03,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
+    tanker  :{hard:true,big:true,phased:true,ai:'tanker',bossWave:'tankerWave',name:'油罐',  hp:320,spd:0.03,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
               /* 牠在遠處（farZ）和近處（nearZ）之間來回：在遠處甩東西，然後走到近處噴火，噴完退回去。
                  bodyMul＝打身體的傷害倍率（要打閥門）｜valves＝四個閥門的位置 [橫向（身體半寬的倍數）, 高度（身高的比例）]、valveR 命中半徑（身高的比例）
                  valveHp＝一個閥門要吃多少傷害才爆（血量上限的比例）｜valveDmg＝爆一個扣多少血（比例）｜trail＝開始漏油後每走多遠滴一灘
                  burn/dps＝漏油後被火點著一次燒幾秒、每秒扣血量的比例｜hurry＝著火時牠所有動作快幾倍
                  toss＝在遠處的連招：先甩一團油，gap 秒後甩一團火，再過 rest 秒往前走（兩樣都可以打下來）
                  oiled＝被油潑到之後 t 秒內，被火打中、被牠噴到、或近處（z ≥ fireZ）有火，就燒起來扣 dmg 心
-                 flame＝噴火：走到近處後蓄力 wind 秒（頭上的火變大；這時打牠的頭累積到血量上限的 need 就打斷，牠會暈 stagger 秒），
+                 flame＝噴火：走到近處後蓄力 wind 秒（肚子正中噴嘴的火變大；這時射噴嘴累積到血量上限的 need 就打斷，牠會暈 stagger 秒），
                         沒打斷就噴 dur 秒、每 every 秒燒你 dmg 心，並點燃牠前方地上的油｜rush＝往前走的速度倍率
                  prelit＝過了第幾個階段之後，護衛的油人一進場就是著火的 */
               tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.05,valveDmg:0.2,trail:0.045,
                       burn:4,dps:0.022,hurry:1.35,farZ:0.2,nearZ:0.42,rush:4,toss:{first:1.5,gap:2.2,rest:1.2},oiled:{t:9,dmg:2,fireZ:0.5},
-                      flame:{wind:1.7,need:0.03,dur:2,every:0.8,dmg:1,stagger:2.6},prelit:1}},
+                      flame:{wind:2,need:0.025,dur:2,every:1,dmg:1,stagger:3},prelit:1}},
     necro   :{hard:true,phased:true,ai:'necro',name:'喚屍者',hp:120,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
     nest    :{hard:true,big:true,phased:true,ai:'nest',bossWave:'nestWave',name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
-    boss    :{hard:true,big:true,phased:true,ai:'maw',name:'巨口',  hp:210,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:2.2},
+    boss    :{hard:true,big:true,phased:true,ai:'maw',name:'巨口',  hp:300,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:2.2},
   },
   /* 波次：events＝{t 秒, at 入口(door/winL/winR/vent), k 怪種, n 數量, gap 間隔}；fx：'shatter' 兩扇窗同時破、'dark' 熄燈 */
   waves:[
@@ -233,7 +233,7 @@ HG_DATA.arena={
      limb＝腿／手累積多少傷害（血量比例）會瘸／廢｜move＝血量掉到這些比例時撞破牆換到隔壁的方向（守家；腿瘸了就換不了） */
   maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33]},
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
-  tankerWave:{name:'BOSS · 油罐',boss:true,events:[{t:1,at:'door',k:'tanker',n:1,gap:1},{t:8,at:'winR',k:'oilman',n:6,gap:9},{t:16,at:'vent',k:'crawler',n:9,gap:5},{t:26,at:'winL',k:'runner',n:4,gap:11}]},
+  tankerWave:{name:'BOSS · 油罐',boss:true,events:[{t:1,at:'door',k:'tanker',n:1,gap:1},{t:10,at:'winR',k:'oilman',n:5,gap:13},{t:22,at:'vent',k:'crawler',n:4,gap:11}]},
   /* 列車長的關卡：車廂一節一節進站（車門同時打開倒出一批），列車長在最後一節 */
   conductorWave:{name:'BOSS · 列車長',boss:true,events:[{t:1,at:'trainL',k:'shambler',n:4,gap:0.2},{t:1,at:'trainR',k:'crawler',n:5,gap:0.2},{t:15,at:'trainL',k:'runner',n:3,gap:0.2},{t:15,at:'trainR',k:'riot',n:2,gap:0.3},{t:30,at:'trainL',k:'soldier',n:3,gap:0.3},{t:30,at:'trainR',k:'brute',n:1,gap:1},{t:44,at:'trainL',k:'conductor',n:1,gap:1},{t:44,at:'trainR',k:'frozen',n:2,gap:0.3}]},
   hiveWave:{name:'BOSS · 巢母',boss:true,hive:true,events:[]},

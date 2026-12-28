@@ -1724,7 +1724,10 @@ function aProjPos(pr) {
   if (pr.orbit) return { x: pr.x, y: pr.y, r: pr.r, sc: 1, k: 0 }; // 繞著蟲巢飛的飛蟲
   const k = clamp(pr.t / pr.dur, 0, 1),
     x = lerp(pr.x0, pr.x1, k) + (pr.kind === 'bug' ? Math.sin(k * 15 + pr.ph) * 22 * (1 - k) : 0), // 飛蟲俯衝時左右亂晃
-    y = lerp(pr.y0, pr.y1, k) - Math.sin(k * Math.PI) * pr.arc,
+    y =
+      pr.path === 'roll'
+        ? lerp(pr.y0, 240, k) - Math.abs(Math.sin(k * 16)) * 9 * (1 - k)
+        : lerp(pr.y0, pr.y1, k) - Math.sin(k * Math.PI) * pr.arc, // roll＝沿著地板滾，越滾彈得越低
     sc = lerp(pr.s0, pr.s1, k * k);
   return { x, y, r: pr.r * sc, sc, k };
 }
@@ -1736,7 +1739,8 @@ function aLaunch(m, kind) {
   A.projs.push({
     kind,
     x0: q.x + (f.head ? f.head.x * q.s : 0),
-    y0: q.y + (f.head ? f.head.y * q.s : -60 * q.s),
+    y0: P.path === 'roll' ? Math.min(q.y, 205) : Math.min(q.y + (f.head ? f.head.y * q.s : -60 * q.s), 150), // 滾的從腳邊出發；其他的從頭出發，但不會低於畫面中間（不然很近的怪丟的東西會從畫面底下冒出來）
+    path: P.path || 'arc',
     x1: 240 + rand(-P.spread, P.spread), // 一律朝畫面中下方（你的臉）飛
     y1: 232,
     arc: P.arc,
@@ -2392,8 +2396,9 @@ function aBruteThrow(m, dt) {
   m.throwT = (m.throwT === undefined ? T * 0.5 : m.throwT) - dt;
   if (m.throwT > 0) return;
   m.throwT = T;
-  aLaunch(m, 'rock');
-  aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, '丟東西！打下來', '#ffd24a', true);
+  const roll = Math.random() < 0.5; // 一半用丟的，一半把石頭滾過來
+  aLaunch(m, roll ? 'boulder' : 'rock');
+  aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, roll ? '滾石頭！打碎它' : '丟東西！打下來', '#ffd24a', true);
 }
 /* 啃屍者：有屍體就去吃，吃完長大。回傳 true＝這一幀牠在忙這件事 */
 function aEat(m, dt) {

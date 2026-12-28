@@ -56,7 +56,13 @@ HG_DATA.arena={
   webTime:5,webChance:0.5,
   /* 手槍打硬的東西（巨怪、菁英、BOSS、巢母的部位）傷害倍率 */
 
-  projectiles:{web:{dur:1.8,r:8,size:3.2,grow:2.6,arc:26,spread:40,hp:1,dmg:0},acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},oil:{dur:1.7,r:8,size:3.4,grow:2.6,arc:46,spread:50,hp:3,dmg:0,col:['#0b0a10','#1a1a26','#6a5ab0']},ember:{dur:1.5,r:8,size:3.4,grow:2.6,arc:40,spread:50,hp:3,dmg:1,col:['#3a1206','#ff6a1e','#ffd85a']},soul:{dur:1.5,r:7,size:3.2,grow:2.6,arc:18,spread:50,hp:2,dmg:1,col:['#0b140a','#4a9a3a','#c8ff9a']},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
+  /* 飛行物：dur 飛幾秒｜r 判定半徑｜size/grow 飛到面前時放大多少｜arc 拋物線的高度｜spread 落點左右的誤差｜hp 要打幾點才掉｜dmg 打中你扣幾心
+     path＝飛法：arc 拋物線（預設）｜line 直直飛過來｜roll 沿著地板滾過來（會彈跳）
+     shape＝外型：chunk 石塊（預設）｜blob 一團黏液｜fire 火球（拖著火星）｜wisp 鬼火｜nade 手榴彈｜blade 旋轉的金屬片｜boulder 圓石。col＝[外框, 主色, 亮面] */
+  projectiles:{web:{dur:1.8,r:8,size:3.2,grow:2.6,arc:26,spread:40,hp:1,dmg:0},acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},oil:{dur:1.7,r:8,size:3.4,grow:2.6,arc:46,spread:50,hp:3,dmg:0,shape:'blob',col:['#0b0a10','#1a1a26','#6a5ab0']},ember:{dur:1.5,r:8,size:3.4,grow:2.6,arc:40,spread:50,hp:3,dmg:1,shape:'fire',col:['#3a1206','#ff6a1e','#ffd85a']},
+    nade:{dur:1.7,r:6,size:3,grow:2.6,arc:64,spread:36,hp:1,dmg:2,shape:'nade',col:['#0b0a10','#4a6a34','#8aa860']},punch:{dur:1.15,r:6.5,size:3.2,grow:2.8,arc:4,spread:50,hp:3,dmg:1,path:'line',shape:'blade',col:['#0b0a10','#8a94a6','#e8e8f0']},
+    boulder:{dur:2,r:8,size:3.6,grow:2.4,arc:0,spread:50,hp:7,dmg:1,path:'roll',shape:'boulder',col:['#0b0a10','#5a4a40','#8a7a66']},
+    soul:{dur:1.5,r:7,size:3.2,grow:2.6,arc:18,spread:50,hp:2,dmg:1,shape:'wisp',col:['#0b140a','#4a9a3a','#c8ff9a']},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
   /* 攜帶式砲塔（C）：放在準心指的地上，自己射最近的怪。ammo 發打完就報廢；也會被怪打壞。start＝開局帶幾座 */
   /* 物品欄的道具：itemOrder＝在面板上的順序。每一種的資料在自己的那一行（砲塔在 deploy）：
      name 名稱｜key 快捷鍵｜start 開局帶幾個｜max 最多帶幾個；其他欄位是各自的效果 */
@@ -114,12 +120,15 @@ HG_DATA.arena={
        ice＝凍屍：t 幾秒後解凍、block 冰殼還在時受到的傷害倍率、spd 解凍後的速度倍率（火可以馬上融掉）
        pin＝感染的士兵：死後掉一顆拔了插銷的手榴彈，fuse 秒後爆炸（指著它按 E 可以撿走）
        tanker＝油罐（BOSS）：leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
-    oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:4.5,spd:4.5,igniteAt:0.55,hurt:2,boom:{ru:0.3,rz:0.2,dmg:12,fire:3}}},   // 身上帶著火苗：血掉到 igniteAt 以下（或碰到火）就整個燒起來。著火後衝到你面前自爆扣 hurt 心；在半路被打死就原地爆炸（boom，會炸到旁邊的怪）
+    oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:7,spd:5.5,igniteAt:0.55,hurt:2,reachZ:0.55,reachHurt:1,boom:{ru:0.42,rz:0.28,dmg:12,fire:3}}},   // 身上帶著火苗：血掉到 igniteAt 以下（或碰到火）就整個燒起來。著火後衝到你面前自爆扣 hurt 心；在半路被打死或燒完就原地爆炸（boom，會炸到旁邊的怪），離你夠近（z ≥ reachZ）的話你也被波及 reachHurt 心
     riot    :{name:'防暴警察',hp:20,spd:0.07,dmg:1,kb:0.5,hw:11,h:56,score:35,scrap:3,shield:{hp:16},ammoDrop:true},
     frozen  :{name:'凍屍',  hp:13,spd:0.035,dmg:1,kb:0.7,hw:9,h:52,score:30,scrap:2,ice:{t:7,block:0.3,spd:6,shatter:{ru:0.4,rz:0.3,t:4}}},   // shatter＝還凍著的時候被殺：冰殼碎裂，範圍內的怪結冰 t 秒
     /* 列車長（火車站的關底）：停在 holdZ 不靠近；每 whistle 秒吹一次哨，從車門叫來 pack 這一批；每 shoot 秒丟一次東西（可以打下來）。牠死了其他的怪也跟著倒 */
     conductor:{hard:true,big:true,phased:true,bossWave:'conductorWave',name:'列車長',hp:95,spd:0.08,dmg:1,kb:0.2,hw:10,h:70,score:800,scrap:10,conductor:{holdZ:0.34,whistle:8,shoot:4.5,pack:{n:3,kinds:['runner','shambler','crawler','riot','soldier']}}},
-    soldier :{name:'感染的士兵',hp:15,spd:0.09,dmg:1,kb:1,hw:9,h:54,score:30,scrap:2,pin:{fuse:2.4}},
+    soldier :{name:'感染的士兵',hp:18,spd:0.09,dmg:1,kb:1,hw:9,h:54,score:40,scrap:3,pin:{fuse:2.4},
+              /* 在遠處（z < aimZ）每 nadeEvery 秒停下來拔插銷 nadeWind 秒，丟一顆手榴彈過來（可以打下來）；走近之後每 aimEvery 秒舉槍瞄準 aimWind 秒，然後開一槍扣 aimDmg 心（擋不掉）。
+                 準備的時候把牠打出硬直、或把手打廢，就會中斷 */
+              sol:{aimZ:0.42,nadeEvery:7,nadeWind:1.2,aimEvery:4.5,aimWind:1.3,aimDmg:1}},
     tanker  :{hard:true,big:true,phased:true,ai:'tanker',bossWave:'tankerWave',name:'油罐',  hp:320,spd:0.03,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
               /* 牠在遠處（farZ）和近處（nearZ）之間來回：在遠處甩東西，然後走到近處噴火，噴完退回去。
                  bodyMul＝打身體的傷害倍率（要打閥門）｜valves＝四個閥門的位置 [橫向（身體半寬的倍數）, 高度（身高的比例）]、valveR 命中半徑（身高的比例）
@@ -127,12 +136,12 @@ HG_DATA.arena={
                  burn/dps＝漏油後被火點著一次燒幾秒、每秒扣血量的比例｜hurry＝著火時牠所有動作快幾倍
                  toss＝在遠處的連招：先甩一團油，gap 秒後甩一團火，再過 rest 秒往前走（兩樣都可以打下來）
                  oiled＝被油潑到之後 t 秒內，被火打中、被牠噴到、或近處（z ≥ fireZ）有火，就燒起來扣 dmg 心
-                 flame＝噴火：走到近處後蓄力 wind 秒（肚子正中噴嘴的火變大；這時射噴嘴累積到血量上限的 need 就打斷，牠會暈 stagger 秒），
+                 flame＝噴火：走到近處後蓄力 wind 秒（肚子正中噴嘴的火變大；這時射中噴嘴 hits 次就打斷（散彈槍一槍算兩次），牠會暈 stagger 秒），
                         沒打斷就噴 dur 秒、每 every 秒燒你 dmg 心，並點燃牠前方地上的油｜rush＝往前走的速度倍率
                  prelit＝過了第幾個階段之後，護衛的油人一進場就是著火的 */
               tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.05,valveDmg:0.2,trail:0.045,
                       burn:4,dps:0.022,hurry:1.35,farZ:0.2,nearZ:0.42,rush:4,toss:{first:1.5,gap:2.2,rest:1.2},oiled:{t:9,dmg:2,fireZ:0.5},
-                      flame:{wind:2,need:0.025,dur:2,every:1,dmg:1,stagger:3},prelit:1}},
+                      flame:{wind:2.2,hits:4,dur:2,every:1,dmg:1,stagger:3},prelit:1}},
     necro   :{hard:true,phased:true,ai:'necro',name:'喚屍者',hp:120,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
     nest    :{hard:true,big:true,phased:true,ai:'nest',bossWave:'nestWave',name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
     boss    :{hard:true,big:true,phased:true,ai:'maw',name:'巨口',  hp:300,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:2.2},

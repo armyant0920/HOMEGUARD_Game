@@ -41,9 +41,14 @@ function xValves(m) {
 function xTankerHit(m, o) {
   const T = m.M.tanker;
   if (o.pure) return 1; // 閥門爆掉扣的那一段
-  const q0 = aPos(m), // 噴嘴在肚子正中、四個閥門之間（頭在畫面外，看不到）
-    onHead = o.hx !== undefined && Math.hypot(o.hx - q0.x, o.hy - (q0.y - m.M.h * q0.s * 0.5)) <= m.M.h * q0.s * 0.09;
-  if (m.st === 'windup' && onHead) m.flGot = (m.flGot || 0) + o.dmg0; // 蓄力噴火時打頭：累積夠了就打斷
+  const q0 = aPos(m), // 噴嘴在肚子正中、四個閥門之間
+    onNozzle = o.hx !== undefined && Math.hypot(o.hx - q0.x, o.hy - (q0.y - m.M.h * q0.s * 0.5)) <= m.M.h * q0.s * 0.1;
+  if (m.st === 'windup' && onNozzle) {
+    m.flGot = (m.flGot || 0) + (o.w === 'shotgun' ? 2 : 1); // 蓄力噴火時射中噴嘴：算次數，不看傷害（什麼槍都打斷得了）
+    aText(o.hx, o.hy - 12, '噴嘴 ' + Math.min(m.flGot, T.flame.hits) + '/' + T.flame.hits, '#7fe0c0', true);
+    sfx.clang();
+    return T.bodyMul;
+  }
   if (o.raw) return 0.5; // 爆炸、陷阱
   const v = o.hx === undefined ? null : xValves(m).find(v => !v.open && Math.hypot(o.hx - v.x, o.hy - v.y) <= v.r + 2);
   if (!v) {
@@ -126,9 +131,10 @@ function xPre(m, dt) {
     }
     if (m.shT <= 0 && m.st === 'walk') {
       m.shT = C.shoot;
-      aLaunch(m, 'rock'); // 丟剪票鉗（可以打下來）
+      aLaunch(m, 'punch'); // 丟剪票鉗：直直飛過來（可以打下來）
     }
   }
+  if (m.M.sol && m.st !== 'dead') xSoldier(m, dt);
   if (m.M.oil && m.st !== 'dead') {
     const O = m.M.oil,
       boss = A.mons.find(o => o.M.tanker && o.st !== 'dead');
@@ -140,6 +146,37 @@ function xPre(m, dt) {
       aKill(m, { w: 'fire', gib: true });
     }
   }
+}
+/* 感染的士兵：遠處丟手榴彈，走近了舉槍。準備的時候被打出硬直、或手被打廢，就中斷 */
+function xSoldier(m, dt) {
+  const S = m.M.sol,
+    q = aPos(m);
+  if (m.prep) {
+    if (m.st === 'hurt' || m.maimed || m.frozen > 0) {
+      m.prep = null;
+      m.solT = 2.5;
+      return void aText(q.x, q.y - m.M.h * q.s - 14, '打斷！', '#7fe0c0', true);
+    }
+    m.prep.t -= dt;
+    if (m.prep.t > 0) return;
+    if (m.prep.k === 'nade') aLaunch(m, 'nade');
+    else {
+      aPlayerHurt(S.aimDmg, 'soldier');
+      A.fx.push({ kind: 'flash', x: 240, y: 135, r: 300, t: 0, life: 0.12 });
+      aText(240, 170, '被射中了！', '#ff8070', true);
+      sfx.shot();
+    }
+    m.prep = null;
+    return;
+  }
+  if (m.st !== 'walk' || m.maimed || m.away) return;
+  const near = m.z >= S.aimZ;
+  m.solT = (m.solT === undefined ? 2 : m.solT) - dt;
+  if (m.solT > 0) return;
+  m.solT = near ? S.aimEvery : S.nadeEvery;
+  m.prep = { k: near ? 'aim' : 'nade', t: near ? S.aimWind : S.nadeWind, t0: near ? S.aimWind : S.nadeWind };
+  aText(q.x, q.y - m.M.h * q.s - 14, near ? '舉槍了 — 打斷牠！' : '要丟手榴彈了', '#ffd24a', true);
+  sfxAtA(m, 'alert');
 }
 /* 油罐的行為（A_AI.tanker）：在遠處甩油、甩火，走到近處噴火，再退回去 */
 function xTanker(m, dt) {
@@ -167,7 +204,7 @@ function xTanker(m, dt) {
   if (m.st === 'windup') {
     // 蓄力噴火：頭上的火變大。打頭打斷
     m.t -= dt * rate;
-    if ((m.flGot || 0) >= m.maxHp * T.flame.need) {
+    if ((m.flGot || 0) >= T.flame.hits) {
       m.st = 'hurt';
       m.hf = 0;
       m.t = T.flame.stagger;
@@ -211,7 +248,7 @@ function xTanker(m, dt) {
     m.st = 'windup';
     m.t = T.flame.wind;
     m.flGot = 0;
-    say('要噴火了 — 射肚子正中的噴嘴打斷！', '#ff8070');
+    say('要噴火了 — 射中肚子正中的噴嘴 ' + T.flame.hits + ' 次！', '#ff8070');
     sfxAtA(m, 'alert');
     return;
   }
@@ -230,7 +267,65 @@ function xTanker(m, dt) {
   m.step++;
 }
 /* 有自己效果的飛行物打到你。回傳 true＝已經處理 */
+/* 飛行物的外型（資料的 shape）。回傳 true＝已經畫了 */
+function xProjShape(pr, pp, r) {
+  const P = AR.projectiles[pr.kind],
+    C = P.col || ['#0b0a10', '#5a4a40', '#7a6a58'],
+    x = pp.x,
+    y = pp.y,
+    disc = (rr, c) => ((ax.fillStyle = c), ax.beginPath(), ax.arc(x, y, rr, 0, 6.28), ax.fill());
+  if (!P.shape || P.shape === 'chunk') return false;
+  if (P.shape === 'blob') {
+    disc(r + 1, C[0]);
+    disc(r, C[1]);
+    ar(ax, x - r * 0.5, y - r * 0.6, r * 0.6, r * 0.35, C[2]);
+    ar(ax, x - 1, y + r, 2, 2 + ((A.t * 20) % 4), C[1]); // 往下滴
+  } else if (P.shape === 'fire') {
+    for (let i = 3; i > 0; i--)
+      ar(ax, x - r * 0.4 + Math.sin(A.t * 30 + i) * 2, y - r - i * r * 0.5, r * 0.8, r * 0.5, i % 2 ? C[1] : C[2]); // 往上竄的火舌
+    disc(r + 1, C[0]);
+    disc(r, C[1]);
+    disc(r * 0.55, C[2]);
+  } else if (P.shape === 'wisp') {
+    ax.globalAlpha = 0.5;
+    disc(r * 1.5, C[1]);
+    ax.globalAlpha = 1;
+    disc(r, C[2]);
+    ar(ax, x - r * 0.5, y - r * 0.3, r * 0.3, r * 0.4, C[0]); // 兩個眼窩
+    ar(ax, x + r * 0.2, y - r * 0.3, r * 0.3, r * 0.4, C[0]);
+  } else if (P.shape === 'nade') {
+    disc(r + 1, C[0]);
+    disc(r, C[1]);
+    ar(ax, x - r * 0.3, y - r * 1.5, r * 0.6, r * 0.6, C[0]);
+    if (Math.sin(pp.k * pp.k * 50) > 0) ar(ax, x - 1, y - 1, 2, 2, '#ff3030');
+  } else if (P.shape === 'blade') {
+    ax.save();
+    ax.translate(x, y);
+    ax.rotate(pr.rot + pr.t * 14);
+    ax.fillStyle = C[0];
+    ax.fillRect(-r - 1, -r * 0.35 - 1, r * 2 + 2, r * 0.7 + 2);
+    ax.fillStyle = C[1];
+    ax.fillRect(-r, -r * 0.35, r * 2, r * 0.7);
+    ax.fillStyle = C[2];
+    ax.fillRect(-r, -r * 0.35, r * 2, 1);
+    ax.restore();
+  } else if (P.shape === 'boulder') {
+    disc(r + 1, C[0]);
+    disc(r, C[1]);
+    const a = pr.t * 9; // 滾動：亮面繞著轉
+    ar(ax, x + Math.cos(a) * r * 0.5 - 1, y + Math.sin(a) * r * 0.5 - 1, r * 0.5, r * 0.4, C[2]);
+    ar(ax, x - Math.cos(a) * r * 0.4, y - Math.sin(a) * r * 0.4, r * 0.3, r * 0.3, C[0]);
+  } else return false;
+  return true;
+}
 function xProjHit(pr) {
+  if (pr.kind === 'nade') {
+    aPlayerHurt(pr.dmg, 'soldier'); // 手榴彈在你腳邊炸開
+    A.fx.push({ kind: 'boom', x: 240, y: 230, r: 120, t: 0, life: 0.35 });
+    A.shake = Math.max(A.shake, 1.2);
+    sfx.boom();
+    return true;
+  }
   if (pr.kind === 'ember') {
     const O = AR.monsters.tanker.tanker.oiled,
       wet = A.oiled > 0;
@@ -265,7 +360,7 @@ function xBossNote(m) {
     return (
       '油罐 — ' +
       (m.st === 'windup'
-        ? '要噴火了：射肚子正中的噴嘴打斷'
+        ? '要噴火了：射中肚子正中的噴嘴 4 次打斷'
         : m.ablaze > 0
           ? '燒起來了！牠的動作變快'
           : n
@@ -278,6 +373,7 @@ function xBossNote(m) {
 /* 怪走完這一步之後：被夾住／釘住的不能前進；誘餌把還沒走過它的怪留在它旁邊 */
 function xMoved(m, z0, u0, dt) {
   if (m.M.conductor) m.z = Math.min(m.z, m.M.conductor.holdZ); // 列車長不靠近
+  if (m.prep) ((m.z = Math.min(m.z, z0)), (m.u = u0)); // 士兵在準備：站著不動
   if (m.rootT > 0) {
     m.rootT -= dt;
     m.z = Math.min(m.z, z0);
@@ -316,7 +412,11 @@ function xKill(m, o, p) {
   if (m.M.conductor)
     for (const o2 of A.mons) if (o2 !== m && o2.st !== 'dead') aHit(o2, 9999, { w: 'boss', gib: true, raw: true }); // 列車長倒了，其他的跟著倒
   if (m.M.oil) A.oils.push({ u: m.u, z: m.z, t: AR.oilLife, lit: m.ablaze > 0 });
-  if (m.M.oil && m.ablaze > 0) aBoomAt(m.u, m.z, m.M.oil.boom, 'oilman', m); // 著火的油人死在哪就炸在哪
+  if (m.M.oil && m.ablaze > 0) {
+    aBoomAt(m.u, m.z, m.M.oil.boom, 'oilman', m); // 著火的油人死在哪就炸在哪
+    if (m.z >= m.M.oil.reachZ && m.z < AR.atkZ - 0.14)
+      (aPlayerHurt(m.M.oil.reachHurt, 'oilman'), aText(240, 160, '被油人的爆炸波及！', '#ff6a1e', true)); // 夠近的話你也被波及
+  }
   if (m.M.ammoDrop) aText(p.x, p.y - m.M.h * p.s - 22, aGiveAmmo() || '子彈都是滿的', '#9cff7a', true);
   if (m.M.pin) {
     A.drops.push({ u: m.u, z: Math.min(m.z, 0.86), t: m.M.pin.fuse, t0: m.M.pin.fuse });
@@ -749,6 +849,41 @@ function xDrawTop() {
           ar(ax, fx - w / 2, fy - w / 2, w, w, i % 3 ? 'rgba(255,106,30,0.75)' : 'rgba(255,216,90,0.8)');
         }
     }
+    if (m.prep) {
+      // 士兵在準備：舉槍＝一條瞄準你的紅線；丟手榴彈＝頭上一顆閃紅燈的手榴彈
+      const k = 1 - m.prep.t / m.prep.t0;
+      if (m.prep.k === 'aim') {
+        ax.strokeStyle = 'rgba(255,40,40,' + (0.35 + k * 0.65).toFixed(2) + ')';
+        ax.lineWidth = 1 + k;
+        ax.beginPath();
+        ax.moveTo(q.x + hw * 0.6, q.y - hh * 0.62);
+        ax.lineTo(240, 250);
+        ax.stroke();
+        ar(ax, q.x + hw * 0.4, q.y - hh * 0.66, Math.max(3, 5 * s), Math.max(2, 2 * s), '#1a1416'); // 槍
+      } else {
+        ar(ax, q.x - 3 * s, q.y - hh - 9 * s, 6 * s, 6 * s, '#0b0a10');
+        ar(ax, q.x - 2 * s, q.y - hh - 8 * s, 4 * s, 4 * s, '#4a6a34');
+        if (Math.sin(k * k * 40) > 0) ar(ax, q.x - 1, q.y - hh - 11 * s, 2, 2, '#ff3030');
+      }
+      ar(ax, q.x - 10, q.y - hh - 16 * s, 20, 2, '#0b0a10');
+      ar(ax, q.x - 10, q.y - hh - 16 * s, 20 * k, 2, '#ff6050');
+    }
+    if (m.kind === 'tentacle' && m.st === 'windup' && (m.fromE || m.z < 0.6)) {
+      // 觸手要吐酸了：一團酸液從根部湧到口部，口張開
+      const k = clamp(1 - m.t / 0.9, 0, 1),
+        by = lerp(q.y - hh * 0.08, q.y - hh * 0.9, k),
+        r = (2.5 + k * 2.5) * s;
+      ax.fillStyle = '#9cff7a';
+      ax.beginPath();
+      ax.ellipse(q.x, by, r * 1.3, r, 0, 0, 6.28);
+      ax.fill();
+      ar(ax, q.x - r * 0.4, by - r * 0.5, Math.max(1, r * 0.5), Math.max(1, r * 0.4), '#e8ffb0');
+      ax.fillStyle = '#0b140a';
+      ax.beginPath();
+      ax.ellipse(q.x, q.y - hh * 0.95, 3.5 * s, (1 + k * 3) * s, 0, 0, 6.28); // 口
+      ax.fill();
+      if (k > 0.6) ar(ax, q.x - s, q.y - hh * 0.95 - s, 2 * s, 2 * s, '#9cff7a');
+    }
     if (m.M.oil && !(m.ablaze > 0)) {
       const fh = (4 + Math.sin(A.t * 14 + m.id) * 1.5) * s; // 油人頭上的火苗
       ar(ax, q.x - s, q.y - hh - fh, Math.max(2, 2 * s), fh, '#ff6a1e');
@@ -757,9 +892,9 @@ function xDrawTop() {
     if (m.M.tanker && m.st === 'windup') {
       // 蓄力噴火：頭上一個要打的圈，下面一條「打斷」的進度
       const F = m.M.tanker.flame,
-        k = clamp((m.flGot || 0) / (m.maxHp * F.need), 0, 1),
+        k = clamp((m.flGot || 0) / F.hits, 0, 1),
         hy = q.y - hh * 0.5,
-        r = hh * 0.075;
+        r = hh * 0.1;
       ax.strokeStyle = Math.sin(A.t * 22) > 0 ? '#ffffff' : '#ff3030';
       ax.lineWidth = 2;
       ax.beginPath();
@@ -770,7 +905,7 @@ function xDrawTop() {
       ax.fillStyle = '#fff';
       ax.font = 'bold 9px monospace';
       ax.textAlign = 'center';
-      ax.fillText('射這裡打斷', q.x, hy - r - 12);
+      ax.fillText('射這裡 ' + F.hits + ' 次打斷', q.x, hy - r - 12);
     }
     if (m.M.tanker)
       for (const v of xValves(m)) {

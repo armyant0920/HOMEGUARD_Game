@@ -239,7 +239,10 @@ function aPart(m, dt) {
           sfxAtA(m, 'melee');
           aPlayerHurt(1, 'tentacle');
           A.shake = Math.max(A.shake, 0.9);
-        } else aLaunch(m, 'rock');
+        } else {
+          aLaunch(m, 'acid'); // 遠處的觸手：酸液從根部湧到口部，吐過來（可以打下來）
+          A.projs[A.projs.length - 1].dmg = 1;
+        }
       }
       return;
     case 'attack':

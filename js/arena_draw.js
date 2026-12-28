@@ -966,6 +966,8 @@ function aDrawProjs() {
       ax.beginPath();
       ax.arc(pp.x - r * 0.3, pp.y - r * 0.3, r * 0.4, 0, 6.28);
       ax.fill();
+    } else if (xProjShape(pr, pp, r)) {
+      // 有自己外型的（黏液、火球、鬼火、手榴彈、金屬片、圓石）
     } else {
       ax.save();
       ax.translate(pp.x, pp.y);

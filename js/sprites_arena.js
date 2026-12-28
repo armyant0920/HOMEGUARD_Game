@@ -1786,6 +1786,48 @@ const ASPR = {};
         rectf(b, ox + 5, gy - 13, 10, 4, 2);
       }),
     ];
+    // 場景機關（可以重複使用）。第二張圖不會用到（打不壞）
+    const dev = (w, h, fn) => [one(w, h, fn), one(w, h, fn)];
+    // 灑水總閥：紅色的立管，上面一個手輪
+    P.sprinkler = dev(24, 40, (b, ox, gy) => {
+      rectf(b, ox - 3, gy - 30, 6, 30, 1);
+      rectf(b, ox - 2, gy - 29, 4, 28, 6);
+      rectf(b, ox - 2, gy - 29, 1, 28, 7);
+      ell(b, ox, gy - 22, 6, 6, 1);
+      ell(b, ox, gy - 22, 5, 5, 5);
+      ell(b, ox, gy - 22, 2, 2, 9);
+      rectf(b, ox - 5, gy - 3, 10, 3, 13);
+    });
+    // 蒸氣閥：灰色的粗管，側邊一個黃色手輪，接頭冒著白氣
+    P.steam = dev(28, 34, (b, ox, gy) => {
+      rectf(b, ox - 6, gy - 26, 12, 26, 1);
+      rectf(b, ox - 5, gy - 25, 10, 24, 14);
+      rectf(b, ox - 5, gy - 25, 2, 24, 15);
+      rectf(b, ox - 7, gy - 16, 14, 4, 13);
+      ell(b, ox + 7, gy - 14, 4, 4, 1);
+      ell(b, ox + 7, gy - 14, 3, 3, 10);
+      rectf(b, ox - 2, gy - 30, 4, 4, 9);
+    });
+    // 配電箱：牆邊的灰色鐵箱，中間一支紅色的拉桿，上面有閃電標誌
+    P.power = dev(28, 42, (b, ox, gy) => {
+      rectf(b, ox - 9, gy - 34, 18, 26, 1);
+      rectf(b, ox - 8, gy - 33, 16, 24, 14);
+      rectf(b, ox - 8, gy - 33, 16, 2, 15);
+      tri(b, ox - 1, gy - 30, ox + 3, gy - 30, ox - 2, gy - 23, 10);
+      tri(b, ox + 2, gy - 25, ox - 3, gy - 25, ox + 2, gy - 18, 10);
+      rectf(b, ox - 1, gy - 16, 3, 6, 6);
+      rectf(b, ox - 2, gy - 8, 4, 8, 13);
+    });
+    // 警報器：一根柱子，頂上紅色的警鈴
+    P.alarm = dev(20, 48, (b, ox, gy) => {
+      rectf(b, ox - 2, gy - 32, 4, 32, 1);
+      rectf(b, ox - 1, gy - 31, 2, 30, 13);
+      ell(b, ox, gy - 36, 6, 6, 1);
+      ell(b, ox, gy - 36, 5, 5, 6);
+      ell(b, ox - 1, gy - 37, 2, 2, 7);
+      rectf(b, ox - 1, gy - 30, 2, 2, 10);
+      rectf(b, ox - 4, gy - 3, 8, 3, 13);
+    });
     ASPR.prop = P;
   }
   /* ---------- 組裝 ---------- */

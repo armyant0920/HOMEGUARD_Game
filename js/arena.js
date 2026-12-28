@@ -277,6 +277,7 @@ function aBegin(enc) {
   A.birdT = rand(5, 9);
   aRoomEnter(aRoomNew(AR.stages[enc.stage] ? enc.stage : 'house'));
   A.endless = enc.endless || null;
+  for (const f of A.stage.fires || []) A.fires.push({ u: f[0], z: f[1], t: 99999 }); // 場景本來就在燒的火
   A.endlessT = 2;
   A.obj = null;
   if (enc.type === 'search') {
@@ -293,6 +294,8 @@ function aBegin(enc) {
     A.obj = { kind: 'guard', gen: g, failed: false };
   } else if (enc.type === 'survive') {
     A.obj = { kind: 'survive', t: enc.time, done: false };
+  } else if (enc.type === 'rush') {
+    A.obj = { kind: 'rush', need: enc.need, kills: 0, done: false };
   } else if (enc.type === 'breakout') {
     const door = A.stage.ents.find(e => e.type === 'door'),
       x = aMkProp('exit', aEntPos(door).u, 0.015);
@@ -829,7 +832,7 @@ function aFreezeAt(u, z, F) {
       Math.abs(m.u - u) <= F.ru &&
       Math.abs(m.z - z) <= F.rz
     ) {
-      m.frozen = F.t;
+      m.frozen = F.t * (m.wet > 0 ? m.wetMul || 1 : 1); // 淋濕的結冰更久
       if (m.st === 'windup' || m.st === 'lwind' || m.st === 'c_wind' || m.st === 'spit') m.st = 'walk'; // 蓄力被打斷
     }
   aText(p.x, p.y - 30 * p.s, '結冰！', '#bfe8ff', true);
@@ -2789,7 +2792,7 @@ function aExtrasUpdate(dt) {
       E.lull = lull;
     } else E.lull = false;
     if (!E.lull) A.endlessT -= dt;
-    if (!E.lull && A.endlessT <= 0 && aFoes().length < aMaxAlive()) {
+    if (!E.lull && A.endlessT <= 0 && aFoes().length < (E.cap || aMaxAlive())) {
       const k = E.pool[(Math.random() * E.pool.length) | 0],
         c = ROUTE.waveGen.cost[k] || 1;
       aSpawn(

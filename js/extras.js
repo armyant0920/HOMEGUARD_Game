@@ -300,6 +300,13 @@ function xMoved(m, z0, u0, dt) {
 }
 function xKill(m, o, p) {
   o = o || {};
+  const R = A.obj && A.obj.kind === 'rush' && !A.obj.done && !m.M.part ? A.obj : null;
+  if (R) {
+    R.kills++;
+    if (R.kills % AR.goals.rush.ammoEvery === 0)
+      aText(p.x, p.y - m.M.h * p.s - 34, aGiveAmmo() || '子彈都是滿的', '#9cff7a', true);
+    if (R.kills >= R.need) aGoalDone('殺夠了 — 剩下的散了');
+  }
   if (m.M.ice && m.ice > 0) {
     aFreezeAt(m.u, m.z, m.M.ice.shatter); // 還凍著就被殺：冰殼碎裂，旁邊的怪結冰
     aText(p.x, p.y - m.M.h * p.s - 22, '冰殼碎了 — 旁邊的怪結冰！', '#9ad8ff', true);
@@ -406,18 +413,72 @@ function xGadgets(dt) {
 /* ---------- 場景機關：壁爐、瓦斯爐、衣櫃 ---------- */
 /* 回傳 true＝這一下由機關自己處理（不扣耐久） */
 function xPropHit(p, by) {
-  const E = p.P.ember;
-  if (!E) return false;
-  if ((p.cd || 0) <= 0 && AR.weapons[by]) {
-    p.cd = E.cd;
-    A.fires.push({ u: p.u, z: p.z + E.dz, t: E.fire });
+  const D = p.P.dev;
+  if (!D) return false;
+  if ((p.cd || 0) <= 0 && AR.weapons[by] && A.phase === 'wave') {
+    p.cd = D.cd;
     const q = aProj(p.u, p.z);
-    aDebris(q.x, q.y - 10 * q.ps, 18, q.y, ['#ff6a1e', '#ffd85a', '#3a2a20']);
-    aText(q.x, q.y - 34 * q.ps, '火星濺出來了', '#ffb040', true);
-    sfx.boom();
+    aText(q.x, q.y - p.P.h * q.ps - 14, X_DEV[D.kind](p, D, q), '#7fe0c0', true);
+    TL.ev('device', { k: D.kind });
   }
   return true;
 }
+/* 場景機關的效果。回傳要顯示的那一句話 */
+const X_DEV = {
+  ember(p, D, q) {
+    A.fires.push({ u: p.u, z: p.z + D.dz, t: D.fire });
+    aDebris(q.x, q.y - 10 * q.ps, 18, q.y, ['#ff6a1e', '#ffd85a', '#3a2a20']);
+    sfx.boom();
+    return '火星濺出來了';
+  },
+  sprinkler(p, D) {
+    A.fires.length = 0;
+    A.oils.length = 0;
+    A.oiled = 0;
+    A.acid = 0;
+    A.rainT = 3;
+    for (const m of aAlive()) if (!m.M.part) ((m.wet = D.wet), (m.wetMul = D.freeze), (m.wetSlow = D.slow));
+    sfx.spit();
+    return '灑水：火滅了、油沖掉了，怪都淋濕了';
+  },
+  steam(p, D, q) {
+    for (const m of aAlive())
+      if (!m.M.part && !m.away && m.st !== 'ceil' && Math.abs(m.u - p.u) <= D.ru) {
+        aHit(m, D.dmg * aThrowMul(), { w: 'steam', raw: true, stun: D.stun });
+        if (m.st !== 'dead' && !m.M.big) m.vz = -D.push;
+      }
+    for (let i = 0; i < 40; i++)
+      A.parts.push({
+        x: q.x + rand(-60, 60),
+        y: q.y - rand(0, 20),
+        vx: rand(-30, 30),
+        vy: rand(60, 200),
+        g: -60,
+        floorY: 999,
+        life: rand(0.5, 1.1),
+        t: 0,
+        c: i % 2 ? '#e8f0f4' : '#b8c8d0',
+        s: 3,
+      });
+    A.shake = Math.max(A.shake, 0.7);
+    sfx.crack();
+    return '蒸氣：這一排都被燙退了';
+  },
+  power(p, D) {
+    A.lightT = D.light;
+    p.darkAt = A.t + D.light;
+    for (const m of aAlive())
+      if (!m.M.part && !m.M.big && m.st === 'walk') ((m.vz = -D.push), (m.st = 'hurt'), (m.t = 0.8), (m.hf = 0));
+    A.fx.push({ kind: 'flash', x: 240, y: 135, r: 300, t: 0, life: 0.4 });
+    sfx.boom();
+    return '全亮了 — 幾秒後會跳電';
+  },
+  alarm(p, D) {
+    A.gadgets.push({ k: 'decoy', u: p.u, z: p.z + 0.02, t: D.t, age: 0, fixed: true });
+    sfxAtA({ u: p.u, z: p.z }, 'alert');
+    return '警報響了：怪都往這邊走';
+  },
+};
 function xPropDead(p, q) {
   if (p.P.gas) {
     A.gas = { t: p.P.gas.t, dmg: p.P.gas.dmg };
@@ -448,8 +509,16 @@ function xAmbush(p, early) {
   else sfx.breach();
 }
 function xFixtures(dt) {
+  if (A.rainT > 0) A.rainT -= dt;
+  for (const m of A.mons) if (m.wet > 0) ((m.wet -= dt), (m.slow = Math.max(m.slow, m.wetSlow || 0)));
   for (const p of A.props) {
     if (p.cd > 0) p.cd -= dt;
+    if (p.darkAt && A.t >= p.darkAt) {
+      p.darkAt = 0; // 配電箱：亮完跳電
+      A.darkTarget = 1;
+      A.roarDark = p.P.dev.dark;
+      aText(240, 150, '跳電了！', '#ffd24a', true);
+    }
     if (p.P.ambush && !p.dead && !p.out && A.phase === 'wave') {
       if (p.amb === undefined) p.amb = rand(p.P.ambush.amb[0], p.P.ambush.amb[1]);
       p.amb -= dt;
@@ -568,7 +637,13 @@ function xDrawFloor() {
   for (const g of A.gadgets) {
     const p = aProj(g.u, g.z),
       s = Math.max(1, p.s);
-    if (g.k === 'decoy') {
+    if (g.k === 'decoy' && g.fixed) {
+      ax.strokeStyle = 'rgba(255,220,90,' + (0.6 - ((A.t * 2) % 1) * 0.6) + ')'; // 警報器在響：只畫一圈圈的聲波
+      ax.lineWidth = 1;
+      ax.beginPath();
+      ax.ellipse(p.x, p.y - 30 * s, 10 + ((A.t * 2) % 1) * 40 * s, 6 + ((A.t * 2) % 1) * 16 * s, 0, 0, 6.28);
+      ax.stroke();
+    } else if (g.k === 'decoy') {
       const ring = Math.sin(A.t * 30) > 0;
       ar(ax, p.x - 4 * s, p.y - 9 * s, 8 * s, 9 * s, '#0b0a10');
       ar(ax, p.x - 3 * s, p.y - 8 * s, 6 * s, 7 * s, '#c83a2a');
@@ -617,7 +692,34 @@ function xDrawFloor() {
   }
 }
 /* 畫在怪身上的狀態（著火、冰殼、被夾住、防暴盾）與濺到畫面上的血 */
+/* 場景機關的狀態燈：可以用＝綠燈閃；冷卻中＝一條慢慢回滿的紅條。準心指著時顯示名字 */
+function xDrawDevices() {
+  const mo = aMouse();
+  for (const p of A.props) {
+    const D = p.P.dev;
+    if (!D || p.dead) continue;
+    const q = aProj(p.u, p.z),
+      y = q.y - p.P.h * q.ps - 6,
+      ready = !(p.cd > 0);
+    if (ready) {
+      if (Math.sin(A.t * 6 + p.u * 9) > -0.2) ar(ax, q.x - 2, y - 2, 4, 4, '#7fe0c0');
+    } else {
+      ar(ax, q.x - 9, y - 1, 18, 3, '#0b0a10');
+      ar(ax, q.x - 8, y, 16 * (1 - p.cd / D.cd), 1, '#ff6050');
+    }
+    if (aPropHit(p, mo.x, mo.y, 6)) {
+      ax.fillStyle = ready ? '#7fe0c0' : '#889';
+      ax.font = '8px monospace';
+      ax.textAlign = 'center';
+      ax.fillText(D.name + (ready ? '（開槍啟動）' : ' ' + Math.ceil(p.cd) + 's'), q.x, y - 6);
+    }
+  }
+  if (A.rainT > 0)
+    for (let i = 0; i < 70; i++)
+      ar(ax, (i * 53 + Math.floor(A.t * 400)) % LW, (i * 97 + Math.floor(A.t * 700)) % FLOOR1, 1, 6, 'rgba(180,210,255,0.5)');
+}
 function xDrawTop() {
+  xDrawDevices();
   for (const m of A.mons) {
     if (m.st === 'dead' || m.away) continue;
     const q = aPos(m),

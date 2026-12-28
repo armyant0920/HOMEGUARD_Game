@@ -34,8 +34,8 @@ function genMap() {
         type = pickWeighted(ok, k => RT[k].w);
       }
       const combat = type !== 'camp' && type !== 'shop';
-      const vr = { defend: ['waves', 'survive'], search: ['crates', 'breakout'], elite: ['waves', 'hunt'] }[type],
-        variant = vr && r > 0 && Math.random() < 0.5 ? vr[1] : null;
+      const vr = { defend: ['waves', 'survive', 'rush'], search: ['crates', 'breakout'], elite: ['waves', 'hunt'] }[type],
+        variant = vr && r > 0 && Math.random() < 0.5 ? aPick(vr.slice(1)) : null;
       row.push({
         row: r,
         col: c,
@@ -203,6 +203,11 @@ function routeEnc(nd, d, bossKind) {
       ),
     };
     if (nd.variant === 'survive') enc.time = GL.survive.time[0] + GL.survive.time[1] * d;
+    if (nd.variant === 'rush') {
+      enc.need = Math.round((GL.rush.need[0] + GL.rush.need[1] * d) * ((A.rules && A.rules.countMul) || 1));
+      enc.endless.rate *= GL.rush.rate;
+      enc.endless.cap = Math.min(GL.rush.cap, Math.round(aMaxAlive() * GL.rush.capMul)); // 場上的數量上限比平常高很多
+    }
   }
   enc.hpMul = 1 + (d - 1) * 0.08; // 越深的節點怪越硬
   enc.twists = d >= 4 && nd.type !== 'boss' ? AR.twists.chance.route : 0;

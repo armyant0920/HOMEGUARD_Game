@@ -33,6 +33,21 @@ function hVisitInfo() {
           off: sc < V.merchant.ammo,
           act: () => ((A.scrap -= V.merchant.ammo), aGiveAmmo(), aGiveAmmo(), hLog('跟商人買了子彈。')),
         },
+        (() => {
+          const g = AR.weaponOrder.find(k => AR.weapons[k].extra && A.arsenal.indexOf(k) < 0); // 他帶著一把外面才有的槍
+          return g
+            ? {
+                label: '買' + aWbase(g).name,
+                sub: V.merchant.gun + ' 零件 · ' + AR.perks[g].desc,
+                off: sc < V.merchant.gun,
+                act: () => (
+                  (A.scrap -= V.merchant.gun),
+                  aApplyPerk(g),
+                  hLog('跟商人買了' + aWbase(g).name + '。白天上方可以選今晚帶不帶。')
+                ),
+              }
+            : { label: '（他沒有你缺的槍）', sub: '', off: true, act: () => {} };
+        })(),
         { label: '不用了', sub: '', act: () => hLog('商人聳聳肩走了。') },
       ],
     };

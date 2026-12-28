@@ -1,7 +1,8 @@
 'use strict';
 /* 撤離路線模式：節點地圖 → 每個戰鬥節點是一場「群戰」遭遇（js/arena.js），非戰鬥節點是營地/商人。
    一整趟路線共用同一份玩家狀態 A（心、武器、強化、零件、汽油彈）。
-   地圖 G.map={rows:[[node…]…], at:{row,col}|null, bossKind}；node={row,col,type,loc,next:[col…],done,storm}。 */
+   路線是邊走邊產生的：G.map={step 已經走了幾站, cur 目前的節點, opts 下一步的選項（到地圖畫面才產生）, path 走過的節點}。
+   node={step,type,variant,loc,dark,boss（終點才有）,peek 再下一步有幾條路（只顯示成問號）}。 */
 const RT = ROUTE.types;
 function pickWeighted(list, wOf) {
   let tot = 0;
@@ -13,73 +14,79 @@ function pickWeighted(list, wOf) {
   }
   return list[0];
 }
-function genMap() {
-  const R = ROUTE.rows,
-    rows = [],
-    bk = Object.keys(ROUTE.bosses),
-    bossKind = bk[(Math.random() * bk.length) | 0],
+/* 第幾站的難度：第一站是 1，終點是 depthMax，中間照比例 */
+const routeDepth = step => 1 + Math.round((step * (ROUTE.depthMax - 1)) / ROUTE.steps);
+/* 產生一個節點 */
+function routeNode(step, type, extra) {
+  const combat = type !== 'camp' && type !== 'shop',
     locIds = Object.keys(AR.stages).filter(id => !AR.stages[id].reserved),
-    pickN = list => pickWeighted(list, e => e[1])[0];
-  for (let r = 0; r < R; r++) {
-    const n = r === 0 || r === R - 1 ? 1 : pickN(ROUTE.width),
-      row = [];
-    for (let c = 0; c < n; c++) {
-      let type;
-      if (r === 0) type = 'defend';
-      else if (r === R - 1) type = 'boss';
-      else if (r === R - 2)
-        type = c === 0 ? 'camp' : Math.random() < 0.5 ? 'shop' : 'camp'; // BOSS 前一排一定有補給
-      else {
-        // 營地與商店不連著出現：上一排有、或下一排是 BOSS 前的補給排，這一排就不出；同一排最多一個
-        const rest = k => k === 'camp' || k === 'shop',
-          noRest = r === R - 3 || rows[r - 1].some(q => rest(q.type)) || row.some(q => rest(q.type));
-        const ok = Object.keys(RT).filter(k => RT[k].w > 0 && r + 1 >= RT[k].fromRow && !(rest(k) && noRest));
-        type = pickWeighted(ok, k => RT[k].w);
-      }
-      const combat = type !== 'camp' && type !== 'shop';
-      const vr = { defend: ['waves', 'survive', 'rush', 'timed'], search: ['crates', 'breakout'], elite: ['waves', 'hunt'] }[
-          type
-        ],
-        variant = vr && r > 0 && Math.random() < 0.5 ? aPick(vr.slice(1)) : null;
-      row.push({
-        row: r,
-        col: c,
-        type,
-        variant,
-        loc: !combat ? null : r === 0 ? 'house' : (type === 'boss' && ROUTE.bossStage[bossKind]) || aPick(locIds),
-        next: [],
-        done: false,
-        dark: combat && type !== 'boss' && Math.random() < ROUTE.stormChance,
-      });
-    }
-    rows.push(row);
-  }
-  // 連線：每個節點連到下一排位置相近的 1–3 個（所以有些路會匯合到同一個節點），並保證下一排每個節點都有人連
-  for (let r = 0; r < R - 1; r++) {
-    const a = rows[r],
-      b = rows[r + 1];
-    for (const nd of a) {
-      const t = a.length === 1 ? 0.5 : nd.col / (a.length - 1),
-        j = Math.round(t * (b.length - 1)),
-        want = Math.min(b.length, pickN(ROUTE.branch));
-      nd.next.push(j);
-      for (const k of [j + (Math.random() < 0.5 ? -1 : 1), j - 1, j + 1])
-        if (nd.next.length < want && k >= 0 && k < b.length && nd.next.indexOf(k) < 0) nd.next.push(k);
-      nd.next.sort((x, y) => x - y);
-    }
-    for (let j = 0; j < b.length; j++)
-      if (!a.some(nd => nd.next.indexOf(j) >= 0)) {
-        const t = b.length === 1 ? 0.5 : j / (b.length - 1),
-          near = a.slice().sort((x, y) => Math.abs(x.col - t * (a.length - 1)) - Math.abs(y.col - t * (a.length - 1)));
-        (near.find(nd => nd.next.length < 3) || near[0]).next.push(j); // 找最近、而且還沒連滿三條的
-      }
-  }
-  return { rows, at: null, bossKind };
+    vr = { defend: ['survive', 'rush', 'timed'], search: ['breakout'], elite: ['hunt'] }[type];
+  return Object.assign(
+    {
+      step,
+      type,
+      variant: vr && step > 0 && Math.random() < 0.5 ? aPick(vr) : null,
+      loc: !combat ? null : step === 0 ? 'house' : aPick(locIds),
+      done: false,
+      dark: combat && type !== 'boss' && Math.random() < ROUTE.stormChance,
+      peek: pickWeighted(ROUTE.branch, e => e[1])[0],
+    },
+    extra,
+  );
 }
-/* 第幾排的難度：第一排是 1，最後一排是 depthMax，中間照比例 */
-const routeDepth = row => 1 + Math.round((row * (ROUTE.depthMax - 1)) / (ROUTE.rows - 1));
-/* 這個節點現在看不看得清楚：只看得到目前位置之後 sight 排；終點的 BOSS 一開始就知道 */
-const routeSeen = nd => nd.done || nd.type === 'boss' || nd.row <= (G.map.at ? G.map.at.row : -1) + ROUTE.sight;
+/* 下一步有哪些選項。這時才決定，所以可以看玩家現在的狀況調整機率（只調機率，不保證）：
+   血少 → 營地多；零件多 → 商人多；一路很順（血滿、槍升級得多）→ 菁英多。 */
+function routeOptions(step) {
+  const S = ROUTE.steps,
+    AD = ROUTE.adapt,
+    M = G.map;
+  if (step === 0) return [routeNode(0, 'defend')];
+  if (step >= S) {
+    // 終點：幾隻不同的 BOSS 讓你選對手
+    const ks = Object.keys(ROUTE.bosses)
+      .sort(() => Math.random() - 0.5)
+      .slice(0, ROUTE.bossChoices);
+    return ks.map(k =>
+      routeNode(S, 'boss', {
+        boss: k,
+        loc: ROUTE.bossStage[k] || aPick(Object.keys(AR.stages).filter(id => !AR.stages[id].reserved)),
+        variant: null,
+        peek: 0,
+      }),
+    );
+  }
+  const rest = k => k === 'camp' || k === 'shop',
+    n = M.cur ? M.cur.peek : 1,
+    hurt = A.hearts <= A.maxHearts * AD.hurtAt,
+    rich = A.scrap >= AD.richAt,
+    ups = Object.values(A.wup).reduce((s, u) => s + Object.values(u).reduce((x, y) => x + y, 0), 0),
+    strong = A.hearts >= A.maxHearts && ups >= AD.strongUps * step,
+    lastRest = M.cur && rest(M.cur.type),
+    out = [];
+  for (let c = 0; c < n; c++) {
+    let type;
+    if (step === S - 1 && c === 0)
+      type = Math.random() < 0.5 ? 'camp' : 'shop'; // 終點前一定有一個補給
+    else {
+      const ok = Object.keys(RT).filter(
+        k =>
+          RT[k].w > 0 &&
+          step + 1 >= RT[k].fromRow &&
+          !(rest(k) && (out.some(q => rest(q.type)) || step === S - 2 || (lastRest && !hurt))),
+      );
+      type = pickWeighted(
+        ok,
+        k =>
+          RT[k].w *
+          (k === 'camp' && hurt ? AD.camp : 1) *
+          (k === 'shop' && rich ? AD.shop : 1) *
+          (k === 'elite' && strong ? AD.elite : 1),
+      );
+    }
+    out.push(routeNode(step, type));
+  }
+  return out;
+}
 /* 把這個地點的特色怪混進一場遭遇：每一波幾隻（一直出怪的關卡是加進會出的怪種），行為的等級是 tier */
 function routeSpecial(enc, kind, at, tier) {
   enc.special = kind;
@@ -118,7 +125,7 @@ registerMode({
   rulesToggle: true,
   lines: [
     '沿著地圖一路撤離：每個節點是不同地點的一場戰鬥，終點是 BOSS。',
-    '十個節點加終點的 BOSS。只看得到前面兩排的內容，更遠的是問號；路會分岔也會匯合。',
+    '十站加終點的 BOSS。只看得到下一步的內容，再往後是問號，走到了才決定；最後一站可以從幾隻 BOSS 裡選對手。',
     '守夜、搜索、護衛、菁英、死守、突圍、獵殺、湧入、限時，另有營地與商人。各地點有自己的特色怪。',
     '有些節點不用殺光怪，看畫面上方的目標。',
   ],
@@ -133,17 +140,17 @@ function routeStart() {
   A.arsenal = ['pistol'];
   A.weapon = 'pistol';
   kitAsk();
-  G.map = genMap();
+  G.map = { step: 0, cur: null, opts: null, path: [] };
   G.menu = null;
-  TL.start('route', { boss: G.map.bossKind });
-  G.mapLog = '選一個節點出發。路線終點是「' + ROUTE.bosses[G.map.bossKind].name + '」。';
+  TL.start('route', {});
+  G.mapLog = '出發。只看得到下一步；再往後是什麼，走到了才知道。';
   state = 'map';
 }
+/* 現在可以去的節點（第一次問的時候才產生） */
 function mapChoices() {
   const M = G.map;
-  if (!M.at) return M.rows[0];
-  const cur = M.rows[M.at.row][M.at.col];
-  return M.at.row + 1 < M.rows.length ? cur.next.map(j => M.rows[M.at.row + 1][j]) : [];
+  if (!M.opts) M.opts = M.cur && M.cur.type === 'boss' ? [] : routeOptions(M.step);
+  return M.opts;
 }
 /* 依深度 d（第幾排）產生這個節點的波次。每種怪有成本，深度越後預算越高、能出的怪種越多 */
 function genWaves(d, type, stageId) {
@@ -249,21 +256,25 @@ function routeEnc(nd, d, bossKind) {
 }
 function enterNode(nd) {
   const M = G.map;
-  M.at = { row: nd.row, col: nd.col };
-  TL.ev('node', { type: nd.type, loc: nd.loc, row: nd.row });
+  M.cur = nd;
+  M.path.push(nd);
+  M.step = nd.step + 1;
+  M.opts = null; // 下一步的選項等回到地圖時才產生
+  TL.ev('node', { type: nd.type, loc: nd.loc, step: nd.step, boss: nd.boss });
   if (nd.type === 'camp') {
+    nd.done = true;
     openCamp(nd);
     return;
   }
   if (nd.type === 'shop') {
+    nd.done = true;
     openShop(nd);
     return;
   }
-  const enc = routeEnc(nd, routeDepth(nd.row), M.bossKind);
+  const enc = routeEnc(nd, routeDepth(nd.step), nd.boss);
   enc.onClear = () => finishNode(nd);
   aBegin(enc);
 }
-/* 遭遇結束：發獎勵 → 三選一 → 回地圖 */
 function finishNode(nd) {
   const got = [],
     o = A.obj;
@@ -443,10 +454,13 @@ function drawMenu() {
   ctx.textAlign = 'left';
 }
 /* ---------------- 地圖畫面 ---------------- */
+/* 地圖畫面只有四欄：剛走過的、現在的位置、下一步的選項、再下一步（問號） */
+const MAP_X = [150, 340, 560, 770];
 function nodePos(nd) {
-  const R = G.map.rows.length,
-    n = G.map.rows[nd.row].length;
-  return { x: 90 + nd.row * (780 / (R - 1)), y: n === 1 ? 240 : 128 + nd.col * (224 / (n - 1)) };
+  const ch = mapChoices(),
+    i = ch.indexOf(nd),
+    n = ch.length;
+  return { x: MAP_X[2], y: n === 1 ? 240 : 150 + i * (180 / (n - 1)) };
 }
 const MAP_BENCH = [W - 324, H - 52, 300]; // 地圖上的「改裝槍枝」按鈕
 function mapClick(mx, my) {
@@ -456,12 +470,41 @@ function mapClick(mx, my) {
   }
   for (const nd of mapChoices()) {
     const p = nodePos(nd);
-    if (Math.hypot(mx - p.x, my - p.y) < 28) {
+    if (Math.hypot(mx - p.x, my - p.y) < 30) {
       sfx.wave();
       enterNode(nd);
       return;
     }
   }
+}
+/* 畫一個節點的圓圈 */
+function mapNode(x, y, nd, o) {
+  const T = nd ? RT[nd.type] : { color: '#556', icon: '？' },
+    V = nd && nd.variant && ROUTE.variants[nd.variant],
+    r = o.small ? 11 : nd && nd.type === 'boss' ? 30 : 22;
+  ctx.globalAlpha = o.dim ? 0.45 : 1;
+  ctx.fillStyle = o.can ? '#1c2840' : '#10141e';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 6.28);
+  ctx.fill();
+  ctx.strokeStyle = o.cur ? '#fff' : o.can && !o.hov && Math.sin(Date.now() / 200) < 0 ? '#667' : T.color;
+  ctx.lineWidth = o.can && o.hov ? 5 : 3;
+  ctx.stroke();
+  ctx.fillStyle = T.color;
+  ctx.font = 'bold ' + (r > 25 ? 22 : r < 15 ? 12 : 17) + 'px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(V ? V.icon : T.icon, x, y + (r < 15 ? 4 : 6));
+  if (nd && (nd.loc || nd.boss)) {
+    ctx.fillStyle = nd.boss ? '#ff8090' : '#889';
+    ctx.font = '11px monospace';
+    ctx.fillText(
+      (nd.boss ? ROUTE.bosses[nd.boss].name + ' · ' : '') + AR.stages[nd.loc].name + (nd.dark ? '·暗' : ''),
+      x,
+      y + r + 14,
+    );
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
 }
 function drawMap() {
   rect(0, 0, W, H, '#0b0e16');
@@ -469,104 +512,87 @@ function drawMap() {
   const M = G.map,
     m = G.mouse,
     ch = mapChoices(),
-    B = ROUTE.bosses[M.bossKind];
+    prev = M.path[M.path.length - 2],
+    link = (x0, y0, x1, y1, c, w) => {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    };
   let hover = null;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffd24a';
   ctx.font = 'bold 20px monospace';
   ctx.fillText('撤離路線', 30, 104);
-  ctx.fillStyle = '#ff8090';
+  ctx.fillStyle = '#9ab';
   ctx.font = '14px monospace';
-  ctx.textAlign = 'right';
-  ctx.fillText('終點：' + B.name + ' — ' + B.desc, W - 30, 104);
-  ctx.textAlign = 'left';
-  for (const row of M.rows)
-    for (const nd of row) {
-      const a = nodePos(nd);
-      for (const j of nd.next) {
-        const b = nodePos(M.rows[nd.row + 1][j]),
-          live = M.at ? M.at.row === nd.row && M.at.col === nd.col : false;
-        ctx.strokeStyle = live ? '#ffd24a' : '#2a3348';
-        ctx.lineWidth = live ? 3 : 2;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
-    }
-  for (const row of M.rows)
-    for (const nd of row) {
-      const p = nodePos(nd),
-        seen = routeSeen(nd),
-        T = seen
-          ? RT[nd.type]
-          : { color: '#556', icon: '？', name: '還看不清楚', desc: '太遠了。再往前走，才看得到這裡是什麼。' },
-        can = ch.indexOf(nd) >= 0,
-        cur = M.at && M.at.row === nd.row && M.at.col === nd.col;
-      const hov = Math.hypot(m.x - p.x, m.y - p.y) < 28;
-      if (hov) hover = seen ? nd : { type: null, hidden: T };
-      const r = nd.type === 'boss' ? 30 : 22;
-      ctx.fillStyle = nd.done ? '#1a2030' : can ? '#1c2840' : '#10141e';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, r, 0, 6.28);
-      ctx.fill();
-      ctx.strokeStyle = cur
-        ? '#fff'
-        : can
-          ? Math.sin(Date.now() / 200) > 0 || hov
-            ? T.color
-            : '#667'
-          : nd.done
-            ? '#3a4458'
-            : T.color;
-      ctx.globalAlpha = can || cur || nd.done ? 1 : 0.45;
-      ctx.lineWidth = can && hov ? 5 : 3;
-      ctx.stroke();
-      const V = seen && nd.variant && ROUTE.variants[nd.variant];
-      ctx.fillStyle = nd.done ? '#566' : T.color;
-      ctx.font = 'bold ' + (nd.type === 'boss' ? 22 : 17) + 'px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(V ? V.icon : T.icon, p.x, p.y + 6);
-      if (nd.loc && seen) {
-        ctx.fillStyle = '#889';
-        ctx.font = '11px monospace';
-        ctx.fillText(AR.stages[nd.loc].name + (nd.dark ? '·暗' : ''), p.x, p.y + r + 14);
-      }
-      ctx.globalAlpha = 1;
-      ctx.textAlign = 'left';
-    }
+  ctx.fillText(
+    '第 ' + Math.min(M.step + 1, ROUTE.steps + 1) + ' 站／共 ' + (ROUTE.steps + 1) + ' 站（最後一站是 BOSS，可以選對手）',
+    150,
+    103,
+  );
+  // 走過的路：一排小字
+  ctx.fillStyle = '#667';
+  ctx.font = '12px monospace';
+  ctx.fillText(
+    '走過：' +
+      (M.path
+        .map(nd => (nd.variant && ROUTE.variants[nd.variant] ? ROUTE.variants[nd.variant].icon : RT[nd.type].icon))
+        .join(' → ') || '（還沒出發）'),
+    30,
+    126,
+  );
+  // 連線
+  if (prev) link(MAP_X[0], 240, MAP_X[1], 240, '#2a3348', 2);
+  for (const nd of ch) {
+    const p = nodePos(nd);
+    link(MAP_X[1], 240, p.x, p.y, '#ffd24a', 3);
+    for (let k = 0; k < nd.peek; k++) link(p.x, p.y, MAP_X[3], p.y + (k - (nd.peek - 1) / 2) * 26, '#2a3348', 2); // 再下一步：只知道有幾條路
+  }
+  // 節點
+  if (prev) mapNode(MAP_X[0], 240, prev, { dim: true });
+  if (M.cur) mapNode(MAP_X[1], 240, M.cur, { cur: true });
+  else {
+    ctx.fillStyle = '#667';
+    ctx.font = '13px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('出發點', MAP_X[1], 244);
+    ctx.textAlign = 'left';
+  }
+  for (const nd of ch) {
+    const p = nodePos(nd),
+      hov = Math.hypot(m.x - p.x, m.y - p.y) < 30;
+    if (hov) hover = nd;
+    mapNode(p.x, p.y, nd, { can: true, hov });
+    for (let k = 0; k < nd.peek; k++) mapNode(MAP_X[3], p.y + (k - (nd.peek - 1) / 2) * 26, null, { dim: true, small: true });
+  }
   rect(30, 392, 900, 62, '#101522');
   ctx.strokeStyle = '#2a3348';
   ctx.lineWidth = 1;
   ctx.strokeRect(30.5, 392.5, 900, 62);
   ctx.font = '14px monospace';
-  if (hover && hover.hidden) {
-    ctx.fillStyle = '#889';
-    ctx.fillText(hover.hidden.name, 42, 414);
-    ctx.font = '13px monospace';
-    ctx.fillText(hover.hidden.desc, 42, 438);
-  } else if (hover) {
+  if (hover) {
     const T = RT[hover.type],
-      L = hover.loc ? AR.stages[hover.loc] : null;
-    const V = hover.variant && ROUTE.variants[hover.variant];
+      L = hover.loc ? AR.stages[hover.loc] : null,
+      V = hover.variant && ROUTE.variants[hover.variant],
+      B = hover.boss && ROUTE.bosses[hover.boss];
     ctx.fillStyle = T.color;
     ctx.fillText(
-      (V ? V.name : T.name) +
-        (L ? ' · ' + L.name : '') +
-        (hover.type === 'boss' ? '「' + B.name + '」' : '') +
-        (hover.dark ? ' · 熄燈' : ''),
+      (V ? V.name : T.name) + (L ? ' · ' + L.name : '') + (B ? '「' + B.name + '」' : '') + (hover.dark ? ' · 熄燈' : ''),
       42,
       414,
     );
     ctx.fillStyle = '#cbd';
     ctx.font = '13px monospace';
-    ctx.fillText(hover.type === 'boss' ? B.desc : V ? V.desc : T.desc, 42, 438);
+    ctx.fillText(B ? B.desc : V ? V.desc : T.desc, 42, 438);
   } else {
     ctx.fillStyle = '#cde';
     ctx.fillText(G.mapLog, 42, 414);
     ctx.fillStyle = '#889';
     ctx.font = '13px monospace';
-    ctx.fillText('點亮著的節點前進。只看得到前面兩排，更遠的是問號。滑鼠移到節點上看說明。', 42, 438);
+    ctx.fillText('點亮著的節點前進。只看得到下一步；問號＝之後有幾條路，內容走到了才知道。', 42, 438);
   }
   ctx.fillStyle = '#9aa';
   ctx.font = '12px monospace';

@@ -5,7 +5,7 @@
 const A_AI = {
   part: (m, dt) => aPart(m, dt),
   maw: (m, dt) => (m.st === 'enter' ? false : aBoss(m, dt)), // 進場的那一段用一般的走法
-  nest: (m, dt) => aNest(m, dt),
+  nest: (m, dt) => (aNest(m, dt), xNest(m, dt)),
   necro: (m, dt) => aNecro(m, dt),
   thief: (m, dt) => aThief(m, dt),
   tanker: (m, dt) => xTanker(m, dt),
@@ -510,6 +510,33 @@ function aNecro(m, dt) {
   }
 }
 /* 蟲巢：維持一群繞著牠飛的飛蟲（會往準心聚過來擋子彈），每隔一陣子派一隻俯衝咬人 */
+/* 蟲巢多一隻繞著牠飛的飛蟲 */
+function aNestBug(m, q, cx, cy) {
+  const N = AR.nest;
+  A.projs.push({
+    kind: 'bug',
+    orbit: true,
+    guard: Math.random() < 0.8,
+    x: cx,
+    y: cy,
+    a: rand(0, 6),
+    w: rand(1.6, 3),
+    fx: rand(0.7, 1.4),
+    fy: rand(0.8, 1.7),
+    ph: rand(0, 6.28),
+    rx: rand(18, 64) * q.s,
+    ry: rand(10, 40) * q.s,
+    r: 5,
+    hp: 1,
+    dmg: N.bugDmg,
+    by: 'bug',
+    t: 0,
+    dur: N.diveDur,
+    arc: 0,
+    s0: 1,
+    s1: 2.6,
+  });
+}
 function aNest(m, dt) {
   const N = AR.nest,
     k = 1 - m.hp / m.maxHp,
@@ -517,7 +544,8 @@ function aNest(m, dt) {
     cx = q.x,
     cy = q.y - m.M.h * q.s * 0.55,
     mo = aMouse(),
-    guard = Math.hypot(mo.x - cx, mo.y - cy) < N.guard,
+    wide = m.scatterT > 0 ? 2.8 : m.lance ? 0.3 : 1, // 被強光照到：散開｜集結中：縮成一團
+    guard = Math.hypot(mo.x - cx, mo.y - cy) < N.guard && !(m.scatterT > 0),
     orb = A.projs.filter(p => p.orbit && !p.dead);
   if (m.st !== 'walk') {
     m.t -= dt; // 被打到硬直：很快恢復，不會被推走
@@ -525,8 +553,8 @@ function aNest(m, dt) {
   }
   for (const b of orb) {
     b.a += dt * b.w;
-    const ox = cx + Math.cos(b.a * b.fx + b.ph) * b.rx,
-      oy = cy + Math.sin(b.a * b.fy) * b.ry,
+    const ox = cx + Math.cos(b.a * b.fx + b.ph) * b.rx * wide,
+      oy = cy + Math.sin(b.a * b.fy) * b.ry * wide - (m.lance ? 30 * q.s : 0),
       g = guard && b.guard ? 0.7 : 0; // 準心靠近本體：一部分飛蟲擠到準心前面
     b.x += (lerp(ox, mo.x + Math.cos(b.ph + b.a * 3) * 9, g) - b.x) * Math.min(1, dt * 9);
     b.y += (lerp(oy, mo.y + Math.sin(b.ph + b.a * 3) * 7, g) - b.y) * Math.min(1, dt * 9);
@@ -534,29 +562,7 @@ function aNest(m, dt) {
   m.bugT -= dt;
   if (m.bugT <= 0 && orb.length < lerp(N.keep[0], N.keep[1], k)) {
     m.bugT = N.hatch;
-    A.projs.push({
-      kind: 'bug',
-      orbit: true,
-      guard: Math.random() < 0.8,
-      x: cx,
-      y: cy,
-      a: rand(0, 6),
-      w: rand(1.6, 3),
-      fx: rand(0.7, 1.4),
-      fy: rand(0.8, 1.7),
-      ph: rand(0, 6.28),
-      rx: rand(18, 64) * q.s,
-      ry: rand(10, 40) * q.s,
-      r: 5,
-      hp: 1,
-      dmg: N.bugDmg,
-      by: 'bug',
-      t: 0,
-      dur: N.diveDur,
-      arc: 0,
-      s0: 1,
-      s1: 2.6,
-    });
+    aNestBug(m, q, cx, cy);
   }
   m.diveT -= dt;
   if (m.diveT <= 0 && orb.length) {

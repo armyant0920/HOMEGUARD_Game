@@ -63,6 +63,7 @@ HG_DATA.arena={
      shape＝外型：chunk 石塊（預設）｜blob 一團黏液｜fire 火球（拖著火星）｜wisp 鬼火｜nade 手榴彈｜blade 旋轉的金屬片｜boulder 圓石。col＝[外框, 主色, 亮面] */
   projectiles:{web:{dur:1.8,r:8,size:3.2,grow:2.6,arc:26,spread:40,hp:1,dmg:0},acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},oil:{dur:1.7,r:8,size:3.4,grow:2.6,arc:46,spread:50,hp:3,dmg:0,shape:'blob',col:['#0b0a10','#1a1a26','#6a5ab0']},ember:{dur:1.5,r:8,size:3.4,grow:2.6,arc:40,spread:50,hp:3,dmg:1,shape:'fire',col:['#3a1206','#ff6a1e','#ffd85a']},
     flashbang:{dur:1.7,r:6,size:3,grow:2.6,arc:60,spread:36,hp:1,dmg:0,shape:'nade',col:['#0b0a10','#c8c8d4','#ffffff']},oilthrow:{dur:2,r:13,size:3.6,grow:2,arc:70,spread:26,hp:45,dmg:3,shape:'oilman',col:['#0b0a10','#16161e','#6a5ab0']},
+    spore:{dur:4.2,r:13,size:3,grow:2.2,arc:8,spread:60,hp:5,dmg:0,path:'line',shape:'cloud',col:['#1e3a12','#5a9a3a','#b8e890']},swarm:{dur:1.9,r:13,size:3.4,grow:2.2,arc:18,spread:36,hp:10,dmg:2,shape:'swarm',col:['#0b0a10','#3a2a20','#ff3030']},
     nade:{dur:1.7,r:6,size:3,grow:2.6,arc:64,spread:36,hp:1,dmg:2,shape:'nade',col:['#0b0a10','#4a6a34','#8aa860']},punch:{dur:1.15,r:6.5,size:3.2,grow:2.8,arc:4,spread:50,hp:3,dmg:1,path:'line',shape:'blade',col:['#0b0a10','#8a94a6','#e8e8f0']},
     boulder:{dur:2,r:8,size:3.6,grow:2.4,arc:0,spread:50,hp:7,dmg:1,path:'roll',shape:'boulder',col:['#0b0a10','#5a4a40','#8a7a66']},
     soul:{dur:1.5,r:7,size:3.2,grow:2.6,arc:18,spread:50,hp:2,dmg:1,shape:'wisp',col:['#0b140a','#4a9a3a','#c8ff9a']},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
@@ -191,6 +192,7 @@ HG_DATA.arena={
     power:{hp:99999,hw:9,h:34,dev:{kind:'power',name:'配電箱',cd:25,light:5,dark:6,push:0.5}},
     alarm:{hp:99999,hw:6,h:40,dev:{kind:'alarm',name:'警報器',cd:20,t:6}},
     wardrobe:{hp:26,hw:14,h:48,cover:true,ambush:{amb:[18,45],kind:'runner',stun:2.5,from:1}},
+    egg:{hp:5,hw:8,h:13,egg:true},   // 蟲巢產的卵
     lamp:{hp:1,hw:8,h:14,hang:true,light:95,boom:{ru:0.3,rz:0.22,dmg:12,fire:4}}},
   /* 室內工事（守家白天佈置）：block＝擋路的半寬（u）。走到它前面的怪要嘛拆它（blockDmg 每下的傷害），要嘛繞到旁邊
      sandbag 沙包｜turret 室內砲塔（會被打壞）｜locker 躲藏櫃（shelter：倖存者可以躲進去，怪要先打爛櫃子）
@@ -279,7 +281,13 @@ HG_DATA.arena={
   /* 蟲巢（BOSS）：本體不會動，躲在一群飛蟲後面。飛蟲會擋單發子彈（還會往你的準心聚過來），要用貫穿、散彈或爆炸才打得到本體。
      size 體型倍率｜z 牠待的位置｜keep＝維持幾隻飛蟲 [滿血時, 快死時]｜hatch 每幾秒補一隻｜dive＝每幾秒派一隻俯衝 [滿血時, 快死時]
      diveDur 俯衝飛幾秒｜bugDmg 被咬扣幾心｜guard＝準心離本體多近（畫面像素）飛蟲就聚過來擋 */
-  nest:{size:0.8,z:0.2,keep:[8,13],hatch:0.5,dive:[2.2,0.9],diveDur:1.3,bugDmg:0.5,guard:70},
+  /* 蟲巢：keep＝牠自己維持的飛蟲數 [滿血, 殘血]（其他的要靠卵孵出來，最多 max 隻）｜dive 多久俯衝一隻｜guard 準心離本體多近時飛蟲會擠過來擋
+     egg＝每 every 秒在地上產一顆卵（最多 max 顆），hatch 秒後孵出 bugs 隻飛蟲；卵可以打破、燒掉、炸掉｜階段發狂時一次產 burst 顆（不另外叫小怪）
+     scatter＝被強光照到（閃光彈、配電箱）飛蟲散開幾秒，本體露出來
+     spore＝每 every 秒噴一團孢子雲慢慢飄過來（可以打散）：碰到你扣 hurt 心，畫面被綠霧遮住 fog 秒
+     lance＝飛蟲 ≥ need 隻時，每 every 秒集結 wind 秒後整群撞過來（一顆很大的飛行物，飛蟲越多越難打掉），撞到扣 dmg 心；集結時把飛蟲打到剩不到一半就會散掉 */
+  nest:{size:0.8,z:0.2,keep:[3,5],max:14,hatch:0.5,dive:[2.2,0.9],diveDur:1.3,bugDmg:0.5,guard:70,
+        egg:{every:5,first:3,max:4,hatch:6,bugs:3,burst:3},scatter:3,spore:{every:11,first:7,hurt:0.5,fog:4},lance:{need:8,every:13,first:9,wind:1.8,dmg:2}},
   /* 喚屍者（獵殺目標）：站在遠處（holdZ）不靠近。每 every 秒舉手施法 cast 秒，把最多 raise 具屍體叫起來（血量 hpFrac）；
      沒有屍體就叫 summon。施法時打掉牠 breakDmg 的血可以打斷。牠叫起來的只要還有活著的，牠受到的傷害 ×guardMul。每損失 fleeAt 比例的血就逃出去，過 back 秒從門回來。 */
   /* 喚屍者：every 幾秒喚屍一次、cast 舉手多久、raise 一次叫起幾具、hpFrac 叫起來的有幾成血、raisedSpd 叫起來的速度倍率
@@ -296,7 +304,7 @@ HG_DATA.arena={
      roar 咆哮：露出核心、叫小怪，並且把燈震滅 dark 秒（守家：那個方向的燈被關掉，要自己再打開）
      limb＝腿／手累積多少傷害（血量比例）會瘸／廢｜move＝血量掉到這些比例時撞破牆換到隔壁的方向（守家；腿瘸了就換不了） */
   maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33]},
-  nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1},{t:16,at:'winL',k:'shambler',n:3,gap:7},{t:34,at:'winR',k:'runner',n:3,gap:6},{t:52,at:'vent',k:'crawler',n:4,gap:4}]},
+  nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1}]},   // 只有牠自己：卵和飛蟲就是牠的小怪
   tankerWave:{name:'BOSS · 油罐',boss:true,events:[{t:1,at:'door',k:'tanker',n:1,gap:1},{t:10,at:'winR',k:'oilman',n:5,gap:13},{t:22,at:'vent',k:'crawler',n:4,gap:11}]},
   /* 列車長的關卡：車廂一節一節進站（車門同時打開倒出一批），列車長在最後一節 */
   conductorWave:{name:'BOSS · 列車長',boss:true,events:[{t:1,at:'trainL',k:'shambler',n:4,gap:0.2},{t:1,at:'trainR',k:'crawler',n:5,gap:0.2},{t:15,at:'trainL',k:'runner',n:3,gap:0.2},{t:15,at:'trainR',k:'riot',n:2,gap:0.3},{t:30,at:'trainL',k:'soldier',n:3,gap:0.3},{t:30,at:'trainR',k:'brute',n:1,gap:1},{t:44,at:'trainL',k:'conductor',n:1,gap:1},{t:44,at:'trainR',k:'frozen',n:2,gap:0.3}]},

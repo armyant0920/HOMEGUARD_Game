@@ -26,7 +26,7 @@ HG_DATA.house={
   startScrap:8,
   /* 白天的訪客：第 from 夜之後，每個白天有 chance 的機率來一個（每種一局一次）。選項的內容寫在 js/house_visit.js
      merchant 流浪商人：part 一個插件的價錢、ammo 兩份子彈的價錢｜stranger 受傷的陌生人：gift 給草藥後他留下的零件、rest 讓他休息一天後留下的零件｜neighbor 鄰居：lend 借他多少零件 */
-  visitors:{from:1,chance:0.5,merchant:{part:9,ammo:5},stranger:{gift:12,rest:8},neighbor:{lend:6}},
+  visitors:{from:1,chance:0.5,merchant:{part:9,ammo:5,gun:30},stranger:{gift:12,rest:8},neighbor:{lend:6}},
   /* 天氣預報：第 from 夜起（從 0 算），不是 BOSS 夜或停電夜的晚上有 chance 的機率有天氣；白天的「今晚」會先告訴你 */
   weather:{from:1,chance:0.55,kinds:{fog:{name:'濃霧',desc:'遠處的怪看不清楚，等牠們走近才看得到'},moon:{name:'滿月',desc:'怪比平常快'},rain:{name:'暴雨',desc:'火熄得快一倍（汽油彈、油桶的火只燒一半時間）'}}},
   ceiling:{from:2,chance:0.6,at:[0.25,0.6]},   // 守家也有「天花板掉下一群」：第 from 夜起，每晚有 chance 的機率在夜晚進行到 at 比例之間發生一次（掉在你面對的方向）
@@ -74,13 +74,14 @@ hiveX:{hp:650,easyHp:0.6,
   devices:{sensor:{name:'感應器',key:'z',drain:0.25,tip:'看得到沒面對的方向的狀況'},fence:{name:'鐵網',key:'c',drain:0.2,dps:2.2,breakMul:0.5,tip:'打入口的怪被電、破門慢一半'}},
   ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:0,brace:[3,0.4],doorMul:2,doorPrefer:{brute:4,bloater:3,shambler:1.5,runner:0.4,climber:0.2},   // doorMul＝對外的門耐久是窗的幾倍；doorPrefer＝各怪種選門的偏好倍率
     nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5,tentacle:1},bored:9},
+  /* special＝這一夜會混進來的特色怪（data/arena.js）、tier＝牠們的行為等級｜necro＝夜晚進行到這個比例時，喚屍者從你面對的方向進來 */
   nights:[
     {name:'第一夜',  dur:60, rate:1.7},
     {name:'騷動',    dur:70, rate:1.4},
-    {name:'圍屋',    dur:75, rate:1.2},
+    {name:'圍屋',    dur:75, rate:1.2,special:['soldier'],tier:2},
     {name:'巨影',    dur:80, rate:1.3,boss:'maw',bossHp:0.6},
     {name:'停電夜',  dur:85, rate:1.05,dark:true},
-    {name:'圍攻',    dur:90, rate:0.9},
+    {name:'圍攻',    dur:90, rate:0.9,special:['soldier','oilman'],tier:3,necro:0.4},
     {name:'最後一夜',dur:100,rate:0.95,boss:'hive',bossHp:0.65},
   ],
   /* cap＝發電機各等級的電容量上限｜outage＝停電夜開場有多久（佔整夜的比例）完全沒電，只有電工所在的方向有電

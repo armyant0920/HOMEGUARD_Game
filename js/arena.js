@@ -783,7 +783,7 @@ function aKill(m, o) {
   const el = m.elite ? AR.elite.scrapMul : 1,
     sc = Math.round(m.M.score * el * (1 + Math.min(A.combo, 20) * 0.1));
   A.score += sc * (A.twist === 'frenzy' ? AR.twists.kinds.frenzy.score : 1);
-  A.scrap += (m.M.scrap || 0) * el * (A.ui.scrapMul || 1);
+  if (!A.enc.final) A.scrap += (m.M.scrap || 0) * el * (A.ui.scrapMul || 1); // 最後一關：零件已經沒地方花，不給
   aText(p.x, p.y - m.M.h * p.s - 4, '+' + sc, '#ffd24a');
   m.gib = !!(o && o.gib) && !m.M.part;
   A.hitstop = Math.max(A.hitstop, m.gib ? 0.055 : 0.03);
@@ -2735,10 +2735,10 @@ function aLoot(x, y) {
   const L = AR.loot,
     opts = [];
   for (const it of aItems()) if (A[it] < aItemCfg(it).max) opts.push([it, L[it]]);
-  opts.push(['part', L.part]);
+  if (!A.enc.final) opts.push(['part', L.part]); // 最後一關不掉插件
   opts.push(['ammo', L.ammo]);
   if (A.hearts < A.maxHearts) opts.push(['heal', L.heal]);
-  aHook('lootOptions', opts);
+  if (!A.enc.final) aHook('lootOptions', opts);
   let tot = 0;
   for (const o of opts) tot += o[1];
   let r = Math.random() * tot,

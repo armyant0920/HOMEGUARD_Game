@@ -1,12 +1,16 @@
 /* 撤離路線（節點地圖）資料表。
-   rows＝地圖有幾排（最後一排是 BOSS）；每排 2–3 個節點，往右前進，每個節點連到下一排相鄰的 1–2 個。
+   路線邊走邊產生：每到一站才決定接下來的 1–3 個選項，再往後只顯示問號。
    types：各節點類型的出現權重與從第幾排開始出現（fromRow，起點算第 1 排）。
    scale(d)：第 d 排戰鬥節點的強度。 */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.route={
-  rows:11,depthMax:7,   // rows＝地圖有幾排（最後一排是 BOSS，所以要打 rows-1 個節點）｜depthMax＝最後一排的難度（中間照比例）｜看得到目前位置之後 sight 排，更遠的是問號
-  sight:2,width:[[2,35],[3,45],[4,20]],branch:[[1,25],[2,50],[3,25]],   // width＝每一排幾個節點 [數量, 權重]｜branch＝每個節點往下一排連幾條 [數量, 權重]
+  steps:10,depthMax:7,   // steps＝終點 BOSS 之前要走幾站｜depthMax＝終點的難度（中間照比例）
+  branch:[[1,25],[2,50],[3,25]],   // 每個節點之後有幾條路 [數量, 權重]。路線是邊走邊產生的，不會匯合
+  bossChoices:3,   // 終點給幾隻 BOSS 讓你選
   bossStage:{conductor:'subway',tanker:'gas'},   // 這些 BOSS 一定在這個場景
+  /* 依玩家當時的狀況調整「下一步會出現什麼」的機率（只調機率）：
+     血 ≤ 上限的 hurtAt → 營地的權重 ×camp｜零件 ≥ richAt → 商人 ×shop｜血滿而且槍的升級次數 ≥ 站數×strongUps → 菁英 ×elite */
+  adapt:{hurtAt:0.5,camp:3,richAt:40,shop:2.5,strongUps:2,elite:2},
   types:{
     defend:{name:'守夜',icon:'守',color:'#7fa8d8',w:30,fromRow:1,desc:'撐過三波。'},
     search:{name:'搜索',icon:'搜',color:'#ffd24a',w:20,fromRow:1,desc:'場上有三個物資箱，邊打邊把它們打開（準心指著按住 E）（每個都有東西）。全部打開、清完怪才能走。'},

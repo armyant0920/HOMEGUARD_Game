@@ -293,6 +293,72 @@ function xRoll(m, dt) {
   m.rollT = (m.rollT === undefined ? 1 : m.rollT) - dt;
   if (m.rollT <= 0) xPrepStart(m, 'roll', R.wind, '縮起來了 — 要滾過來了！');
 }
+/* 蟲巢的新招（接在 aNest 後面）：產卵、怕強光、孢子雲、蟲群集結衝撞 */
+function xNest(m, dt) {
+  const N = AR.nest,
+    q = aPos(m),
+    cx = q.x,
+    cy = q.y - m.M.h * q.s * 0.55,
+    orb = A.projs.filter(p => p.orbit && !p.dead),
+    say = (s, c) => aText(q.x, q.y - m.M.h * q.s - 14, s, c || '#ffd24a', true);
+  if (A.lightT > 0 && !(m.scatterT > 0)) ((m.scatterT = N.scatter), say('強光！飛蟲散開了 — 打本體', '#7fe0c0'));
+  m.scatterT = Math.max(0, (m.scatterT || 0) - dt);
+  // 產卵
+  const eggs = A.props.filter(p => p.P.egg && !p.dead).length;
+  m.eggT = (m.eggT === undefined ? N.egg.first : m.eggT) - dt;
+  if ((m.eggT <= 0 || m.eggBurst > 0) && eggs < N.egg.max + (m.eggBurst || 0)) {
+    m.eggT = N.egg.every;
+    m.eggBurst = Math.max(0, (m.eggBurst || 0) - 1);
+    const p = aMkProp('egg', rand(-0.8, 0.8), rand(0.3, 0.72));
+    p.hatch = N.egg.hatch;
+    A.props.push(p);
+    if (!m.eggSaid) ((m.eggSaid = true), say('產卵了 — 打破或燒掉，不然會孵出更多飛蟲'));
+  }
+  for (const p of A.props)
+    if (p.P.egg && !p.dead && (p.hatch -= dt) <= 0) {
+      p.dead = true; // 孵出來了
+      const e = aProj(p.u, p.z);
+      aDebris(e.x, e.y - 6, 10, e.y, ['#d8d0a0', '#8a7a40', '#3a5a20']);
+      for (let i = 0; i < N.egg.bugs && orb.length + i < N.max; i++) {
+        aNestBug(m, q, cx, cy);
+        const b = A.projs[A.projs.length - 1];
+        b.x = e.x;
+        b.y = e.y - 8;
+      }
+    }
+  // 孢子雲
+  m.sporeT = (m.sporeT === undefined ? N.spore.first : m.sporeT) - dt;
+  if (m.sporeT <= 0 && !m.lance) {
+    m.sporeT = N.spore.every;
+    aLaunch(m, 'spore');
+    say('孢子雲 — 打散它', '#b8e890');
+  }
+  // 蟲群集結衝撞
+  if (m.lance) {
+    m.lance.t -= dt;
+    if (orb.length < m.lance.n0 / 2 || m.scatterT > 0) {
+      m.lance = null;
+      m.lanceT = N.lance.every * 0.6;
+      return void say('打散了！', '#7fe0c0');
+    }
+    if (m.lance.t <= 0) {
+      for (const b of orb) b.dead = true;
+      aLaunch(m, 'swarm');
+      const pr = A.projs[A.projs.length - 1];
+      pr.hp = orb.length * 1.5; // 飛蟲越多越難打掉
+      pr.dmg = N.lance.dmg;
+      m.lance = null;
+      m.lanceT = N.lance.every;
+    }
+    return;
+  }
+  m.lanceT = (m.lanceT === undefined ? N.lance.first : m.lanceT) - dt;
+  if (m.lanceT <= 0 && orb.length >= N.lance.need && !(m.scatterT > 0)) {
+    m.lance = { t: N.lance.wind, n0: orb.length };
+    say('蟲群集結 — 把牠們打散！', '#ff8070');
+    sfxAtA(m, 'alert');
+  }
+}
 /* 油罐的行為（A_AI.tanker）：在遠處甩油、甩火，走到近處噴火，再退回去 */
 function xTanker(m, dt) {
   if (m.st === 'enter') return false; // 進場用一般的走法
@@ -479,6 +545,29 @@ function xProjShape(pr, pp, r) {
     const a = pr.t * 9; // 滾動：亮面繞著轉
     ar(ax, x + Math.cos(a) * r * 0.5 - 1, y + Math.sin(a) * r * 0.5 - 1, r * 0.5, r * 0.4, C[2]);
     ar(ax, x - Math.cos(a) * r * 0.4, y - Math.sin(a) * r * 0.4, r * 0.3, r * 0.3, C[0]);
+  } else if (P.shape === 'cloud') {
+    ax.globalAlpha = 0.75; // 孢子雲：幾團疊在一起、慢慢翻滾
+    for (let i = 0; i < 5; i++) {
+      const a = A.t * 1.5 + i * 1.26;
+      ax.fillStyle = i % 2 ? C[1] : C[0];
+      ax.beginPath();
+      ax.arc(x + Math.cos(a) * r * 0.5, y + Math.sin(a * 1.3) * r * 0.35, r * 0.7, 0, 6.28);
+      ax.fill();
+    }
+    ax.globalAlpha = 1;
+    for (let i = 0; i < 6; i++)
+      ar(ax, x + Math.cos(i * 2.2 + A.t * 3) * r * 0.8, y + Math.sin(i * 1.7 + A.t * 2) * r * 0.6, 2, 2, C[2]);
+  } else if (P.shape === 'swarm') {
+    for (let i = 0; i < 16; i++) {
+      // 一整群飛蟲擠成一顆球
+      const a = i * 0.9 + A.t * 9,
+        rr = r * (0.3 + ((i * 37) % 10) / 14),
+        bx = x + Math.cos(a) * rr,
+        by = y + Math.sin(a * 1.3) * rr;
+      ar(ax, bx - 2, by - 1, 4, 3, C[0]);
+      ar(ax, bx - 1, by, 2, 1, C[1]);
+      if (i % 3 === 0) ar(ax, bx, by, 1, 1, C[2]);
+    }
   } else if (P.shape === 'oilman') {
     disc(r + 1, C[0]); // 被丟過來的油人：一大團黑的，兩顆紅眼，頭上的火苗
     disc(r, C[1]);
@@ -490,6 +579,12 @@ function xProjShape(pr, pp, r) {
   return true;
 }
 function xProjHit(pr) {
+  if (pr.kind === 'spore') {
+    A.sporeT = AR.nest.spore.fog; // 孢子雲：扣一點血，畫面被綠霧遮住
+    aPlayerHurt(AR.nest.spore.hurt, 'spore');
+    aText(240, 150, '吸到孢子 — 看不清楚', '#b8e890', true);
+    return true;
+  }
   if (pr.kind === 'flashbang') {
     A.blindT = AR.monsters.riot.riot.blind; // 閃光彈：畫面全白，慢慢恢復
     aText(240, 150, '閃光彈！', '#ffffff', true);
@@ -780,6 +875,7 @@ function xPropDead(p, q) {
     sfx.alert();
   }
   if (p.P.ambush && !p.out) xAmbush(p, true);
+  if (p.P.egg && q) aText(q.x, q.y - 20, '卵破了', '#7fe0c0');
 }
 /* 衣櫃裡的東西出來了。early＝是你先把衣櫃打爛的：牠摔出來暈著，還掉一樣東西 */
 function xAmbush(p, early) {
@@ -804,6 +900,7 @@ function xFixtures(dt) {
   A.wets = (A.wets || []).filter(w => (w.t -= dt) > 0);
   if (A.wets.length) A.fires = A.fires.filter(f => f.acid || !xWetAt(f.u)); // 濕的地方點不著火
   A.blindT = Math.max(0, (A.blindT || 0) - dt);
+  A.sporeT = Math.max(0, (A.sporeT || 0) - dt);
   A.stunT = Math.max(0, (A.stunT || 0) - dt);
   xBurst();
   for (const m of A.mons) if (m.wet > 0) ((m.wet -= dt), (m.slow = Math.max(m.slow, m.wetSlow || 0)));
@@ -908,7 +1005,14 @@ function xPhases(dt) {
       m.ph++;
       if (m.spd0) m.spd0 *= P.rage;
       m.guardT = P.guard;
-      go(m.kind, m.M.name);
+      if (m.M.nest) {
+        m.eggBurst = AR.nest.egg.burst; // 蟲巢發狂：不叫小怪，一口氣產好幾顆卵
+        A.banner = '蟲巢發狂了！';
+        A.bannerSub = '一口氣產了好幾顆卵';
+        A.bannerT = 1.8;
+        sfx.scream();
+        TL.ev('phase', { k: 'nest' });
+      } else go(m.kind, m.M.name);
     }
   }
   const h = A.hive;
@@ -1226,6 +1330,12 @@ function xDrawTop() {
   if (A.stunT > 0) {
     ax.fillStyle = 'rgba(120,180,255,' + (0.18 + Math.sin(A.t * 40) * 0.08).toFixed(2) + ')'; // 被電擊棒打中：畫面發藍
     ax.fillRect(0, 0, LW, LH);
+  }
+  if (A.sporeT > 0) {
+    ax.fillStyle = 'rgba(70,140,50,' + clamp((A.sporeT / AR.nest.spore.fog) * 0.75, 0, 0.6).toFixed(2) + ')'; // 孢子：綠霧
+    ax.fillRect(0, 0, LW, LH);
+    for (let i = 0; i < 24; i++)
+      ar(ax, (i * 71 + Math.floor(A.t * 30)) % LW, (i * 43 + Math.floor(A.t * 18)) % LH, 2, 2, 'rgba(200,240,160,0.5)');
   }
   if (A.blindT > 0) {
     ax.fillStyle = 'rgba(255,255,255,' + clamp((A.blindT / AR.monsters.riot.riot.blind) * 1.4, 0, 0.97).toFixed(2) + ')'; // 閃光彈：全白，慢慢恢復

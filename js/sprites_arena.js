@@ -1856,6 +1856,20 @@ const ASPR = {};
       rectf(b, ox - 1, gy - 30, 2, 2, 10);
       rectf(b, ox - 4, gy - 3, 8, 3, 13);
     });
+    // 蟲卵：半透明的黃白色囊，裡面有黑影
+    P.egg = [
+      one(24, 22, (b, ox, gy) => {
+        ell(b, ox, gy - 7, 8, 8, 1);
+        ell(b, ox, gy - 7, 7, 7, 11);
+        ell(b, ox - 2, gy - 9, 3, 3, 9);
+        ell(b, ox + 1, gy - 5, 3, 2.4, 2);
+        rectf(b, ox - 6, gy - 1, 12, 2, 13);
+      }),
+      one(24, 22, (b, ox, gy) => {
+        rectf(b, ox - 7, gy - 3, 14, 3, 1);
+        rectf(b, ox - 6, gy - 2, 12, 1, 10);
+      }),
+    ];
     P.sprinklerZ = P.sprinkler; // 加油站分區的灑水口：同一個造型
     ASPR.prop = P;
   }

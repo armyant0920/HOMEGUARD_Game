@@ -42,7 +42,16 @@ const X_GUN = {
     const first = aAlive()
       .filter(m => !m.away && aHitTest(m, px, py, 3, true))
       .sort((a, b) => b.z - a.z)[0];
-    if (!first) return false;
+    // 蟲巢的飛蟲擠在一起：電弧會在牠們之間連鎖，一次清掉一片
+    const bugs = A.projs
+      .filter(b => b.kind === 'bug' && !b.dead && Math.hypot(b.x - px, b.y - py) < 48)
+      .slice(0, Math.floor(w.chain) + 4);
+    if (bugs.length) {
+      for (const b of bugs) b.dead = true;
+      (A.arcs = A.arcs || []).push({ pts: [{ x: 300, y: 236 }].concat(bugs.map(b => ({ x: b.x, y: b.y }))), t0: A.t, wet: true });
+      aText(px, py - 20, '電到 ' + bugs.length + ' 隻飛蟲', '#9ad8ff', true);
+    }
+    if (!first) return bugs.length > 0;
     const seen = [first],
       pts = [{ x: 300, y: 236 }],
       wet = xConducts(first),

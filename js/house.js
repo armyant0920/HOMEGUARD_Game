@@ -320,6 +320,7 @@ function houseNight() {
   HS.bossDone = false;
   A.buddy = HS.help ? { t: 2 } : null; // 白天幫過的鄰居今晚來幫忙開槍
   HS.help = false;
+  HS.necroAt = (AR_H.nights[HS.night - 1] || {}).necro || 0;
   A.twist = HS.weather === 'fog' ? 'fog' : HS.weather === 'moon' ? 'frenzy' : null; // 白天預報的天氣
   A.rain = HS.weather === 'rain';
   HS.ceilAt =
@@ -334,6 +335,7 @@ function houseNight() {
     waves: [{ name: '第 ' + HS.night + ' 夜 — ' + N.name, events: [], boss: false }],
     stage: HS.rooms[HS.cur].stage,
     final: HS.night >= AR_H.nights.length,
+    tier: N.tier || AR.tierDefault, // 這一夜特色怪的行為等級
     eliteBase: HS.night >= 3,
     hpMul: 1 + (HS.night - 1) * AR_H.nightHp, // 每過一夜怪更硬 // 第 3 夜起偶爾出現菁英
   };
@@ -412,11 +414,19 @@ function hEnter(o) {
     HS.rooms[E.room].store.mons.push(m);
   }
 }
+/* 這一夜會出哪些怪：照夜數解鎖的一般怪，加上這一夜的特色怪（資料的 special） */
+function hPool(d) {
+  const WG = ROUTE.waveGen,
+    N = AR_H.nights[HS.night - 1] || {};
+  return Object.keys(WG.cost)
+    .filter(k => d >= WG.from[k] && !(k === 'brute' && HS.night < 4))
+    .concat(N.special || [], N.special || []);
+}
 /* 猛攻：n 隻怪在幾秒內同時抵達各個入口（厚血規則下數量少一些） */
 function hSurge(n, text) {
   const WG = ROUTE.waveGen,
     d = HS.night + 1,
-    pool = Object.keys(WG.cost).filter(k => d >= WG.from[k] && !(k === 'brute' && HS.night < 4));
+    pool = hPool(d);
   n = Math.max(2, Math.round(n * (A.rules ? 0.7 : 1)));
   for (let i = 0; i < n; i++) {
     const k = Math.random() < 0.5 ? 'shambler' : aPick(pool);
@@ -455,10 +465,19 @@ function houseUpdate(dt) {
     if (HS.spawnT <= 0) {
       const WG = ROUTE.waveGen,
         d = HS.night + 1,
-        pool = Object.keys(WG.cost).filter(k => d >= WG.from[k] && !(k === 'brute' && HS.night < 4)),
+        pool = hPool(d),
         k = Math.random() < 0.4 ? 'shambler' : pool[(Math.random() * pool.length) | 0];
       HS.out.push({ kind: k, E: hEntFor(k), t: 0, arr: 1 });
-      HS.spawnT = WG.cost[k] * N.rate * rand(0.8, 1.2) * ((A.rules && A.rules.houseRate) || 1);
+      HS.spawnT = (WG.cost[k] || 2.4) * N.rate * rand(0.8, 1.2) * ((A.rules && A.rules.houseRate) || 1);
+    }
+    // 喚屍者（有的夜晚才有）：從你面對的方向進來
+    if (HS.necroAt && 1 - HS.clock / N.dur >= HS.necroAt) {
+      HS.necroAt = 0;
+      HS.out.push({ kind: 'necro', E: hEntFor('necro', null, HS.cur), t: 0, arr: 1 });
+      A.banner = '喚屍者來了';
+      A.bannerSub = '牠會把屍體叫起來 — 燒掉屍體，或趁牠舉手時集火';
+      A.bannerT = 2.2;
+      sfx.boss();
     }
     // 天花板掉下一群（每晚最多一次）
     if (HS.ceilAt && 1 - HS.clock / N.dur >= HS.ceilAt) {
@@ -1311,27 +1330,27 @@ function houseDayButtons() {
   const add = (x, y, w, label, sub, on, act, extra) =>
     bs.push(Object.assign({ x, y, w, h: 40, label, sub, on, act }, extra || {}));
   // 今晚帶哪三把槍
-  AR.weaponOrder
-    .filter(k => A.arsenal.indexOf(k) >= 0)
-    .forEach((k, i) => {
-      const inC = A.owned.indexOf(k) >= 0,
-        s = A.ws[k];
-      bs.push({
-        x: 470 + i * 106,
-        y: 44,
-        w: 102,
-        h: 24,
-        small: true,
-        hot: inC,
-        on: true,
-        label: (inC ? '✓' : '　') + aWbase(k).name + ' ' + (s.reserve < 0 ? '∞' : s.mag + s.reserve),
-        tip: '今晚帶不帶' + aWbase(k).name + '（最多 ' + AR.carryMax + ' 把；數字是剩下的子彈）',
-        act: () => {
-          if (aCarryToggle(k)) sfx.toggle();
-          else sfx.empty();
-        },
-      });
+  const guns = AR.weaponOrder.filter(k => A.arsenal.indexOf(k) >= 0),
+    gStep = Math.min(106, Math.floor(466 / guns.length)); // 槍多的時候格子變窄
+  guns.forEach((k, i) => {
+    const inC = A.owned.indexOf(k) >= 0,
+      s = A.ws[k];
+    bs.push({
+      x: 470 + i * gStep,
+      y: 44,
+      w: gStep - 4,
+      h: 24,
+      small: true,
+      hot: inC,
+      on: true,
+      label: (inC ? '✓' : '　') + aWbase(k).name + ' ' + (s.reserve < 0 ? '∞' : s.mag + s.reserve),
+      tip: '今晚帶不帶' + aWbase(k).name + '（最多 ' + AR.carryMax + ' 把；數字是剩下的子彈）',
+      act: () => {
+        if (aCarryToggle(k)) sfx.toggle();
+        else sfx.empty();
+      },
     });
+  });
   const need = hEnts().some(e => e.open || e.hp < e.maxHp);
   add(24, 96, 256, '修補全部入口', '1 行動', ap && need, () => {
     HS.ap--;
@@ -1351,13 +1370,13 @@ function houseDayButtons() {
     A.scrap += n;
     got.push('零件 +' + n);
     {
-      const w = aPick(Object.keys(AR.mods.ammo)),
+      const w = aPick(Object.keys(AR.mods.ammo).filter(k => A.arsenal.indexOf(k) >= 0)), // 只找得到你有的槍的子彈
         s = A.ws[w];
       s.reserve = Math.min(aWbase(w).reserve, s.reserve + AR.mods.ammo[w][0]);
       got.push(aWbase(w).name + '子彈 +' + AR.mods.ammo[w][0]);
     }
-    const miss = [];
-    if (miss.length && (A.owned.length === 1 || Math.random() < S.weapon)) {
+    const miss = AR.weaponOrder.filter(k => AR.weapons[k].extra && A.arsenal.indexOf(k) < 0); // 外面才找得到的槍：釘槍、榴彈槍、電弧槍
+    if (miss.length && Math.random() < S.weapon * 0.5) {
       const k = miss[(Math.random() * miss.length) | 0];
       aApplyPerk(k);
       got.push('找到【' + aWbase(k).name + '】');

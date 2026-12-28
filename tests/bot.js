@@ -280,7 +280,7 @@ function runRoute(noise, react) {
     hearts: A.hearts,
     kills: A.kills,
     path: path.join(','),
-    boss: G.map.bossKind,
+    boss: (G.map.cur || {}).boss,
     stuck: steps >= 600000,
     S: TL.summary(),
   };

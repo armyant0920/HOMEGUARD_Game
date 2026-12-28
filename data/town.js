@@ -23,7 +23,8 @@ window.HG_DATA.town = {
     store   :{name:'便利商店',x:350,y:112,kind:'fight',stage:'store',special:'frozen',specialAt:'fridge',levels:[
       {enc:'defend',reward:{scrap:14,herb:1,decoy:1}},
       {enc:'defend',variant:'rush',reward:{scrap:22,herb:2}},
-      {enc:'elite',reward:{scrap:26,herb:2,maxHp:1}}]},
+      {enc:'elite',reward:{scrap:26,herb:2,maxHp:1}},
+      {enc:'boss',boss:'nest',reward:{scrap:40,part:2,herb:2}}]},
     gas     :{name:'加油站',  x:570,y:336,kind:'fight',stage:'gas',special:'oilman',levels:[
       {enc:'defend',reward:{scrap:14,molotov:2}},
       {enc:'defend',variant:'survive',reward:{scrap:20,molotov:2,grenade:1}},

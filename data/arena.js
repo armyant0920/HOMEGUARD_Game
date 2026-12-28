@@ -61,6 +61,7 @@ HG_DATA.arena={
      path＝飛法：arc 拋物線（預設）｜line 直直飛過來｜roll 沿著地板滾過來（會彈跳）
      shape＝外型：chunk 石塊（預設）｜blob 一團黏液｜fire 火球（拖著火星）｜wisp 鬼火｜nade 手榴彈｜blade 旋轉的金屬片｜boulder 圓石。col＝[外框, 主色, 亮面] */
   projectiles:{web:{dur:1.8,r:8,size:3.2,grow:2.6,arc:26,spread:40,hp:1,dmg:0},acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},oil:{dur:1.7,r:8,size:3.4,grow:2.6,arc:46,spread:50,hp:3,dmg:0,shape:'blob',col:['#0b0a10','#1a1a26','#6a5ab0']},ember:{dur:1.5,r:8,size:3.4,grow:2.6,arc:40,spread:50,hp:3,dmg:1,shape:'fire',col:['#3a1206','#ff6a1e','#ffd85a']},
+    flashbang:{dur:1.7,r:6,size:3,grow:2.6,arc:60,spread:36,hp:1,dmg:0,shape:'nade',col:['#0b0a10','#c8c8d4','#ffffff']},oilthrow:{dur:2,r:13,size:3.6,grow:2,arc:70,spread:26,hp:45,dmg:3,shape:'oilman',col:['#0b0a10','#16161e','#6a5ab0']},
     nade:{dur:1.7,r:6,size:3,grow:2.6,arc:64,spread:36,hp:1,dmg:2,shape:'nade',col:['#0b0a10','#4a6a34','#8aa860']},punch:{dur:1.15,r:6.5,size:3.2,grow:2.8,arc:4,spread:50,hp:3,dmg:1,path:'line',shape:'blade',col:['#0b0a10','#8a94a6','#e8e8f0']},
     boulder:{dur:2,r:8,size:3.6,grow:2.4,arc:0,spread:50,hp:7,dmg:1,path:'roll',shape:'boulder',col:['#0b0a10','#5a4a40','#8a7a66']},
     soul:{dur:1.5,r:7,size:3.2,grow:2.6,arc:18,spread:50,hp:2,dmg:1,shape:'wisp',col:['#0b140a','#4a9a3a','#c8ff9a']},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
@@ -115,6 +116,8 @@ HG_DATA.arena={
     core    :{hard:true,ai:'part',name:'巢母之眼',hp:9999,spd:0,dmg:0,kb:0,hw:40,h:84,score:800,scrap:0,part:true},
     thief   :{ai:'thief',name:'竊賊',  hp:14,spd:0.16,dmg:0,kb:0.8,hw:8, h:48,score:60,scrap:4,thief:true},   // 不咬人，專偷槍。行為見下面的 thief
     wrecker :{name:'拆除者',hp:22,spd:0.1, dmg:1,kb:0.6,hw:13,h:56,score:35,scrap:3,wrecker:true,propDmg:16},   // 專拆工事：先去打沙包、砲塔、掩體（每下 propDmg），拆光了才來找你
+    /* 嚎叫者：停在 holdZ 不靠近；每 every 秒蓄力 wind 秒後嚎叫，範圍內（ru、rz）的怪 t 秒內速度 ×spd、出手間隔縮短到 1/cool。蓄力時打出硬直、或把牠的頭打爛，就叫不出來 */
+    howler  :{name:'嚎叫者',hp:12,spd:0.1,dmg:1,kb:0.9,hw:8,h:56,score:35,scrap:3,howl:{holdZ:0.3,every:7,wind:1.4,ru:0.7,rz:0.5,t:6,spd:1.5,cool:2}},
     /* 地點特色怪。行為在 js/extras.js。
        tiers＝隨地點等級解鎖的行為（第 1、2、3、4 級各一格，寫的是「這一級起多了什麼」，會累加）：hpMul／spdMul 血量與速度的倍率，其他欄位是各怪自己的開關。
          小鎮的戰鬥地點用地點的等級；其他場合（限時、撤離路線、關底）一律用 tierDefault。
@@ -124,30 +127,33 @@ HG_DATA.arena={
        pin＝感染的士兵：死後掉一顆拔了插銷的手榴彈，fuse 秒後爆炸（指著它按 E 可以撿走）
        tanker＝油罐（BOSS）：leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
     oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:7,spd:5.5,igniteAt:0.55,hurt:2,reachZ:0.55,reachHurt:1,boom:{ru:0.42,rz:0.28,dmg:12,fire:3}},
-              tiers:[{},{trail:0.1},{hpMul:1.3,boomMul:1.3},{splash:true}]},   // 2 級：一路滴油｜3 級：更硬、炸得更大｜4 級：在你附近炸開會潑你一身油   // 身上帶著火苗：血掉到 igniteAt 以下（或碰到火）就整個燒起來。著火後衝到你面前自爆扣 hurt 心；在半路被打死或燒完就原地爆炸（boom，會炸到旁邊的怪），離你夠近（z ≥ reachZ）的話你也被波及 reachHurt 心
-    riot    :{name:'防暴警察',hp:20,spd:0.07,dmg:1,kb:0.5,hw:11,h:56,score:35,scrap:3,shield:{hp:16},ammoDrop:true,
-              tiers:[{},{shieldHp:28,spdMul:1.2},{hpMul:1.3,solid:true},{hpMul:1.3,spdMul:1.15}]},   // 2 級：盾更耐打、走得快｜3 級：盾打不碎（只能打腳、爆頭、打斷手、貫穿或用火）｜4 級：更硬更快
+              roll:{from:0.3,wind:1,spd:5,block:0.25,hurt:2},burst:{at:6,n:3,z:[0.3,0.5],stun:1.2},
+              tiers:[{},{trail:0.1},{burst:true},{roll:true}]},   // 2 級：一路滴油｜3 級：每一波開打不久，外面的爆炸把 burst.n 隻油人炸進房間中間｜4 級：會縮成一球滾過來（滾的時候傷害只剩 roll.block；被打出硬直、擊退、夾住就停）   // 身上帶著火苗：血掉到 igniteAt 以下（或碰到火）就整個燒起來。著火後衝到你面前自爆扣 hurt 心；在半路被打死或燒完就原地爆炸（boom，會炸到旁邊的怪），離你夠近（z ≥ reachZ）的話你也被波及 reachHurt 心
+    riot    :{name:'防暴警察',hp:20,spd:0.07,dmg:1,kb:0.5,hw:11,h:56,score:35,scrap:3,ammoDrop:true,
+              /* 警察局專用。baton＝電擊棒打中你之後幾秒不能開槍｜閃光彈：在遠處（z < bangZ）每 bangEvery 秒準備 bangWind 秒後丟出（可以打下來），打中你畫面全白 blind 秒｜shieldHp＝盾吸收多少傷害會碎 */
+              riot:{bangZ:0.45,bangEvery:8,bangWind:1.1,blind:2.8,shieldHp:24},
+              tiers:[{spdMul:1.2,hpMul:1.2},{baton:1.2},{bang:true},{shield:true}]},   // 1 級：比較快、比較硬｜2 級：電擊棒｜3 級：丟閃光彈｜4 級：拿盾
     frozen  :{name:'凍屍',  hp:13,spd:0.035,dmg:1,kb:0.7,hw:9,h:52,score:30,scrap:2,ice:{t:7,block:0.3,spd:6,shatter:{ru:0.4,rz:0.3,t:4}},
               tiers:[{},{block:0.2},{thaw:5,hpMul:1.3},{mend:true}]},   // 2 級：冰殼更硬｜3 級：解凍更快、更硬｜4 級：解凍的時候血回滿（所以要在凍著的時候殺掉）   // shatter＝還凍著的時候被殺：冰殼碎裂，範圍內的怪結冰 t 秒
     /* 列車長（火車站的關底）：停在 holdZ 不靠近；每 whistle 秒吹一次哨，從車門叫來 pack 這一批；每 shoot 秒丟一次東西（可以打下來）。牠死了其他的怪也跟著倒 */
     conductor:{hard:true,big:true,phased:true,bossWave:'conductorWave',name:'列車長',hp:95,spd:0.08,dmg:1,kb:0.2,hw:10,h:70,score:800,scrap:10,conductor:{holdZ:0.34,whistle:8,shoot:4.5,pack:{n:3,kinds:['runner','shambler','crawler','riot','soldier']}}},
     soldier :{name:'感染的士兵',hp:18,spd:0.09,dmg:1,kb:1,hw:9,h:54,score:40,scrap:3,pin:{fuse:2.4},
-              /* 在遠處（z < aimZ）每 nadeEvery 秒停下來拔插銷 nadeWind 秒，丟一顆手榴彈過來（可以打下來）；走近之後每 aimEvery 秒舉槍瞄準 aimWind 秒，然後開一槍扣 aimDmg 心（擋不掉）。
-                 準備的時候把牠打出硬直、或把手打廢，就會中斷 */
-              sol:{aimZ:0.42,nadeEvery:7,nadeWind:1.2,aimEvery:4.5,aimWind:1.3,aimDmg:1,shieldHp:20},
-              tiers:[{spdMul:1.25,hpMul:1.2},{aim:true},{nade:true},{shield:true}]},   // 1 級：只是比較快、比較硬｜2 級：帶槍｜3 級：會丟手榴彈｜4 級：拿盾，只有準備攻擊時才露出來
+              /* 帶的武器有數量：子彈 shots 發、手榴彈 nades 顆，用完就走過來打人。在遠處（z < aimZ）丟手榴彈（可以打下來），走近了舉槍瞄準 aimWind 秒後開一槍扣 aimDmg 心（擋不掉）。
+                 準備的時候把牠打出硬直、或把手打廢，就會中斷。armor＝穿盔甲後，頭、手、腳受到的傷害倍率（要打身體） */
+              sol:{aimZ:0.42,nadeEvery:6,nadeWind:1.2,aimEvery:4,aimWind:1.3,aimDmg:1,armor:0.25},
+              tiers:[{spdMul:1.25,hpMul:1.2},{aim:true,shots:2},{nade:true,nades:1,shots:3},{armor:true,nades:2}]},   // 1 級：只是比較快、比較硬｜2 級：帶槍（2 發）｜3 級：多一顆手榴彈、子彈 3 發｜4 級：頭盔、護手、護腳，手榴彈 2 顆
     tanker  :{hard:true,big:true,phased:true,ai:'tanker',bossWave:'tankerWave',name:'油罐',  hp:320,spd:0.03,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
               /* 牠在遠處（farZ）和近處（nearZ）之間來回：在遠處甩東西，然後走到近處噴火，噴完退回去。
                  bodyMul＝打身體的傷害倍率（要打閥門）｜valves＝四個閥門的位置 [橫向（身體半寬的倍數）, 高度（身高的比例）]、valveR 命中半徑（身高的比例）
                  valveHp＝一個閥門要吃多少傷害才爆（血量上限的比例）｜valveDmg＝爆一個扣多少血（比例）｜trail＝開始漏油後每走多遠滴一灘
-                 burn/dps＝漏油後被火點著一次燒幾秒、每秒扣血量的比例｜hurry＝著火時牠所有動作快幾倍
+                 wetWind＝牠站在灑水的那一區時，噴火蓄力的速度倍率（變慢）｜burn/dps＝漏油後被火點著一次燒幾秒、每秒扣血量的比例｜hurry＝著火時牠所有動作快幾倍
                  toss＝在遠處的連招：先甩一團油，gap 秒後甩一團火，再過 rest 秒往前走（兩樣都可以打下來）
                  oiled＝被油潑到之後 t 秒內，被火打中、被牠噴到、或近處（z ≥ fireZ）有火，就燒起來扣 dmg 心
                  flame＝噴火：走到近處後蓄力 wind 秒（肚子正中噴嘴的火變大；這時對噴嘴打出血量上限 need 比例的傷害就打斷——要有爆發力的槍才做得到，牠會暈 stagger 秒），
                         沒打斷就噴 dur 秒、每 every 秒燒你 dmg 心，並點燃牠前方地上的油｜rush＝往前走的速度倍率
                  prelit＝過了第幾個階段之後，護衛的油人一進場就是著火的 */
               tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.05,valveDmg:0.2,trail:0.045,
-                      burn:4,dps:0.022,hurry:1.35,farZ:0.2,nearZ:0.42,rush:4,toss:{first:1.5,gap:2.2,rest:1.2},oiled:{t:9,dmg:2,fireZ:0.5},
+                      burn:4,dps:0.022,hurry:1.35,wetWind:0.6,farZ:0.2,nearZ:0.42,rush:4,toss:{first:1.5,gap:2.2,rest:1.2},oiled:{t:9,dmg:2,fireZ:0.5},
                       flame:{wind:2.2,need:0.03,dur:2,every:1,dmg:1,stagger:3},prelit:1}},
     necro   :{hard:true,phased:true,ai:'necro',name:'喚屍者',hp:120,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
     nest    :{hard:true,big:true,phased:true,ai:'nest',bossWave:'nestWave',name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
@@ -178,7 +184,8 @@ HG_DATA.arena={
        wardrobe 衣櫃：裡面躲著一隻怪，amb 秒之間隨機一個時間自己衝出來；先把衣櫃打爛，牠會摔出來暈 stun 秒，還會掉一樣東西 */
     stove:{hp:5,hw:13,h:24,gas:{t:3,dmg:24}},
     hearth:{hp:99999,hw:17,h:30,dev:{kind:'ember',name:'壁爐',cd:16,fire:5,dz:0.14}},
-    sprinkler:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水總閥',cd:20,wet:8,slow:0.3,freeze:1.7}},
+    sprinkler:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水總閥',cd:20,wet:8,slow:0.3,freeze:1.7,zone:9,wetT:4}},
+    sprinklerZ:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水口',cd:14,wet:8,slow:0.3,freeze:1.7,zone:0.36,wetT:6}},   // zone＝只澆左右這麼寬的一區（加油站分左、中、右三個）；wetT＝那一區濕幾秒（期間點不著火）
     steam:{hp:99999,hw:9,h:26,dev:{kind:'steam',name:'蒸氣閥',cd:15,ru:0.42,dmg:7,push:0.9,stun:1.2}},
     power:{hp:99999,hw:9,h:34,dev:{kind:'power',name:'配電箱',cd:25,light:5,dark:6,push:0.5}},
     alarm:{hp:99999,hw:6,h:40,dev:{kind:'alarm',name:'警報器',cd:20,t:6}},
@@ -259,7 +266,8 @@ HG_DATA.arena={
     h_kitchen:{name:'廚房',reserved:true,wall:['#141c1a','#19231f','#1e2a25','#24322c','#2e4038'],wains:['#222a26','#3c4a42','#1c2420'],floor:['#1c2220','#232a27','#2a322e','#313a35'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'vent',type:'vent',x:297}],decor:[['shelf',96],['cabinet',396],['picture',160],['clock',377]],props:[['barrel',0.55,0.5]]},
     house    :{name:'民宅',wall:['#171b2a','#1c2134','#20263a','#252c44','#2c3550'],wains:['#2a2430','#4a4050','#241f2a'],floor:['#2a1f1c','#33261f','#3b2c23','#443227'],rug:['#3a1620','#4e1e2a'],curtain:'#4a1c26',wallStyle:'paper',floorStyle:'wood',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'vent',type:'vent',x:297}],decor:[['shelf',16],['cabinet',396],['picture',160],['frame',274],['clock',377]],props:[['cover',-0.5,0.36],['barrel',0.62,0.5],['lamp',0.2,0.42]]},
     store    :{name:'便利商店',wall:['#1a1e1c','#20261f','#262d25','#2c352b','#38442f'],wains:['#2c2c26','#4a4a40','#24241e'],floor:['#22241f','#2a2c26','#32342c','#3a3c33'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'fridge',type:'fridge',x:112},{id:'door',type:'door',x:232},{id:'shutter',type:'shutter',x:345},{id:'vent',type:'vent',x:180},{id:'sideR',type:'side',side:1,z:0.42}],decor:[['fridge',14],['fridge',72],['magrack',136],['poster',274],['counter',410]],props:[['sprinkler',-0.22,0.06],['alarm',-0.86,0.5],['rack',-0.5,0.36],['rack',0.05,0.44],['rack',0.52,0.36],['ext',0.8,0.3],['lamp',-0.2,0.52]]},
-    gas      :{name:'加油站',fires:[[-0.82,0.1],[0.8,0.16]],wall:['#201a16','#2a2019','#33271d','#3c2e22','#4a3828'],wains:['#2a2622','#4a443c','#221e1a'],floor:['#1e1e20','#252528','#2d2d31','#35353a'],rug:null,curtain:'#5a3a1a',wallStyle:'brick',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'winR',type:'window',x:349},{id:'hatch',type:'hatch',u:-0.42,z:0.44},{id:'crash',type:'crash',x:110}],decor:[['locker',16],['tires',150],['poster',274],['vending',400]],props:[['sprinkler',0.12,0.06],['power',-0.9,0.3],['barrel',-0.55,0.4],['barrel',-0.4,0.5],['barrel',0.6,0.56],['cover',0.3,0.36],['ext',0.85,0.34]]},
+    gas      :{name:'加油站',fires:[[-0.82,0.1],[0.8,0.16]],smoke:{at:4,max:9,every:[6,2.2],hurt:0.5,relight:16},   // smoke＝這個場景的火堆達到 at 處，你每隔一陣子被嗆掉 hurt 心（火越多越快，every＝[剛好 at 處時, max 處以上時] 的間隔秒數）；relight＝原本就在燒的火被澆熄後幾秒復燃
+      wall:['#201a16','#2a2019','#33271d','#3c2e22','#4a3828'],wains:['#2a2622','#4a443c','#221e1a'],floor:['#1e1e20','#252528','#2d2d31','#35353a'],rug:null,curtain:'#5a3a1a',wallStyle:'brick',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'winR',type:'window',x:349},{id:'hatch',type:'hatch',u:-0.42,z:0.44},{id:'crash',type:'crash',x:110}],decor:[['locker',16],['tires',150],['poster',274],['vending',400]],props:[['sprinklerZ',-0.62,0.06],['sprinklerZ',0.18,0.06],['sprinklerZ',0.68,0.06],['power',-0.9,0.3],['barrel',-0.55,0.4],['barrel',-0.4,0.5],['barrel',0.6,0.56],['cover',0.3,0.36],['ext',0.85,0.34]]},
     church   :{name:'教堂',wall:['#19151c','#201a22','#271f29','#2e2531','#3c3040'],wains:['#2a2228','#4a3c44','#221c20'],floor:['#231c1c','#2b2222','#332929','#3c3030'],rug:['#3a1014','#521820'],curtain:'#3a1a3a',wallStyle:'paper',floorStyle:'wood',windowStyle:'stained',dark:0.55,ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'hole',type:'hole',u:0.3,z:0.4}],decor:[['candles',36],['candles',70],['statue',166],['cross',278],['altar',396]],props:[['pew',-0.45,0.3],['pew',0.45,0.3],['pew',-0.5,0.48],['pew',0.5,0.48],['lamp',-0.3,0.45],['lamp',0.0,0.3]]},
     basement :{name:'地下室',wall:['#121416','#17191c','#1c1f22','#22262a','#2a3036'],wains:['#1c1e20','#34383c','#16181a'],floor:['#18191b','#1e2022','#242629','#2a2d30'],rug:null,curtain:'#22262a',wallStyle:'brick',floorStyle:'concrete',dark:0.85,ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'vent2',type:'vent',x:140},{id:'hatch',type:'hatch',u:0.35,z:0.5}],decor:[['pipes',20],['boiler',160],['crates',330],['locker',400]],props:[['steam',-0.12,0.07],['power',0.86,0.3],['barrel',0.5,0.45],['cover',-0.4,0.4],['sandbag',0.0,0.52],['ext',-0.8,0.32],['lamp',-0.5,0.5]]},
     warehouse:{name:'倉庫',wall:['#15171a','#1b1e22','#21252a','#282d33','#343a42'],wains:['#22262a','#3c424a','#1a1d20'],floor:['#1a1b1d','#202224','#27292c','#2e3134'],rug:null,curtain:'#2a3038',wallStyle:'concrete',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'sideL',type:'side',side:-1,z:0.38},{id:'sideR',type:'side',side:1,z:0.5},{id:'hole',type:'hole',u:-0.3,z:0.36}],decor:[['crates',40],['locker',110],['pipes',300],['crates',400]],props:[['steam',0.3,0.07],['alarm',-0.84,0.52],['rack',-0.5,0.4],['cover',0.45,0.34],['sandbag',0.0,0.5],['barrel',0.3,0.42],['barrel',-0.2,0.6],['ext',0.85,0.4],['lamp',0.4,0.5]]},
@@ -319,6 +327,7 @@ HG_DATA.arena={
         wrecker :{leg:'crawl',legText:'腿斷了 — 只能用爬的',arm:1,armText:'手廢了 — 拆東西只剩一半力氣'},
         brute   :{leg:'limp',legText:'腿瘸了 — 不能衝鋒',arm:1,armText:'手廢了 — 丟不了石塊、傷害減半'},
         necro   :{arm:1,armText:'手廢了 — 施法變慢'},
+        howler  :{leg:'crawl',legText:'腿斷了 — 只能用爬的',head:1,headText:'喉嚨爛了 — 叫不出來'},
         oilman  :{leg:'crawl',legText:'腿斷了 — 只能用爬的'},
         riot    :{leg:'crawl',legText:'腿斷了 — 只能用爬的',arm:1,armText:'手廢了 — 盾掉了'},
         frozen  :{leg:'crawl',legText:'腿斷了 — 解凍後也跑不快'},

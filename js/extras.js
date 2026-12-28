@@ -24,7 +24,7 @@ function xTier(m) {
 }
 const xTv = (m, k) => (m.M.tiers ? xTier(m)[k] : undefined);
 /* 有沒有拿盾：防暴警察；4 級的士兵（準備攻擊時會放下來） */
-const xCarriesShield = m => !!m.M.shield || (!!xTv(m, 'shield') && !m.prep);
+const xCarriesShield = m => !!xTv(m, 'shield') && !m.prep;
 const aShielded = m => m.elite === 'shield' || (xCarriesShield(m) && !m.noShield && !m.maimed);
 
 /* ---------- 怪 ---------- */
@@ -92,6 +92,12 @@ function xHitMul(m, o) {
     return 0; // 火本身不扣血：點著之後牠自己燒
   }
   if (m.M.tanker) return xTankerHit(m, o);
+  if (m.rolling && !o.raw) return m.M.roll.block; // 滾動中的油人：很難打傷
+  if (xTv(m, 'armor') && !o.raw && (o.crit || o.zone === 'head' || o.zone === 'arm' || o.zone === 'leg')) {
+    if (Math.random() < 0.35) aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, '盔甲 — 打身體', '#9aa4b4');
+    sfx.clang();
+    return m.M.sol.armor; // 4 級的士兵：頭盔、護手、護腳
+  }
   if (m.ice > 0) {
     if (fire) {
       m.ice = 0.01; // 火：馬上解凍
@@ -102,7 +108,7 @@ function xHitMul(m, o) {
   }
   if (!m.elite && aShielded(m) && !xTv(m, 'solid') && !o.raw && m.st !== 'attack' && m.st !== 'hurt') {
     m.shieldDmg = (m.shieldDmg || 0) + (o.dmg0 || 1);
-    if (m.shieldDmg >= (xTv(m, 'shieldHp') || (m.M.shield || m.M.sol).hp || m.M.sol.shieldHp)) {
+    if (m.shieldDmg >= m.M.riot.shieldHp) {
       m.noShield = true;
       const q = aPos(m);
       aDebris(q.x, q.y - m.M.h * q.s * 0.5, 14, q.y, ['#4a6a94', '#8ab8e8', '#22386a']);
@@ -152,7 +158,16 @@ function xPre(m, dt) {
       aLaunch(m, 'punch'); // 丟剪票鉗：直直飛過來（可以打下來）
     }
   }
-  if (m.M.sol && m.st !== 'dead') xSoldier(m, dt);
+  if (m.buffT > 0) {
+    m.buffT -= dt; // 被嚎叫者強化：跑得快、出手密
+    m.spdMul *= AR.monsters.howler.howl.spd;
+    if (m.st === 'cool') m.t -= dt * (AR.monsters.howler.howl.cool - 1);
+  }
+  if (m.st === 'dead') return;
+  if (m.M.sol) xSoldier(m, dt);
+  if (m.M.riot) xRiot(m, dt);
+  if (m.M.howl) xHowler(m, dt);
+  if (m.M.oil && xTv(m, 'roll')) xRoll(m, dt);
   if (m.M.oil && m.st !== 'dead') {
     const O = m.M.oil,
       boss = A.mons.find(o => o.M.tanker && o.st !== 'dead');
@@ -168,37 +183,115 @@ function xPre(m, dt) {
     }
   }
 }
-/* 感染的士兵：遠處丟手榴彈，走近了舉槍。準備的時候被打出硬直、或手被打廢，就中斷 */
+/* 「停下來準備 → 出手」的共用流程（士兵的槍與手榴彈、防暴警察的閃光彈、嚎叫者的嚎叫）。
+   準備的時候被打出硬直、結冰、手被打廢（嚎叫者是頭被打爛）就中斷。回傳 true＝這一幀牠在準備 */
+function xPrep(m, dt, done) {
+  if (!m.prep) return false;
+  const q = aPos(m);
+  if (m.st === 'hurt' || m.frozen > 0 || (m.prep.k === 'howl' ? m.mute : m.maimed)) {
+    m.prep = null;
+    m.prepT = 2.5;
+    aText(q.x, q.y - m.M.h * q.s - 14, '打斷！', '#7fe0c0', true);
+    return true;
+  }
+  m.prep.t -= dt;
+  if (m.prep.t <= 0) {
+    const k = m.prep.k;
+    m.prep = null;
+    done(k);
+  }
+  return true;
+}
+function xPrepStart(m, k, wind, text) {
+  const q = aPos(m);
+  m.prep = { k, t: wind, t0: wind };
+  aText(q.x, q.y - m.M.h * q.s - 14, text, '#ffd24a', true);
+  sfxAtA(m, 'alert');
+}
+/* 感染的士兵：帶的子彈和手榴彈有數量，用完就走過來打人 */
 function xSoldier(m, dt) {
   const S = m.M.sol,
-    q = aPos(m);
-  if (m.prep) {
-    if (m.st === 'hurt' || m.maimed || m.frozen > 0) {
-      m.prep = null;
-      m.solT = 2.5;
-      return void aText(q.x, q.y - m.M.h * q.s - 14, '打斷！', '#7fe0c0', true);
-    }
-    m.prep.t -= dt;
-    if (m.prep.t > 0) return;
-    if (m.prep.k === 'nade') aLaunch(m, 'nade');
-    else {
+    V = xTier(m);
+  if (m.shots === undefined) ((m.shots = V.shots || 0), (m.nades = V.nades || 0));
+  if (
+    xPrep(m, dt, k => {
+      if (k === 'nade') return aLaunch(m, 'nade');
       aPlayerHurt(S.aimDmg, 'soldier');
       A.fx.push({ kind: 'flash', x: 240, y: 135, r: 300, t: 0, life: 0.12 });
       aText(240, 170, '被射中了！', '#ff8070', true);
       sfx.shot();
+    })
+  )
+    return;
+  if (m.st !== 'walk' || m.maimed || m.away) return;
+  const near = m.z >= S.aimZ,
+    k = !near && m.nades > 0 ? 'nade' : m.shots > 0 && (near || m.nades <= 0) ? 'aim' : null;
+  if (!k) return; // 沒有可以用的了：照一般的怪走過來
+  m.prepT = (m.prepT === undefined ? 2 : m.prepT) - dt;
+  if (m.prepT > 0) return;
+  m.prepT = k === 'aim' ? S.aimEvery : S.nadeEvery;
+  if (k === 'aim') m.shots--;
+  else m.nades--;
+  xPrepStart(
+    m,
+    k,
+    k === 'aim' ? S.aimWind : S.nadeWind,
+    k === 'aim' ? '舉槍了 — 打斷牠！（剩 ' + m.shots + ' 發）' : '要丟手榴彈了',
+  );
+}
+/* 防暴警察：3 級起在遠處丟閃光彈 */
+function xRiot(m, dt) {
+  const R = m.M.riot;
+  if (xPrep(m, dt, () => aLaunch(m, 'flashbang'))) return;
+  if (!xTv(m, 'bang') || m.st !== 'walk' || m.maimed || m.z >= R.bangZ) return;
+  m.prepT = (m.prepT === undefined ? 2.5 : m.prepT) - dt;
+  if (m.prepT > 0) return;
+  m.prepT = R.bangEvery;
+  xPrepStart(m, 'bang', R.bangWind, '要丟閃光彈了 — 打斷牠，或把它打下來');
+}
+/* 嚎叫者：停在遠處，嚎叫讓附近的怪變快、出手變密 */
+function xHowler(m, dt) {
+  const H = m.M.howl;
+  if (
+    xPrep(m, dt, () => {
+      const q = aPos(m);
+      let n = 0;
+      for (const o of aAlive()) if (o !== m && !o.M.part && !o.M.big && xNear(o, m, H.ru, H.rz)) ((o.buffT = H.t), n++);
+      A.fx.push({ kind: 'pop', x: q.x, y: q.y - m.M.h * q.s * 0.8, r: 110, t: 0, life: 0.6, c: '#ff5030' });
+      aText(q.x, q.y - m.M.h * q.s - 16, n ? '嚎叫：附近 ' + n + ' 隻怪發狂了' : '嚎叫（附近沒有怪）', '#ff8070', true);
+      sfx.scream();
+    })
+  )
+    return;
+  if (m.st !== 'walk' || m.mute || m.z < H.holdZ - 0.03) return;
+  m.prepT = (m.prepT === undefined ? 2 : m.prepT) - dt;
+  if (m.prepT > 0) return;
+  m.prepT = H.every;
+  xPrepStart(m, 'howl', H.wind, '要嚎叫了 — 打斷牠！');
+}
+/* 4 級的油人：縮成一球滾過來。被打出硬直、擊退、結冰、夾住就停下來 */
+function xRoll(m, dt) {
+  const R = m.M.roll,
+    q = aPos(m);
+  if (m.rolling) {
+    if (m.st === 'hurt' || m.frozen > 0 || m.rootT > 0 || m.vz < -0.2) {
+      m.rolling = false;
+      m.spd0 /= R.spd;
+      m.rollT = 4;
+      return void aText(q.x, q.y - m.M.h * q.s - 12, '滾不動了', '#7fe0c0', true);
     }
-    m.prep = null;
+    if (m.z >= AR.atkZ - 0.04) {
+      aPlayerHurt(R.hurt, 'oilman'); // 滾到你面前炸開
+      aText(240, 160, '油人滾到你面前炸開！', '#ff6a1e', true);
+      m.ablaze = Math.max(m.ablaze || 0, 0.5);
+      aKill(m, { w: 'fire', gib: true });
+    }
     return;
   }
-  const V = xTier(m);
-  if (m.st !== 'walk' || m.maimed || m.away || !V.aim) return; // 1 級的士兵沒有槍
-  const near = m.z >= S.aimZ || !V.nade; // 還不會丟手榴彈的：在遠處也只會舉槍
-  m.solT = (m.solT === undefined ? 2 : m.solT) - dt;
-  if (m.solT > 0) return;
-  m.solT = near ? S.aimEvery : S.nadeEvery;
-  m.prep = { k: near ? 'aim' : 'nade', t: near ? S.aimWind : S.nadeWind, t0: near ? S.aimWind : S.nadeWind };
-  aText(q.x, q.y - m.M.h * q.s - 14, near ? '舉槍了 — 打斷牠！' : '要丟手榴彈了', '#ffd24a', true);
-  sfxAtA(m, 'alert');
+  if (xPrep(m, dt, () => ((m.rolling = true), (m.spd0 *= R.spd)))) return;
+  if (m.ablaze > 0 || m.st !== 'walk' || m.z < R.from) return;
+  m.rollT = (m.rollT === undefined ? 1 : m.rollT) - dt;
+  if (m.rollT <= 0) xPrepStart(m, 'roll', R.wind, '縮起來了 — 要滾過來了！');
 }
 /* 油罐的行為（A_AI.tanker）：在遠處甩油、甩火，走到近處噴火，再退回去 */
 function xTanker(m, dt) {
@@ -225,7 +318,7 @@ function xTanker(m, dt) {
   }
   if (m.st === 'windup') {
     // 蓄力噴火：頭上的火變大。打頭打斷
-    m.t -= dt * rate;
+    m.t -= dt * rate * (xWetAt(m.u) ? T.wetWind : 1); // 被灑水淋著：蓄力變慢，你有更多時間打斷
     if ((m.flGot || 0) >= m.maxHp * T.flame.need) {
       m.st = 'hurt';
       m.hf = 0;
@@ -278,15 +371,64 @@ function xTanker(m, dt) {
   if (m.actT > 0) return;
   m.step = m.step || 0;
   if (m.step === 0) {
-    aLaunch(m, 'oil');
-    say('甩油 — 打下來！');
+    const grab = aAlive().find(o => o.M.oil && !(o.ablaze > 0) && !o.rolling && xNear(o, m, 0.34, 0.26));
+    if (grab) {
+      grab.st = 'dead'; // 旁邊有油人：抓起來丟向你（很難打下來，砸中很痛）
+      grab.t = 9;
+      grab.gone = true;
+      aLaunch(m, 'oilthrow');
+      say('抓起油人丟過來了！', '#ff8070');
+    } else {
+      aLaunch(m, 'oil');
+      say('甩油 — 打下來！');
+    }
     m.actT = T.toss.gap;
   } else if (m.step === 1) {
     aLaunch(m, 'ember');
-    say('甩火 — 打下來！', '#ff8070');
+    if (xWetAt(m.u)) ((A.projs[A.projs.length - 1].dud = true), say('甩火 — 但被水澆濕了', '#9ad8ff'));
+    else say('甩火 — 打下來！', '#ff8070');
     m.actT = T.toss.rest;
   } else m.goal = 'near';
   m.step++;
+}
+/* 你被打到的時候：有些怪有額外效果（防暴警察的電擊棒） */
+function xOnHurt() {
+  const m = A.hitBy;
+  A.hitBy = null;
+  const b = m && m.st !== 'dead' && xTv(m, 'baton');
+  if (!b) return;
+  A.stunT = b;
+  A.fireCd = Math.max(A.fireCd, b);
+  A.hold = false;
+  aText(240, 150, '被電擊棒打中 — 手麻了，暫時開不了槍', '#9ad8ff', true);
+}
+/* 這個橫向位置現在是不是濕的（灑水中） */
+const xWetAt = u => (A.wets || []).some(w => Math.abs(u - w.u) <= w.r);
+/* 外面的爆炸把幾隻油人炸進房間中間（3 級起的加油站，每一波一次） */
+function xBurst() {
+  const B = AR.monsters.oilman.burst;
+  if (A.enc.special !== 'oilman' || (A.enc.tier || 0) < 3 || A.burstWave === A.wave || A.waveT < B.at || A.phase !== 'wave')
+    return;
+  if ((A.enc.waves[A.wave] || {}).boss) return;
+  A.burstWave = A.wave;
+  A.banner = '外面的油罐車爆炸了！';
+  A.bannerSub = '幾隻油人被炸進來了';
+  A.bannerT = 1.8;
+  A.shake = Math.max(A.shake, 1.8);
+  sfx.boom();
+  A.fx.push({ kind: 'flash', x: 240, y: 135, r: 300, t: 0, life: 0.25 });
+  for (let i = 0; i < B.n; i++) {
+    const m = aSpawn('oilman', 'door');
+    m.elite = null;
+    m.ein = null;
+    m.u = m.tu = rand(-0.75, 0.75);
+    m.z = rand(B.z[0], B.z[1]);
+    m.st = 'hurt';
+    m.hf = 0;
+    m.t = B.stun + i * 0.2;
+    const q = aProj(m.u, m.z);
+    aDebris(q.x, q.y - 30, 14, q.y, ['#5a4a3a', '#ff6a1e', '#2a2620']);
+  }
 }
 /* 有自己效果的飛行物打到你。回傳 true＝已經處理 */
 /* 飛行物的外型（資料的 shape）。回傳 true＝已經畫了 */
@@ -337,10 +479,32 @@ function xProjShape(pr, pp, r) {
     const a = pr.t * 9; // 滾動：亮面繞著轉
     ar(ax, x + Math.cos(a) * r * 0.5 - 1, y + Math.sin(a) * r * 0.5 - 1, r * 0.5, r * 0.4, C[2]);
     ar(ax, x - Math.cos(a) * r * 0.4, y - Math.sin(a) * r * 0.4, r * 0.3, r * 0.3, C[0]);
+  } else if (P.shape === 'oilman') {
+    disc(r + 1, C[0]); // 被丟過來的油人：一大團黑的，兩顆紅眼，頭上的火苗
+    disc(r, C[1]);
+    ar(ax, x - r * 0.45, y - r * 0.3, r * 0.25, r * 0.25, '#ff3030');
+    ar(ax, x + r * 0.2, y - r * 0.3, r * 0.25, r * 0.25, '#ff3030');
+    ar(ax, x - r * 0.3, y + r * 0.2, r * 0.6, r * 0.15, C[2]);
+    ar(ax, x - 1, y - r - 4, 3, 5, '#ff6a1e');
   } else return false;
   return true;
 }
 function xProjHit(pr) {
+  if (pr.kind === 'flashbang') {
+    A.blindT = AR.monsters.riot.riot.blind; // 閃光彈：畫面全白，慢慢恢復
+    aText(240, 150, '閃光彈！', '#ffffff', true);
+    sfx.boom();
+    return true;
+  }
+  if (pr.kind === 'oilthrow') {
+    aPlayerHurt(pr.dmg, 'oilman'); // 被丟過來的油人砸中：炸開，並潑你一身油
+    A.oiled = AR.monsters.tanker.tanker.oiled.t;
+    A.fx.push({ kind: 'boom', x: 240, y: 230, r: 140, t: 0, life: 0.4 });
+    A.shake = Math.max(A.shake, 1.4);
+    aText(240, 160, '被油人砸中！身上都是油', '#ff6a1e', true);
+    sfx.boom();
+    return true;
+  }
   if (pr.kind === 'nade') {
     aPlayerHurt(pr.dmg, 'soldier'); // 手榴彈在你腳邊炸開
     A.fx.push({ kind: 'boom', x: 240, y: 230, r: 120, t: 0, life: 0.35 });
@@ -351,6 +515,7 @@ function xProjHit(pr) {
   if (pr.kind === 'ember') {
     const O = AR.monsters.tanker.tanker.oiled,
       wet = A.oiled > 0;
+    if (pr.dud) return (aPlayerHurt(0.5, 'ember'), aText(240, 170, '火被水澆熄了，只是被砸到', '#9ad8ff', true), true); // 從淋濕的地方丟出來的：點不著
     A.oiled = 0;
     aPlayerHurt(pr.dmg + (wet ? O.dmg : 0), 'ember');
     if (wet) aText(240, 170, '身上的油燒起來了！', '#ff6a1e', true);
@@ -395,7 +560,8 @@ function xBossNote(m) {
 /* 怪走完這一步之後：被夾住／釘住的不能前進；誘餌把還沒走過它的怪留在它旁邊 */
 function xMoved(m, z0, u0, dt) {
   if (m.M.conductor) m.z = Math.min(m.z, m.M.conductor.holdZ); // 列車長不靠近
-  if (m.prep) ((m.z = Math.min(m.z, z0)), (m.u = u0)); // 士兵在準備：站著不動
+  if (m.prep) ((m.z = Math.min(m.z, z0)), (m.u = u0)); // 在準備出手：站著不動
+  if (m.M.howl) m.z = Math.min(m.z, m.M.howl.holdZ); // 嚎叫者不靠近
   if (m.rootT > 0) {
     m.rootT -= dt;
     m.z = Math.min(m.z, z0);
@@ -435,13 +601,11 @@ function xKill(m, o, p) {
     for (const o2 of A.mons) if (o2 !== m && o2.st !== 'dead') aHit(o2, 9999, { w: 'boss', gib: true, raw: true }); // 列車長倒了，其他的跟著倒
   if (m.M.oil) A.oils.push({ u: m.u, z: m.z, t: AR.oilLife, lit: m.ablaze > 0 });
   if (m.M.oil && m.ablaze > 0) {
-    const O = m.M.oil,
-      k = xTv(m, 'boomMul') || 1,
-      near = m.z >= O.reachZ && m.z < AR.atkZ - 0.14;
-    aBoomAt(m.u, m.z, { ru: O.boom.ru * k, rz: O.boom.rz * k, dmg: O.boom.dmg * k, fire: O.boom.fire }, 'oilman', m); // 著火的油人死在哪就炸在哪
-    if (near) (aPlayerHurt(O.reachHurt, 'oilman'), aText(240, 160, '被油人的爆炸波及！', '#ff6a1e', true)); // 夠近的話你也被波及
-    if (xTv(m, 'splash') && m.z >= O.reachZ)
-      ((A.oiled = AR.monsters.tanker.tanker.oiled.t), aText(240, 176, '還被潑了一身油', '#ffd24a', true)); // 4 級
+    const O = m.M.oil;
+    aBoomAt(m.u, m.z, O.boom, 'oilman', m); // 著火的油人死在哪就炸在哪，並點燃附近的油
+    for (const oi of A.oils) if (xNear(oi, m, O.boom.ru, O.boom.rz)) oi.lit = true;
+    if (m.z >= O.reachZ && m.z < AR.atkZ - 0.14)
+      (aPlayerHurt(O.reachHurt, 'oilman'), aText(240, 160, '被油人的爆炸波及！', '#ff6a1e', true)); // 夠近的話你也被波及
   }
   if (m.M.ammoDrop) aText(p.x, p.y - m.M.h * p.s - 22, aGiveAmmo() || '子彈都是滿的', '#9cff7a', true);
   if (m.M.pin) {
@@ -559,14 +723,14 @@ const X_DEV = {
     return '火星濺出來了';
   },
   sprinkler(p, D) {
-    A.fires.length = 0;
-    A.oils.length = 0;
-    A.oiled = 0;
-    A.acid = 0;
-    A.rainT = 3;
-    for (const m of aAlive()) if (!m.M.part) ((m.wet = D.wet), (m.wetMul = D.freeze), (m.wetSlow = D.slow));
+    const inZone = o => Math.abs(o.u - p.u) <= D.zone; // zone＝只澆這麼寬的一區（很大＝整個房間）
+    A.fires = A.fires.filter(f => !inZone(f));
+    A.oils = A.oils.filter(o => !inZone(o));
+    if (Math.abs(p.u) <= D.zone) ((A.oiled = 0), (A.acid = 0)); // 你站在中間：只有澆得到中間的才洗得到你
+    (A.wets = A.wets || []).push({ u: p.u, r: D.zone, t: D.wetT });
+    for (const m of aAlive()) if (!m.M.part && inZone(m)) ((m.wet = D.wet), (m.wetMul = D.freeze), (m.wetSlow = D.slow));
     sfx.spit();
-    return '灑水：火滅了、油沖掉了，怪都淋濕了';
+    return D.zone > 2 ? '灑水：火滅了、油沖掉了，怪都淋濕了' : '這一區的火滅了（濕 ' + D.wetT + ' 秒，期間點不著）';
   },
   steam(p, D, q) {
     for (const m of aAlive())
@@ -637,7 +801,11 @@ function xAmbush(p, early) {
   else sfx.breach();
 }
 function xFixtures(dt) {
-  if (A.rainT > 0) A.rainT -= dt;
+  A.wets = (A.wets || []).filter(w => (w.t -= dt) > 0);
+  if (A.wets.length) A.fires = A.fires.filter(f => f.acid || !xWetAt(f.u)); // 濕的地方點不著火
+  A.blindT = Math.max(0, (A.blindT || 0) - dt);
+  A.stunT = Math.max(0, (A.stunT || 0) - dt);
+  xBurst();
   for (const m of A.mons) if (m.wet > 0) ((m.wet -= dt), (m.slow = Math.max(m.slow, m.wetSlow || 0)));
   for (const p of A.props) {
     if (p.cd > 0) p.cd -= dt;
@@ -678,6 +846,7 @@ function xUpdate(dt) {
   xGadgets(dt);
   xTimedUpdate(dt);
   xOvertime(dt);
+  xSmoke(dt);
   xOiled(dt);
   xFixtures(dt);
   // 地上的油：碰到火就燒起來（火會沿著相鄰的油一路燒過去）
@@ -844,7 +1013,21 @@ function xDrawDevices() {
       ax.fillText(D.name + (ready ? '（開槍啟動）' : ' ' + Math.ceil(p.cd) + 's'), q.x, y - 6);
     }
   }
-  if (A.rainT > 0)
+  for (const w of A.wets || []) {
+    // 正在灑水的那一區：雨絲
+    const x0 = Math.max(0, 240 + (w.u - w.r) * 215),
+      x1 = Math.min(LW, 240 + (w.u + w.r) * 215);
+    for (let i = 0; i < 26; i++)
+      ar(
+        ax,
+        x0 + ((i * 53 + Math.floor(A.t * 400)) % Math.max(1, x1 - x0)),
+        (i * 97 + Math.floor(A.t * 700)) % FLOOR1,
+        1,
+        6,
+        'rgba(180,210,255,0.5)',
+      );
+  }
+  if (false)
     for (let i = 0; i < 70; i++)
       ar(ax, (i * 53 + Math.floor(A.t * 400)) % LW, (i * 97 + Math.floor(A.t * 700)) % FLOOR1, 1, 6, 'rgba(180,210,255,0.5)');
 }
@@ -879,9 +1062,10 @@ function xDrawTop() {
       for (let i = 0; i < m.tier; i++)
         ar(ax, q.x - m.tier * 2 + i * 4, q.y - hh - 5 * s - 3, 3, 3, i < m.tier ? '#ffd24a' : '#333'); // 等級：頭上幾顆黃點
     if (m.prep) {
-      // 士兵在準備：舉槍＝一條瞄準你的紅線；丟手榴彈＝頭上一顆閃紅燈的手榴彈
-      const k = 1 - m.prep.t / m.prep.t0;
-      if (m.prep.k === 'aim') {
+      // 在準備出手：頭上一條進度；舉槍＝瞄準你的紅線；手榴彈／閃光彈＝頭上那一顆；嚎叫＝一圈圈聲波
+      const k = 1 - m.prep.t / m.prep.t0,
+        pk = m.prep.k;
+      if (pk === 'aim') {
         ax.strokeStyle = 'rgba(255,40,40,' + (0.35 + k * 0.65).toFixed(2) + ')';
         ax.lineWidth = 1 + k;
         ax.beginPath();
@@ -889,14 +1073,53 @@ function xDrawTop() {
         ax.lineTo(240, 250);
         ax.stroke();
         ar(ax, q.x + hw * 0.4, q.y - hh * 0.66, Math.max(3, 5 * s), Math.max(2, 2 * s), '#1a1416'); // 槍
-      } else {
+      } else if (pk === 'nade' || pk === 'bang') {
         ar(ax, q.x - 3 * s, q.y - hh - 9 * s, 6 * s, 6 * s, '#0b0a10');
-        ar(ax, q.x - 2 * s, q.y - hh - 8 * s, 4 * s, 4 * s, '#4a6a34');
+        ar(ax, q.x - 2 * s, q.y - hh - 8 * s, 4 * s, 4 * s, pk === 'bang' ? '#d8d8e0' : '#4a6a34');
         if (Math.sin(k * k * 40) > 0) ar(ax, q.x - 1, q.y - hh - 11 * s, 2, 2, '#ff3030');
+      } else if (pk === 'howl') {
+        ax.strokeStyle = 'rgba(255,80,48,' + (0.8 - ((A.t * 3) % 1) * 0.8).toFixed(2) + ')';
+        ax.lineWidth = 1;
+        ax.beginPath();
+        ax.arc(q.x, q.y - hh * 0.85, 6 + ((A.t * 3) % 1) * 26 * s, 0, 6.28);
+        ax.stroke();
       }
       ar(ax, q.x - 10, q.y - hh - 16 * s, 20, 2, '#0b0a10');
       ar(ax, q.x - 10, q.y - hh - 16 * s, 20 * k, 2, '#ff6050');
     }
+    if (xTv(m, 'armor')) {
+      // 4 級的士兵：頭盔、護手、護腳（灰色的鐵片）
+      ar(ax, q.x - hw * 0.8, q.y - hh * 1.0, hw * 1.6, hh * 0.1, '#7a8494');
+      ar(ax, q.x - hw * 1.1, q.y - hh * 0.5, hw * 0.5, hh * 0.12, '#7a8494');
+      ar(ax, q.x + hw * 0.6, q.y - hh * 0.5, hw * 0.5, hh * 0.12, '#7a8494');
+      ar(ax, q.x - hw * 0.7, q.y - hh * 0.22, hw * 0.5, hh * 0.14, '#7a8494');
+      ar(ax, q.x + hw * 0.2, q.y - hh * 0.22, hw * 0.5, hh * 0.14, '#7a8494');
+    }
+    if (xTv(m, 'baton'))
+      ar(ax, q.x + hw * 0.9, q.y - hh * 0.6, Math.max(1, 2 * s), hh * 0.3, Math.sin(A.t * 20) > 0 ? '#9ad8ff' : '#2a3a6a'); // 電擊棒
+    if (m.rolling) {
+      // 滾動中的油人：一顆轉動的黑球蓋在身上
+      const rr = hh * 0.42,
+        a = A.t * 14;
+      ax.fillStyle = '#0b0a10';
+      ax.beginPath();
+      ax.arc(q.x, q.y - rr, rr + 1, 0, 6.28);
+      ax.fill();
+      ax.fillStyle = '#22222e';
+      ax.beginPath();
+      ax.arc(q.x, q.y - rr, rr, 0, 6.28);
+      ax.fill();
+      ar(
+        ax,
+        q.x + Math.cos(a) * rr * 0.55 - 2,
+        q.y - rr + Math.sin(a) * rr * 0.55 - 1,
+        Math.max(2, 4 * s),
+        Math.max(1, 2 * s),
+        '#8a7ad0',
+      );
+    }
+    if (m.buffT > 0)
+      for (let i = 0; i < 2; i++) ar(ax, q.x - 4 + i * 5, q.y - hh - 6 * s - ((A.t * 12 + i * 3) % 6), 3, 3, '#ff5030'); // 被嚎叫強化：往上竄的紅點
     if (m.kind === 'tentacle' && m.st === 'windup' && (m.fromE || m.z < 0.6)) {
       // 觸手要吐酸了：一團酸液從根部湧到口部，口張開
       const k = clamp(1 - m.t / 0.9, 0, 1),
@@ -999,6 +1222,14 @@ function xDrawTop() {
     ax.font = 'bold 11px monospace';
     ax.textAlign = 'center';
     ax.fillText('身上有油 ' + A.oiled.toFixed(0) + 's — 別讓火靠近', 240, 74);
+  }
+  if (A.stunT > 0) {
+    ax.fillStyle = 'rgba(120,180,255,' + (0.18 + Math.sin(A.t * 40) * 0.08).toFixed(2) + ')'; // 被電擊棒打中：畫面發藍
+    ax.fillRect(0, 0, LW, LH);
+  }
+  if (A.blindT > 0) {
+    ax.fillStyle = 'rgba(255,255,255,' + clamp((A.blindT / AR.monsters.riot.riot.blind) * 1.4, 0, 0.97).toFixed(2) + ')'; // 閃光彈：全白，慢慢恢復
+    ax.fillRect(0, 0, LW, LH);
   }
   if (A.gas) {
     ax.fillStyle = 'rgba(190,220,120,' + (0.12 + Math.sin(A.t * 10) * 0.05) + ')'; // 瓦斯：整個房間發黃

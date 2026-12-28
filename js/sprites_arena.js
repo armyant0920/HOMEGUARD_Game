@@ -1251,6 +1251,34 @@ const ASPR = {};
   });
   FACE.tanker = FACE.oilman;
   KIT.tanker = { armY: 34, lift: 1.6, sway: 1.8 };
+  /* 嚎叫者：瘦高、脖子很長、頭往後仰，嘴張到胸口，喉嚨是紅的 */
+  PAL.howler = repal('runner', { 5: '#3a0810', 6: '#7a1420', 7: '#d02838' });
+  SP.howler = Object.assign({}, SP.runner, {
+    leg: 22,
+    torso: 16,
+    neck: 6,
+    head: 8.4,
+    headW: 0.85,
+    hunch: 0,
+    headX: 0,
+    jaw: 11,
+    torsoFx(b, cx, cy) {
+      for (let k = 0; k < 4; k++) line(b, cx - 4, cy + 3 + k * 2.6, cx + 4, cy + 3.4 + k * 2.6, 13); // 肋骨
+      rectf(b, cx - 2, cy - 6, 4, 7, 6); // 鼓起來的喉嚨
+      rectf(b, cx - 1, cy - 5, 2, 5, 7);
+      wound(b, cx + 3, cy + 10, 2, 2.4, 1);
+    },
+  });
+  FACE.howler = function (b, x, y, S, P) {
+    const j = 0.5 + (P.jaw || 0) * 0.5; // 嘴永遠張著
+    eye(b, x - 3, y - 3.4, 1.2);
+    eye(b, x + 3, y - 3.4, 1.2);
+    ell(b, x, y + 2 + j * 3, 3.6, 2.4 + j * 3.4, 1);
+    ell(b, x, y + 2 + j * 3, 2.8, 1.8 + j * 3, 6);
+    ell(b, x, y + 3 + j * 3, 1.6, 1 + j * 2, 7);
+    for (let k = -1; k <= 1; k++) set(b, x + k * 2, y + 0.5, 9);
+  };
+  KIT.howler = { armY: 13, lift: 2, sway: 1.6 };
   /* 列車長：高瘦、深藍色的長大衣和一排金釦子，戴大盤帽，嘴裡咬著哨子 */
   PAL.conductor = repal('shambler', { 5: '#10162a', 6: '#1c2648', 7: '#d8b050', 13: '#0c1020', 14: '#28345c', 15: '#e8e0c0' });
   SP.conductor = Object.assign({}, SP.shambler, {
@@ -1828,6 +1856,7 @@ const ASPR = {};
       rectf(b, ox - 1, gy - 30, 2, 2, 10);
       rectf(b, ox - 4, gy - 3, 8, 3, 13);
     });
+    P.sprinklerZ = P.sprinkler; // 加油站分區的灑水口：同一個造型
     ASPR.prop = P;
   }
   /* ---------- 組裝 ---------- */
@@ -1946,6 +1975,7 @@ const ASPR = {};
     ASPR.oilman = buildHumanoid('oilman', 84, 84);
     ASPR.tanker = buildHumanoid('tanker', 170, 150);
     ASPR.conductor = buildHumanoid('conductor', 76, 104);
+    ASPR.howler = buildHumanoid('howler', 76, 96);
     for (const id in SURVIVOR_LOOKS) ASPR[id] = buildHumanoid(id, 76, 84);
     buildHive();
     buildProps();

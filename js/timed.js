@@ -167,9 +167,38 @@ function xOvertime(dt) {
     }
   }
 }
+/* 火堆太多會嗆（場景資料的 smoke，例如加油站）：火堆達到一定數量，每隔一陣子扣血，越多越快。原本就在燒的火被澆熄後會復燃 */
+function xSmoke(dt) {
+  const S = A.stage.smoke;
+  if (!S || A.phase !== 'wave') return;
+  const n = A.fires.filter(f => !f.acid).length;
+  A.smokeN = n;
+  A.relightT = (A.relightT === undefined ? S.relight : A.relightT) - dt;
+  if (A.relightT <= 0) {
+    A.relightT = S.relight;
+    for (const f of A.stage.fires || [])
+      if (!xWetAt(f[0]) && !A.fires.some(g => !g.acid && Math.abs(g.u - f[0]) < 0.1 && Math.abs(g.z - f[1]) < 0.08))
+        A.fires.push({ u: f[0], z: f[1], t: 99999 });
+  }
+  if (n < S.at) return void (A.smokeT = S.every[0] * 0.6);
+  A.smokeT = (A.smokeT === undefined ? S.every[0] * 0.6 : A.smokeT) - dt;
+  if (A.smokeT > 0) return;
+  A.smokeT = lerp(S.every[0], S.every[1], clamp((n - S.at) / (S.max - S.at), 0, 1));
+  aPlayerHurt(S.hurt, 'smoke');
+  aText(240, 170, '濃煙 — 火堆太多了（' + n + ' 處）', '#ff8070', true);
+}
 /* 畫面上方的倒數（畫在介面那一層）：限時的大時鐘，或突圍、搜索失火前的倒數 */
 function xTimedHud() {
-  const o = A.obj;
+  const o = A.obj,
+    S = A.stage.smoke;
+  if (S && A.phase === 'wave') {
+    // 加油站：火堆數
+    const n = A.smokeN || 0;
+    ctx.textAlign = 'left';
+    ctx.font = '14px monospace';
+    ctx.fillStyle = n >= S.at ? (Math.sin(A.t * 10) > 0 ? '#ff5040' : '#ffd24a') : '#9ab';
+    ctx.fillText('火堆 ' + n + '／' + S.at + (n >= S.at ? '　濃煙！打灑水口' : '　（滿了會被嗆）'), 20, 92);
+  }
   if (!o || o.done || A.phase !== 'wave') return;
   ctx.textAlign = 'center';
   if (o.kind === 'timed') {

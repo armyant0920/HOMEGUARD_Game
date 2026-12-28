@@ -746,6 +746,7 @@ function aPlayerHurt(n, by) {
   A.combo = 0;
   sfx.hurt();
   TL.ev('hurt', { n, by });
+  xOnHurt(by);
   if (A.hearts <= 0 && A.herb > 0) {
     // 身上有草藥：倒下的那一刻自動吃掉，撿回一條命
     A.herb--;
@@ -989,14 +990,7 @@ function aHit(m, dmg, o) {
   const EL = AR.elite;
   if (m.cmd && !o.raw) dmg *= EL.commander.dmg; // 指揮官附近的怪比較硬
   const pierces = o.w && AR.weapons[o.w] && aWdef(o.w).pierce > 0;
-  if (
-    aShielded(m) &&
-    !o.raw &&
-    !pierces &&
-    m.st !== 'attack' &&
-    m.st !== 'hurt' &&
-    !(!m.elite && (o.zone === 'leg' || o.crit))
-  ) {
+  if (aShielded(m) && !o.raw && !pierces && m.st !== 'attack' && m.st !== 'hurt' && !(!m.elite && (o.zone === 'leg' || o.crit))) {
     // 防暴盾只擋得住身體：打腳和爆頭照樣有效
     dmg *= EL.shield.block;
     if (Math.random() < 0.4) aText(hx, hy - 14, '盾：等牠出手，或用貫穿、火、爆炸', '#6ab0ff');
@@ -1798,6 +1792,7 @@ function aBehave(m, dt) {
       A.shake = Math.max(A.shake, 0.8);
     } else {
       const maim = m.maimed && A.rules && A.rules.limbs ? A.rules.limbs.maimDmg : 1; // 手廢了：打人沒力
+      A.hitBy = m; // 是誰打的（有些怪打中你有額外效果）
       aPlayerHurt(
         Math.max(0.5, (M.dmg + (m.ablaze > 0 ? 1 : 0) + ((m.grow || 0) >= AR.elite.eater.dmgAt ? 1 : 0)) * maim),
         m.kind,

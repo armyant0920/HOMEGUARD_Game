@@ -933,7 +933,7 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
   m.poise += add * (m.lit > 0 ? AR.dark.litPoise : 1) * (o.poiseMul || 1);
   const busy =
     m.st === 'enter' || m.st === 'charge' || m.st === 'drop' || m.st === 'cfall' || m.st === 'leap' || m.st === 'retreat';
-  if (m.poise < 1 || busy) return;
+  if (m.poise < 1 || busy || m.M.phased) return; // BOSS 不會被一般的攻擊打出硬直，只能用牠自己的打斷方式
   const was = m.st;
   m.poise = 0;
   m.st = 'hurt';
@@ -1025,6 +1025,7 @@ function aHit(m, dmg, o) {
   dmg = xGate(m, dmg); // BOSS 的每個階段一定會打到：一下打不穿門檻
   m.hp -= dmg;
   m.flash = 0.09;
+  m.flashC = AR.gore.tint[o.w] || AR.gore.tint.hit; // 受傷時身上閃的顏色：依傷害的種類
   if (o.slow) m.slow = Math.min(0.72, m.slow + o.slow);
   if (o.pin && !m.M.part) m.rootT = Math.max(m.rootT || 0, o.pin * (xBig(m) ? 0.3 : 1)); // 釘槍：釘在原地
   aBlood(hx, hy, o.crit ? 7 : 3, fy);
@@ -1046,7 +1047,7 @@ function aHit(m, dmg, o) {
     return true;
   }
   if (o.crit) sfx.crit();
-  else sfx.hit();
+  else sfx[AR.weaponHit[o.w] || 'hit'](); // 每種傷害來源有自己的命中聲
   // 打斷 / 硬直
   if (m.kind === 'boss') {
     if (A.rules && A.rules.limbs && (o.zone === 'leg' || o.zone === 'arm')) {
@@ -1112,7 +1113,7 @@ function aHit(m, dmg, o) {
       m.leapt = false;
     }
   } // 蓄力時被打中：跳不起來
-  else if (stun * m.M.kb >= 0.04 && m.st !== 'enter' && m.st !== 'charge' && m.st !== 'drop' && m.st !== 'cfall') {
+  else if (stun * m.M.kb >= 0.04 && !m.M.phased && m.st !== 'enter' && m.st !== 'charge' && m.st !== 'drop' && m.st !== 'cfall') {
     m.st = 'hurt';
     m.t = Math.max(stun * m.M.kb, 0.08);
     m.hf = hx < q.x ? 0 : 1;
@@ -2443,7 +2444,7 @@ function aUpdFires(dt) {
         m.burn += dps * dt;
         if (m.burn >= 1) {
           m.burn -= 1;
-          aHit(m, 1, { w: f.acid ? 'acid' : 'molotov', stun: 0.1, raw: true });
+          aHit(m, 1, { w: f.acid ? 'acid' : 'molotov', raw: true }); // 火和酸不會造成硬直（不然站在火上的怪會被定在原地燒到死）
         }
       }
     for (const p of A.props)

@@ -127,7 +127,20 @@ const PX = {};
     x.fillRect(0, 0, f.width, f.height);
     return f;
   }
-  Object.assign(PX, { buf, set, get, ell, caps, rectf, tri, line, sEll, sCaps, limb, teeth, toCanvas, hexs, flashOf });
+  /* 原圖上蓋一層半透明的顏色（只蓋在不透明的像素上）。a＝蓋多濃（0–1） */
+  function tintOf(c, col, a) {
+    const f = document.createElement('canvas');
+    f.width = c.width;
+    f.height = c.height;
+    const x = f.getContext('2d');
+    x.drawImage(c, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    x.globalAlpha = a;
+    x.fillStyle = col;
+    x.fillRect(0, 0, f.width, f.height);
+    return f;
+  }
+  Object.assign(PX, { buf, set, get, ell, caps, rectf, tri, line, sEll, sCaps, limb, teeth, toCanvas, hexs, flashOf, tintOf });
 
   /* ---- 調色盤：索引 1 描邊；2-4 主體（暗/中/亮）；5-7 特色部位；8 口腔；9 牙/白；10 眼；11 眼光；12 血；13-15 背光側肢體（更暗的一組色階） ---- */
   /* 調色盤的原則：所有怪都是同一種東西變的，所以身體用同一組屍體般的蒼白膚色，各怪只帶一點色偏；

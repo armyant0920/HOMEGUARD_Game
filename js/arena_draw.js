@@ -297,7 +297,7 @@ function aDrawMon(m) {
   }
   ax.globalAlpha = al;
   if (m.frozen > 0 && !f.f) f.f = PX.flashOf(f.c);
-  const img = m.flash > 0 ? f.f : f.c,
+  const img = m.flash > 0 ? aTintOf(f, m.flashC || AR.gore.tint.hit) : f.c, // 受傷：整隻染上那種傷害的顏色（血紅、火橘、電藍…），不再閃白
     hid = m.st === 'hide' || m.st === 'peek';
   if (q.flip) {
     ax.save();
@@ -477,6 +477,11 @@ function aDrawWreck() {
     ax.fillStyle = 'rgba(90,90,100,' + (0.35 * (1 - k)).toFixed(2) + ')';
     ax.fillRect(Math.round(K.x - 6 + Math.sin(i * 2 + A.t) * 6), Math.round(y - 14 - k * 30), 6 + k * 8, 5 + k * 6); // 引擎蓋冒的煙
   }
+}
+/* 這一格造型染成某個顏色的版本（半透明蓋在原圖上）；每種顏色只做一次 */
+function aTintOf(f, col) {
+  f.tint = f.tint || {};
+  return f.tint[col] || (f.tint[col] = PX.tintOf(f.c, col, AR.gore.tintA));
 }
 function aDrawProp(p) {
   const reach = p.P.boom || p.P.freeze;

@@ -27,7 +27,9 @@ HG_DATA.arena={
      hardMul＝這把槍打硬目標（巨怪、菁英、BOSS）的傷害倍率（手槍 0.5，可以用特性升級補回來）
      pinVuln＝被釘住或被捕獸夾夾住的怪，受到「釘槍以外」的傷害倍率 */
   pinVuln:1.5,
-  weaponSfx:{pistol:'shot',shotgun:'shell',smg:'smg',magnum:'revolver',nailgun:'smg',launcher:'shell',arc:'smg'},   // 每把槍開火的音效（data/sounds.js 的名稱）
+  weaponSfx:{pistol:'shot',shotgun:'shell',smg:'smg',magnum:'revolver',nailgun:'nailgun',launcher:'launch',arc:'zap'},
+  /* 命中的聲音（依傷害來源；沒寫的用 hit） */
+  weaponHit:{pistol:'hit',smg:'hit_soft',shotgun:'hit_heavy',magnum:'hit_heavy',nailgun:'hit_nail',arc:'hit_zap',turret:'hit_soft',buddy:'hit_soft',molotov:'hit_burn',acid:'hit_burn',steam:'hit_burn'},   // 每把槍開火的音效（data/sounds.js 的名稱）
   weaponOrder:['pistol','shotgun','smg','magnum','nailgun','launcher','arc'],
   /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
      dark＝黑暗（場景本來就暗、停電、熄燈）時：spd 怪的速度倍率；blind＝準心不再變色提示打不打得到 */
@@ -83,7 +85,8 @@ HG_DATA.arena={
   /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
      green＝這些怪種流綠色的血 */
   /* blood＝每次命中噴幾倍的血｜hitSplat＝每次命中在地上留下一小灘血的機率｜wallSplat＝命中時噴到後牆上的機率 */
-  gore:{screenZ:0.6,screenN:5,blood:2.2,hitSplat:0.45,wallSplat:0.2,corpseStay:9,pool:2.3,maxCorpses:14,green:['spitter','bloater','crawler']},
+  gore:{tintA:0.62,tint:{hit:'#d01020',molotov:'#ff8a2a',barrel:'#ff8a2a',lamp:'#ff8a2a',fire:'#ff8a2a',gas:'#ff8a2a',acid:'#9cff7a',arc:'#bfe8ff',steam:'#ffffff',flash:'#ffffff'},   // 受傷時整隻染上的顏色（依傷害來源；hit＝一般）與濃度
+    screenZ:0.6,screenN:5,blood:2.2,hitSplat:0.45,wallSplat:0.2,corpseStay:9,pool:2.3,maxCorpses:14,green:['spitter','bloater','crawler']},
   molotov:{name:'汽油彈',key:'G',start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
   /* 怪物：hp｜spd 每秒前進的 z｜dmg 攻擊扣幾心｜kb 擊退抗性(1 正常)｜hw/h 判定框(造型像素，半寬/高)｜score */
   monsters:{

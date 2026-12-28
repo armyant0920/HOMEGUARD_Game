@@ -215,7 +215,6 @@ const hLit = r => hLamps(r) > 0;
 const hLitAll = r => hLamps(r) === 3;
 const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && hPow(r); // 砲塔會不會動（要它上面那盞左燈亮著）
 const hDev = k => HS.dev[k] && hGrid(); // 設備有沒有在運作
-const hPerkCost = () => Math.round(AR_H.day.perk * Math.pow(AR_H.day.perkGrow, HS.perksBought)); // 工坊的強化越買越貴
 const hAlive = () => HS.team.filter(c => !c.dead).length;
 /* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
 function hMkStore(room, preview) {
@@ -432,9 +431,6 @@ function hSurge(n, text) {
   }
   TL.ev('surge', { n });
   return n;
-}
-function hDark() {
-  return A.darkTarget > 0.5;
 }
 function houseUpdate(dt) {
   if (!HS || A.phase !== 'wave') return;

@@ -45,6 +45,42 @@ function hitBtn(mx, my, b) {
   return inBox(mx, my, { x: b[0], y: b[1], w: b[2], h: b[3] });
 }
 /* 逐字換行（中文沒有空白可斷） */
+/* 共用的選擇框（小鎮的路上事件、守家的訪客）：M＝{ title, text, opts:[{label, sub, off, act}] }。
+   modalDraw 畫在目前的畫面上；modalClick 回傳被點到的選項（off 的不算），由呼叫的人決定之後要做什麼。 */
+const modalRects = M => M.opts.map((o, i) => ({ x: 230, y: 252 + i * 62, w: 500, h: 54, o }));
+function modalClick(M, mx, my) {
+  const r = modalRects(M).find(r => inBox(mx, my, r));
+  if (r && r.o.off) sfx.empty();
+  return r && !r.o.off ? r.o : null;
+}
+function modalDraw(M) {
+  const m = G.mouse,
+    h = 112 + M.opts.length * 62;
+  rect(0, 0, W, H, 'rgba(0,0,8,0.78)');
+  rect(200, 150, 560, h, '#141a28');
+  ctx.strokeStyle = '#ffd24a';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(200, 150, 560, h);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffd24a';
+  ctx.font = 'bold 20px monospace';
+  ctx.fillText(M.title, 222, 184);
+  ctx.fillStyle = '#cde';
+  ctx.font = '13px monospace';
+  wrapText(M.text, 222, 210, 516, 18);
+  for (const r of modalRects(M)) {
+    const hov = inBox(m.x, m.y, r) && !r.o.off;
+    rect(r.x, r.y, r.w, r.h, hov ? '#222c44' : '#181e2c');
+    ctx.strokeStyle = r.o.off ? '#333a4a' : hov ? '#ffd24a' : '#667';
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = r.o.off ? '#566' : '#fff';
+    ctx.font = '16px monospace';
+    ctx.fillText(r.o.label, r.x + 14, r.y + (r.o.sub ? 22 : 32));
+    ctx.fillStyle = r.o.off ? '#455' : '#9cff7a';
+    ctx.font = '12px monospace';
+    ctx.fillText(r.o.sub || '', r.x + 14, r.y + 42);
+  }
+}
 function wrapText(s, x, y, maxW, lineH) {
   let line = '';
   for (const ch of s) {
@@ -118,7 +154,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v65', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v66', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';

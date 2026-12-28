@@ -697,26 +697,8 @@ function aDrawGun() {
   }
   ax.restore();
 }
-function arenaRender() {
-  ax.setTransform(1, 0, 0, 1, 0, 0);
-  ax.globalAlpha = 1;
-  ax.drawImage(ABGS[A.stageId], 0, 0);
-  aDrawEntrances(ax, A.stage, A.ent, A.t);
-  aHook('drawEntrances');
-  if (A.wreck) aDrawWreck();
-  for (const m of A.mons) if (m.kind === 'core') aDrawMon(m); // 巢母之眼長在後牆上，最先畫
-  ax.drawImage(ADEC, 0, 0);
-  for (const b of A.breaks) {
-    if (b.broken) {
-      ar(ax, b.x, b.y, b.w, b.h, '#07080c');
-      ar(ax, b.x + 2, b.y + b.h - 4, b.w - 4, 2, '#3a3040');
-      ar(ax, b.x + 3, b.y + 3, 3, 2, '#6a5a40');
-      ar(ax, b.x + b.w - 6, b.y + 6, 3, 2, '#6a5a40');
-    } else if (Math.sin(A.t * 1.3 + b.x) > 0.93) {
-      ar(ax, b.x + b.w - 4, b.y + 2, 1, 3, '#fff');
-      ar(ax, b.x + b.w - 5, b.y + 3, 3, 1, '#fff');
-    }
-  } // 沒打破的偶爾閃一下，提示可以打
+/* 地上的火與酸液 */
+function aDrawFires() {
   // 火
   for (const f of A.fires) {
     const p = aProj(f.u, f.z),
@@ -746,7 +728,9 @@ function arenaRender() {
       ar(ax, fx - w / 4, p.y + dz - h * 0.6, Math.max(1, w / 2), h * 0.6, '#ffd85a');
     }
   }
-  xDrawFloor();
+}
+/* 還沒爆的手榴彈：越接近爆炸閃得越快 */
+function aDrawBombs() {
   // 還沒爆的手榴彈：越接近爆炸閃得越快
   for (const b of A.bombs) {
     const p = aProj(b.u, b.z),
@@ -769,28 +753,9 @@ function arenaRender() {
     );
     ax.stroke();
   }
-  // 怪物：遠的先畫
-  const list = [];
-  for (const m of A.mons)
-    if (m.kind !== 'core') list.push({ k: m.st === 'ceil' || m.st === 'drop' || m.st === 'cfall' ? 2 + m.c : m.z, m });
-  for (const p of A.props) list.push({ k: p.z, p });
-  aHook('worldItems', list);
-  list.sort((a, b) => a.k - b.k);
-  let fogged = A.twist !== 'fog';
-  for (const e of list) {
-    if (!fogged && e.k >= 0.36) fogged = aDrawFog();
-    if (e.draw) e.draw();
-    else if (e.p) aDrawProp(e.p);
-    else if (e.m.st === 'enter' && e.m.ein === 'rise') {
-      ax.save(); // 從地板爬上來：腳下那條線以下不畫
-      ax.beginPath();
-      ax.rect(0, 0, LW, aProj(e.m.u, e.m.z).y + 1);
-      ax.clip();
-      aDrawMon(e.m);
-      ax.restore();
-    } else aDrawMon(e.m);
-  }
-  if (!fogged) aDrawFog();
+}
+/* 鳥、碎屑與血的顆粒、爆炸與閃光等一次性的效果 */
+function aDrawFx() {
   // 飛行物
   for (const b of A.birds) {
     if (b.rat) {
@@ -885,18 +850,11 @@ function arenaRender() {
     } else if (f.kind === 'flash') {
       ax.fillStyle = 'rgba(255,255,240,' + (1 - k) * 0.85 + ')';
       ax.fillRect(0, 0, LW, LH);
-    } else if (f.kind === 'shove') {
-      ax.strokeStyle = 'rgba(255,255,255,' + (1 - k) * 0.8 + ')';
-      ax.lineWidth = 5 * (1 - k) + 1;
-      ax.beginPath();
-      ax.arc(240, 330, lerp(90, 210, k), -2.5, -0.64);
-      ax.stroke();
     }
   }
-  xDrawTop();
-  aHook('drawWorld');
-  aDrawLights();
-  if (A.phase === 'wave' || A.phase === 'perk' || A.phase === 'clear') aDrawGun();
+}
+/* 朝你飛來的東西：畫在槍和光影之上，並有一圈收縮的警示圈 */
+function aDrawProjs() {
   // 飛行物畫在槍和光影之上，並有一圈收縮的警示圈，才看得清楚
   for (const pr of A.projs) {
     if (pr.t < 0) continue;
@@ -991,6 +949,9 @@ function arenaRender() {
       ax.restore();
     }
   }
+}
+/* 全螢幕的效果：受傷紅框、酸液 */
+function aDrawOverlay() {
   // 全螢幕：受傷紅框、酸液
   if (A.hurtFlash > 0) {
     const a = A.hurtFlash * 0.6;
@@ -1015,6 +976,59 @@ function arenaRender() {
       ax.fillRect(x - 2, y, 4, r + 30 + (2.6 - A.acid) * 24);
     }
   }
+}
+function arenaRender() {
+  ax.setTransform(1, 0, 0, 1, 0, 0);
+  ax.globalAlpha = 1;
+  ax.drawImage(ABGS[A.stageId], 0, 0);
+  aDrawEntrances(ax, A.stage, A.ent, A.t);
+  aHook('drawEntrances');
+  if (A.wreck) aDrawWreck();
+  for (const m of A.mons) if (m.kind === 'core') aDrawMon(m); // 巢母之眼長在後牆上，最先畫
+  ax.drawImage(ADEC, 0, 0);
+  for (const b of A.breaks) {
+    if (b.broken) {
+      ar(ax, b.x, b.y, b.w, b.h, '#07080c');
+      ar(ax, b.x + 2, b.y + b.h - 4, b.w - 4, 2, '#3a3040');
+      ar(ax, b.x + 3, b.y + 3, 3, 2, '#6a5a40');
+      ar(ax, b.x + b.w - 6, b.y + 6, 3, 2, '#6a5a40');
+    } else if (Math.sin(A.t * 1.3 + b.x) > 0.93) {
+      ar(ax, b.x + b.w - 4, b.y + 2, 1, 3, '#fff');
+      ar(ax, b.x + b.w - 5, b.y + 3, 3, 1, '#fff');
+    }
+  } // 沒打破的偶爾閃一下，提示可以打
+  aDrawFires();
+  xDrawFloor();
+  aDrawBombs();
+  // 怪物：遠的先畫
+  const list = [];
+  for (const m of A.mons)
+    if (m.kind !== 'core') list.push({ k: m.st === 'ceil' || m.st === 'drop' || m.st === 'cfall' ? 2 + m.c : m.z, m });
+  for (const p of A.props) list.push({ k: p.z, p });
+  aHook('worldItems', list);
+  list.sort((a, b) => a.k - b.k);
+  let fogged = A.twist !== 'fog';
+  for (const e of list) {
+    if (!fogged && e.k >= 0.36) fogged = aDrawFog();
+    if (e.draw) e.draw();
+    else if (e.p) aDrawProp(e.p);
+    else if (e.m.st === 'enter' && e.m.ein === 'rise') {
+      ax.save(); // 從地板爬上來：腳下那條線以下不畫
+      ax.beginPath();
+      ax.rect(0, 0, LW, aProj(e.m.u, e.m.z).y + 1);
+      ax.clip();
+      aDrawMon(e.m);
+      ax.restore();
+    } else aDrawMon(e.m);
+  }
+  if (!fogged) aDrawFog();
+  aDrawFx();
+  xDrawTop();
+  aHook('drawWorld');
+  aDrawLights();
+  if (A.phase === 'wave' || A.phase === 'perk' || A.phase === 'clear') aDrawGun();
+  aDrawProjs();
+  aDrawOverlay();
   // 貼到主畫布
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;

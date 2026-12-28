@@ -60,21 +60,9 @@ const townDepth = id =>
   Math.min(TOWN.depth[2], Math.round(TOWN.depth[0] + townLv(id) * TOWN.depth[1] + townUsed() * TOWN.turnDepth));
 /* 獎勵寫成一句話 */
 function townRewardText(R) {
-  const N = {
-      scrap: '零件',
-      ammo: '子彈',
-      molotov: '汽油彈',
-      grenade: '手榴彈',
-      flash: '閃光彈',
-      frost: '冰霜彈',
-      herb: '草藥',
-      decoy: '誘餌',
-      mine: '地雷',
-      trap: '捕獸夾',
-      part: '插件',
-    },
+  const N = { scrap: '零件', ammo: '子彈', part: '插件' },
     out = [];
-  for (const k in N) if (R[k]) out.push(N[k] + ' ×' + R[k]);
+  for (const k of ['scrap', 'ammo'].concat(AR.itemOrder, ['part'])) if (R[k]) out.push((N[k] || aItemCfg(k).name) + ' ×' + R[k]);
   if (R.heal) out.push('回 ' + R.heal + ' 心');
   if (R.maxHp) out.push('心的上限 +' + R.maxHp);
   return out.join('、');
@@ -82,8 +70,7 @@ function townRewardText(R) {
 function townGive(R) {
   if (R.scrap) A.scrap += R.scrap;
   for (let i = 0; i < (R.ammo || 0); i++) aGiveAmmo();
-  for (const k of ['molotov', 'grenade', 'flash', 'frost', 'herb', 'decoy', 'mine', 'trap'])
-    if (R[k]) A[k] = Math.min(AR[k].max, A[k] + R[k]);
+  for (const k of AR.itemOrder) if (R[k]) aItemAdd(k, R[k]);
   for (let i = 0; i < (R.part || 0); i++) aGivePart();
   if (R.maxHp) ((A.maxHearts += R.maxHp), (A.hearts += R.maxHp));
   if (R.heal) A.hearts = Math.min(A.maxHearts, A.hearts + R.heal);
@@ -276,22 +263,15 @@ function townNodeAt(mx, my) {
     if (Math.abs(mx - TOWN.places[id].x) < 52 && my > TOWN.places[id].y - 44 && my < TOWN.places[id].y + 58) return id;
   return null;
 }
-/* 選擇框裡每個選項的位置 */
-function townModalRects() {
-  const M = G.town.modal;
-  return M.opts.map((o, i) => ({ x: 230, y: 250 + i * 62, w: 500, h: 54, o }));
-}
 function townClick(mx, my) {
   const T = G.town;
   if (T.modal) {
-    for (const r of townModalRects())
-      if (inBox(mx, my, r)) {
-        if (r.o.off) return sfx.empty();
-        T.modal = null;
-        sfx.build();
-        r.o.act();
-        return;
-      }
+    const o = modalClick(T.modal, mx, my);
+    if (o) {
+      T.modal = null;
+      sfx.build();
+      o.act();
+    }
     return;
   }
   if (hitBtn(mx, my, [TOWN_BENCH[0], TOWN_BENCH[1], TOWN_BENCH[2], 36])) return benchOpen();
@@ -441,30 +421,5 @@ function townDraw() {
   }
   wrapText(tip, 32, H - 42, 584, 17);
   benchButton(TOWN_BENCH[0], TOWN_BENCH[1], TOWN_BENCH[2]);
-  if (T.modal) {
-    const M = T.modal;
-    rect(0, 0, W, H, 'rgba(0,0,8,0.78)');
-    rect(200, 150, 560, 110 + M.opts.length * 62, '#141a28');
-    ctx.strokeStyle = '#ffd24a';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(200, 150, 560, 110 + M.opts.length * 62);
-    ctx.fillStyle = '#ffd24a';
-    ctx.font = 'bold 20px monospace';
-    ctx.fillText(M.title, 222, 184);
-    ctx.fillStyle = '#cde';
-    ctx.font = '13px monospace';
-    wrapText(M.text, 222, 208, 516, 18);
-    for (const r of townModalRects()) {
-      const h = inBox(m.x, m.y, r) && !r.o.off;
-      rect(r.x, r.y, r.w, r.h, h ? '#222c44' : '#181e2c');
-      ctx.strokeStyle = r.o.off ? '#333a4a' : h ? '#ffd24a' : '#667';
-      ctx.strokeRect(r.x, r.y, r.w, r.h);
-      ctx.fillStyle = r.o.off ? '#566' : '#fff';
-      ctx.font = '16px monospace';
-      ctx.fillText(r.o.label, r.x + 14, r.y + (r.o.sub ? 22 : 32));
-      ctx.fillStyle = r.o.off ? '#455' : '#9cff7a';
-      ctx.font = '12px monospace';
-      ctx.fillText(r.o.sub || '', r.x + 14, r.y + 42);
-    }
-  }
+  if (T.modal) modalDraw(T.modal);
 }

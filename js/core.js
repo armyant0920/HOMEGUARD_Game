@@ -8,7 +8,6 @@ const W = 960,
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
   lerp = (a, b, t) => a + (b - a) * t,
   rand = (a, b) => a + Math.random() * (b - a);
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const ROUTE = HG_DATA.route; // 路線資料表；波次的怪物成本也沿用它（js/arena.js、js/house.js）
 function rect(x, y, w, h, c) {
   ctx.fillStyle = c;

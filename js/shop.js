@@ -34,7 +34,10 @@ function shopRoll(guns) {
     parts: shopPick(Object.keys(P), id => S.weights[P[id].rare - 1], 3).map(id => ({ id, sold: false })),
     items: shopPick(items, k => S.weights[S.items[k].rare - 1], 3).map(k => ({ k, left: S.items[k].stock || 2 })),
     guns: guns
-      ? ['shotgun', 'smg', 'magnum', 'nailgun'].filter(k => A.arsenal.indexOf(k) < 0).map(k => ({ k, sold: false }))
+      ? AR.weaponOrder
+          .slice(1)
+          .filter(k => A.arsenal.indexOf(k) < 0)
+          .map(k => ({ k, sold: false }))
       : [],
   };
 }
@@ -52,14 +55,10 @@ function shopGive(k) {
     A.hearts = Math.min(A.maxHearts, A.hearts + 2);
     return true;
   }
-  const key = k === 'turret' ? 'kits' : k,
-    max = k === 'turret' ? AR.deploy.max : AR[k].max;
-  if (A[key] >= max) return false;
-  A[key]++;
-  return true;
+  return aItemAdd(k);
 }
 /* 身上可以賣的消耗品 */
-const SHOP_CARRY = ['molotov', 'grenade', 'flash', 'frost', 'herb', 'decoy', 'mine', 'trap'];
+const SHOP_CARRY = AR.itemOrder.filter(k => k !== 'turret');
 function shopRects() {
   const R = { cards: [], sells: [], back: { x: 712, y: 478, w: 224, h: 46 } },
     S = AR.shop,

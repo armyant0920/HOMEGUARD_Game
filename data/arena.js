@@ -15,13 +15,13 @@ HG_DATA.arena={
     /* 釘槍：傷害低，但打中的怪被釘在原地 pin 秒（巨怪與 BOSS 只有三成）。extra＝不是一開始就有的槍，要買或撿 */
     nailgun:{name:'釘槍',  dmg:1.5,rate:0.15, mag:24,reload:1.2, reserve:72, knock:0,stun:0.1,crit:1.5,kick:0.3,pin:1.3,extra:true},
   },
+  weaponSfx:{pistol:'shot',shotgun:'shell',smg:'smg',magnum:'revolver',nailgun:'smg'},   // 每把槍開火的音效（data/sounds.js 的名稱）
   weaponOrder:['pistol','shotgun','smg','magnum','nailgun'],
   /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
      dark＝黑暗（場景本來就暗、停電、熄燈）時：spd 怪的速度倍率；blind＝準心不再變色提示打不打得到 */
   holster:1.8,
   dark:{spd:1.3,blind:true,black:0.97,torch:50,litSpd:0.8,litPoise:1.5},   // litSpd / litPoise＝被別人的手電筒照到的怪：速度倍率、硬直累積倍率   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
   crashRush:{n:5,gap:0.5,kinds:['shambler','shambler','runner','crawler']},   // 車撞破牆之後，從破口湧進來的那一群
-  shove:{cd:3,minZ:0.68,knock:0.3,stun:0.75,dmg:1},
   /* 怪隨進度變硬：waveHp＝群戰每過一波血量多這麼多（比例）；守家與路線各自在開場時給倍率（enc.hpMul）
      heavyHit＝蓄力重擊：巨怪與菁英每 every 秒在遠處停下來蓄力 wind 秒，身上亮出一個要害（頭、手或腳）。
        蓄力期間打中那個部位累積到牠血量上限的 need 就破招（硬直 stagger 秒）；沒破掉就隔空重擊，扣 dmg 心。minZ＝離多近才會發動 */
@@ -43,27 +43,32 @@ HG_DATA.arena={
   pistolHard:0.5,
   projectiles:{web:{dur:1.8,r:8,size:3.2,grow:2.6,arc:26,spread:40,hp:1,dmg:0},acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
   /* 攜帶式砲塔（C）：放在準心指的地上，自己射最近的怪。ammo 發打完就報廢；也會被怪打壞。start＝開局帶幾座 */
-  deploy:{start:1,max:3,ammo:36,rate:0.55,dmg:3},
+  /* 物品欄的道具：itemOrder＝在面板上的順序。每一種的資料在自己的那一行（砲塔在 deploy）：
+     name 名稱｜key 快捷鍵｜start 開局帶幾個｜max 最多帶幾個；其他欄位是各自的效果 */
+  itemOrder:['molotov','grenade','flash','frost','herb','decoy','mine','trap','turret'],
+  deploy:{name:'攜帶式砲塔',key:'C',start:1,max:3,ammo:36,rate:0.55,dmg:3},
   /* 手榴彈（V）：丟到準心的位置，fuse 秒後爆炸。離自己太近也會被炸到 */
   /* 閃光彈（F／右鍵）：全場的怪暈 t 秒，並把場景照亮 light 秒｜冰霜彈（B）：丟到準心，範圍內結冰 t 秒｜草藥（N）：回 heal 心 */
-  flash:{start:2,max:4,t:3,light:5},
-  frost:{start:0,max:3,ru:0.36,rz:0.28,t:3.5},
-  herb:{start:1,max:3,heal:2,auto:1},   // auto＝倒下時自動吃只回這麼多
-  grenade:{start:1,max:4,fuse:0.9,boom:{ru:0.36,rz:0.28,dmg:24}},
+  flash:{name:'閃光彈',key:'F',start:2,max:4,t:3,light:5},
+  frost:{name:'冰霜彈',key:'B',start:0,max:3,ru:0.36,rz:0.28,t:3.5},
+  herb:{name:'草藥',key:'N',start:1,max:3,heal:2,auto:1},   // auto＝倒下時自動吃只回這麼多
+  grenade:{name:'手榴彈',key:'V',start:1,max:4,fuse:0.9,boom:{ru:0.36,rz:0.28,dmg:24}},
   /* 放在地上的道具（丟在準心指的地上）。decoy 誘餌：t 響幾秒，還沒走過它的怪都會圍過去（BOSS、巨怪、竊賊不理）
      mine 絆線地雷：arm 放下後幾秒才有作用，第一隻踩到的引爆｜trap 捕獸夾：hold 夾住幾秒（bigMul＝對巨怪與 BOSS 的倍率）、dmg 傷害、limp 之後瘸腿的速度倍率 */
-  decoy:{start:1,max:3,t:7},
-  mine:{start:1,max:4,arm:0.6,boom:{ru:0.3,rz:0.22,dmg:20}},
-  trap:{start:0,max:4,hold:5,bigMul:0.5,dmg:4,limp:0.5},
+  decoy:{name:'誘餌',key:'X',start:1,max:3,t:7},
+  mine:{name:'絆線地雷',key:'Y',start:1,max:4,arm:0.6,boom:{ru:0.3,rz:0.22,dmg:20}},
+  trap:{name:'捕獸夾',key:'U',start:0,max:4,hold:5,bigMul:0.5,dmg:4,limp:0.5},
   oilLife:60,oilFire:6,rainFire:2,   // rainFire＝下雨時火熄得快幾倍   // 地上的油留多久｜油燒起來燒幾秒
   /* BOSS 階段（巨口、蟲巢、油罐、單一房間的巢母）：血掉到 at 的比例時發狂——叫來 pack 這一批怪、速度 ×rage */
+  /* 怪的共用特性（寫在 monsters 的每一行）：hard＝硬目標（麥格農加成、手槍打折）｜big＝體型大（誘餌不理、捕獸夾與釘槍只有部分效果）｜phased＝有階段的 BOSS
+     ai＝用哪一套專屬行為（part 巢母的部位、maw 巨口、nest 蟲巢、necro 喚屍者、thief 竊賊；沒寫＝一般的怪）｜bossWave＝牠當 BOSS 時用哪一波（下面的 xxxWave） */
   phases:{at:[0.66,0.33],rage:1.15,guard:1.5,   // guard＝剛發狂的幾秒內打不動；血量一次最多掉到下一個門檻
     pack:{n:4,gap:0.5,kinds:['runner','runner','shambler','crawler']}},
   /* gore＝血腥程度：corpseStay 屍體留在地上幾秒才變成血泊｜pool 血泊大小倍率｜maxCorpses 場上最多記幾具屍體（啃屍者會去吃）
      green＝這些怪種流綠色的血 */
   /* blood＝每次命中噴幾倍的血｜hitSplat＝每次命中在地上留下一小灘血的機率｜wallSplat＝命中時噴到後牆上的機率 */
   gore:{screenZ:0.6,screenN:5,blood:2.2,hitSplat:0.45,wallSplat:0.2,corpseStay:9,pool:2.3,maxCorpses:14,green:['spitter','bloater','crawler']},
-  molotov:{start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
+  molotov:{name:'汽油彈',key:'G',start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
   /* 怪物：hp｜spd 每秒前進的 z｜dmg 攻擊扣幾心｜kb 擊退抗性(1 正常)｜hw/h 判定框(造型像素，半寬/高)｜score */
   monsters:{
     shambler:{name:'遊蕩者',hp:10,spd:0.09, dmg:1,kb:1,  hw:9, h:52,score:10,scrap:1},
@@ -71,17 +76,17 @@ HG_DATA.arena={
     crawler :{name:'爬行者',hp:3, spd:0.27, dmg:0.5,kb:1.4,hw:15,h:16,score:8,scrap:0.5},
     spitter :{name:'吐酸者',hp:9, spd:0.075,dmg:1,kb:1,  hw:9, h:56,score:20,scrap:2,holdZ:0.4,spitEvery:4.2},
     bloater :{name:'膨脹者',hp:12,spd:0.06, dmg:2,kb:0.6,hw:17,h:50,score:20,scrap:2,boom:{ru:0.34,rz:0.2,dmg:9,propMul:2,acid:6}},   // propMul＝爆炸對工事的傷害倍率｜acid＝炸完留下一灘酸液幾秒
-    brute   :{throwEvery:10,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
+    brute   :{hard:true,big:true,throwEvery:10,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
     /* 爬牆者：從窗戶爬上牆、沿天花板倒掛著過來，到頭頂才落下。在天花板上被打中會摔下來。ceilSpd＝天花板上的前進速度；dropAt＝爬到多近才落下 */
     climber :{name:'爬牆者',hp:7, spd:0.1,  dmg:0.5,kb:1.2,hw:15,h:16,score:25,scrap:2,ceilSpd:0.21,dropAt:0.74},
     /* 掩體射手：躲到掩體後面，探頭射骨刺（很快、很難擊落）。只有探頭時打得到，或用貫穿武器、燒牠、打爛掩體 */
     sniper  :{name:'掩體射手',hp:8,spd:0.13,dmg:1,kb:1,  hw:8, h:54,score:30,scrap:2,holdZ:0.34,hide:[1.6,2.6],peek:1.5},
     /* 巢母的身體部位：打任何一個都扣共同血條（見 hive） */
-    tentacle:{name:'觸手',hp:16,spd:0,dmg:1,kb:0,hw:9, h:64,score:30,scrap:0,part:true},
-    eye     :{name:'巢母的眼',hp:99999,spd:0,dmg:1,kb:0,hw:14,h:20,score:0,scrap:0,part:true},   // 守家最後一夜牆上的中眼（js/house_hive.js）
-    spike   :{name:'尖刺',hp:9, spd:0,dmg:1,kb:0,hw:14,h:30,score:20,scrap:0,part:true},
-    core    :{name:'巢母之眼',hp:9999,spd:0,dmg:0,kb:0,hw:40,h:84,score:800,scrap:0,part:true},
-    thief   :{name:'竊賊',  hp:14,spd:0.16,dmg:0,kb:0.8,hw:8, h:48,score:60,scrap:4,thief:true},   // 不咬人，專偷槍。行為見下面的 thief
+    tentacle:{hard:true,ai:'part',name:'觸手',hp:16,spd:0,dmg:1,kb:0,hw:9, h:64,score:30,scrap:0,part:true},
+    eye     :{hard:true,ai:'part',name:'巢母的眼',hp:99999,spd:0,dmg:1,kb:0,hw:14,h:20,score:0,scrap:0,part:true},   // 守家最後一夜牆上的中眼（js/house_hive.js）
+    spike   :{hard:true,ai:'part',name:'尖刺',hp:9, spd:0,dmg:1,kb:0,hw:14,h:30,score:20,scrap:0,part:true},
+    core    :{hard:true,ai:'part',name:'巢母之眼',hp:9999,spd:0,dmg:0,kb:0,hw:40,h:84,score:800,scrap:0,part:true},
+    thief   :{ai:'thief',name:'竊賊',  hp:14,spd:0.16,dmg:0,kb:0.8,hw:8, h:48,score:60,scrap:4,thief:true},   // 不咬人，專偷槍。行為見下面的 thief
     wrecker :{name:'拆除者',hp:22,spd:0.1, dmg:1,kb:0.6,hw:13,h:56,score:35,scrap:3,wrecker:true,propDmg:16},   // 專拆工事：先去打沙包、砲塔、掩體（每下 propDmg），拆光了才來找你
     /* 地點特色怪（逃離小鎮的戰鬥地點第 2 級起混進來）。行為在 js/extras.js。
        oil＝油人：burn 點著後燒幾秒就死、spd 點著後速度倍率（死後留一灘油，油碰到火會燒起來）
@@ -93,13 +98,13 @@ HG_DATA.arena={
     riot    :{name:'防暴警察',hp:20,spd:0.07,dmg:1,kb:0.5,hw:11,h:56,score:35,scrap:3,shield:{hp:16},ammoDrop:true},
     frozen  :{name:'凍屍',  hp:13,spd:0.035,dmg:1,kb:0.7,hw:9,h:52,score:30,scrap:2,ice:{t:7,block:0.3,spd:6,shatter:{ru:0.4,rz:0.3,t:4}}},   // shatter＝還凍著的時候被殺：冰殼碎裂，範圍內的怪結冰 t 秒
     /* 列車長（火車站的關底）：停在 holdZ 不靠近；每 whistle 秒吹一次哨，從車門叫來 pack 這一批；每 shoot 秒丟一次東西（可以打下來）。牠死了其他的怪也跟著倒 */
-    conductor:{name:'列車長',hp:95,spd:0.08,dmg:1,kb:0.2,hw:10,h:70,score:800,scrap:10,conductor:{holdZ:0.34,whistle:8,shoot:4.5,pack:{n:3,kinds:['runner','shambler','crawler','riot','soldier']}}},
+    conductor:{hard:true,big:true,phased:true,bossWave:'conductorWave',name:'列車長',hp:95,spd:0.08,dmg:1,kb:0.2,hw:10,h:70,score:800,scrap:10,conductor:{holdZ:0.34,whistle:8,shoot:4.5,pack:{n:3,kinds:['runner','shambler','crawler','riot','soldier']}}},
     soldier :{name:'感染的士兵',hp:15,spd:0.09,dmg:1,kb:1,hw:9,h:54,score:30,scrap:2,pin:{fuse:2.4}},
-    tanker  :{name:'油罐',  hp:230,spd:0.024,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
+    tanker  :{hard:true,big:true,phased:true,bossWave:'tankerWave',name:'油罐',  hp:230,spd:0.024,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
               tanker:{leakAt:[0.8,0.6,0.4,0.2],slow:0.88,burn:4,dps:0.04,blowZ:0.8,hurt:2}},
-    necro   :{name:'喚屍者',hp:70,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
-    nest    :{name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
-    boss    :{name:'巨口',  hp:210,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:2.2},
+    necro   :{hard:true,ai:'necro',name:'喚屍者',hp:70,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
+    nest    :{hard:true,big:true,phased:true,ai:'nest',bossWave:'nestWave',name:'蟲巢',  hp:600,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
+    boss    :{hard:true,big:true,phased:true,ai:'maw',name:'巨口',  hp:210,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:2.2},
   },
   /* 波次：events＝{t 秒, at 入口(door/winL/winR/vent), k 怪種, n 數量, gap 間隔}；fx：'shatter' 兩扇窗同時破、'dark' 熄燈 */
   waves:[
@@ -321,7 +326,6 @@ HG_DATA.arena={
     scrap  :{name:'一箱零件',desc:'零件 +12。到「改裝槍枝」升級某一把槍。'},
     part   :{name:'槍枝插件',desc:'隨機得到一個插件。到「改裝槍枝」裝在某一把槍上。'},
     molotov:{name:'汽油彈 ×2',desc:'G 投擲：在地上燒 5 秒，走進去的怪持續受傷。'},
-    shove  :{name:'重推',desc:'F 推擊冷卻 -1 秒、擊退更遠。'},
     turret :{name:'攜帶式砲塔',desc:'C 放在準心指的地上，自己射最近的怪，子彈打完就報廢。'},
     holster:{name:'快拔槍套',desc:'收在身上的槍會自己慢慢裝填。子彈打完就換槍。'},
   },

@@ -166,11 +166,7 @@ function routeEnc(nd, d, bossKind) {
     type = nd.type === 'repair' ? 'guard' : nd.type;
   if (nd.type === 'boss') {
     const B = ROUTE.bosses[bossKind];
-    waves = [
-      genWaves(d, 'search', nd.loc)[0],
-      { hive: AR.hiveWave, nest: AR.nestWave, tanker: AR.tankerWave, conductor: AR.conductorWave }[bossKind] ||
-        AR.waves[AR.waves.length - 1],
-    ];
+    waves = [genWaves(d, 'search', nd.loc)[0], aBossWave(bossKind) || AR.waves[AR.waves.length - 1]];
     waves[0].name = '前哨';
   } else waves = genWaves(d, nd.type, nd.loc);
   if (nd.dark) for (const w of waves) w.fx = w.fx || 'dark';
@@ -362,7 +358,6 @@ function drawStatusBar() {
   if (A.mod.reload < 1) md.push('裝填 -' + Math.round((1 - A.mod.reload) * 100) + '%');
   if (A.mod.dmg > 1) md.push('傷害 +' + Math.round((A.mod.dmg - 1) * 100) + '%');
   if (A.mod.crit > 0) md.push('爆頭 +' + A.mod.crit.toFixed(1));
-  if (A.shoveMul > 1) md.push('重推');
   ctx.fillStyle = '#8fb';
   ctx.font = '12px monospace';
   ctx.fillText(md.length ? '強化：' + md.join('　') : '', 230, 58);

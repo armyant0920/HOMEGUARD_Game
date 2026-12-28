@@ -15,9 +15,6 @@ function benchCost(k, u) {
   return lv >= AR.mods.upgrades[u].max ? null : Math.round(AR.mods.cost[0] * Math.pow(AR.mods.cost[1], lv));
 }
 /* 背包裡裝得上目前這把槍的插件（附上它在背包裡的位置） */
-function benchBag() {
-  return A.partsBag.map((id, i) => ({ id, i, P: benchParts()[id] })).filter(x => x.P.for.indexOf(BENCH.weapon) >= 0);
-}
 function benchRects() {
   const R = { weapons: [], slots: [], bag: [], ups: [], back: { x: 712, y: 478, w: 224, h: 46 } };
   Object.keys(AR.mods.upgrades)

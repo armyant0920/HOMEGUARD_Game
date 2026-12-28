@@ -2,11 +2,10 @@
 /* 擴充內容（v63）：地點特色怪、油與火、掉在地上的手榴彈、三種放在地上的道具、血腥演出、BOSS 階段。
    這個檔只放「新東西自己的行為」；戰鬥核心（js/arena.js）在幾個固定的時機呼叫這裡的 x 開頭函式：
      xPre 每隻怪每幀｜xMoved 怪走完這一步之後｜xHitMul 怪被打到時的傷害倍率｜xKill 怪死的時候｜xLimbOff 部位被打壞
-     xUpdate 每幀｜xUse 用道具｜xDrawFloor 畫地上的東西｜xDrawTop 畫在怪身上與畫面最上層
+     xUpdate 每幀｜xGadget 用地上的道具｜xDrawFloor 畫地上的東西｜xDrawTop 畫在怪身上與畫面最上層
    數值在 data/arena.js：monsters 裡各怪自己的欄位（oil、ice、pin、tanker、shield），以及 decoy、mine、trap、phases。 */
 const X_FIRE = ['molotov', 'barrel', 'lamp', 'fire', 'tanker']; // 這些來源的傷害算「火」
-const X_NAME = { decoy: '誘餌', mine: '絆線地雷', trap: '捕獸夾' };
-const xBig = m => m.kind === 'boss' || m.kind === 'brute' || !!m.M.tanker || !!m.M.nest || !!m.M.conductor;
+const xBig = m => !!m.M.big;
 const xNear = (a, b, ru, rz) => Math.abs(a.u - b.u) <= ru && Math.abs(a.z - b.z) <= rz;
 /* 有盾（菁英的持盾，或防暴警察還拿著盾） */
 const aShielded = m => m.elite === 'shield' || (!!m.M.shield && !m.noShield && !m.maimed);
@@ -197,15 +196,13 @@ function xLimbOff(m, zone, hx, hy) {
 }
 
 /* ---------- 道具：誘餌、絆線地雷、捕獸夾 ---------- */
-function xUse(k) {
-  if (!X_NAME[k]) return false;
-  if (A[k] <= 0 || A.phase !== 'wave') return true;
+function xGadget(k) {
+  if (A[k] <= 0 || A.phase !== 'wave') return;
   const g = aThrowAt();
   A[k]--;
   A.gadgets.push({ k, u: clamp(g.u, -0.95, 0.95), z: clamp(g.z, 0.12, 0.84), t: k === 'decoy' ? AR.decoy.t : 0, age: 0 });
   sfx.build();
   TL.ev('throw', { k, u: +g.u.toFixed(2), z: +g.z.toFixed(2) });
-  return true;
 }
 function xGadgets(dt) {
   for (let i = A.gadgets.length - 1; i >= 0; i--) {
@@ -339,7 +336,7 @@ function xUpdate(dt) {
     if ((A.screenBlood[i].t += dt) >= A.screenBlood[i].life) A.screenBlood.splice(i, 1);
   xPhases(dt);
 }
-const xPhased = m => m.kind === 'boss' || !!m.M.nest || !!m.M.tanker || !!m.M.conductor;
+const xPhased = m => !!m.M.phased;
 /* 階段門檻：血量一次最多掉到下一個門檻為止；剛發狂的 guard 秒內打不動 */
 function xGate(m, dmg) {
   const P = AR.phases;

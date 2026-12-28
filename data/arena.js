@@ -16,8 +16,9 @@ HG_DATA.arena={
     nailgun:{name:'釘槍',  dmg:1.5,rate:0.15, mag:24,reload:1.2, reserve:72, knock:0,stun:0.1,crit:1.5,kick:0.3,pin:1.3,extra:true,sig:{name:'釘牢',stat:'pin',step:0.3,text:'釘住 +0.3 秒'}},
     /* 榴彈發射器（遠距離版的散彈槍）：瞄準地板上的落點，榴彈飛 fly 秒後爆炸。dmg＝爆炸傷害、boom＝範圍；far＝範圍倍率 [落在最近, 落在最遠]（越遠越大）
        拿著它的時候用汽油彈、手榴彈、冰霜彈，會改成從發射器打出去：範圍 ×itemBoost，而且不會因為落點遠而變小 */
-    launcher:{name:'榴彈槍',special:'launcher',dmg:18,rate:0.9,mag:1,reload:1.5,reserve:8,knock:0,stun:0,crit:1,kick:1.7,fly:0.35,boom:{ru:0.26,rz:0.2},far:[0.85,1.5],itemBoost:1.5,extra:true,
-              sig:{name:'裝藥',stat:'dmg',step:2.5,text:'爆炸傷害 +2.5'}},
+    launcher:{name:'榴彈槍',special:'launcher',dmg:18,rate:0.9,mag:1,reload:1.5,reserve:8,knock:0,stun:0,crit:1,kick:1.7,fly:0.35,boom:{ru:0.26,rz:0.2},far:[0.85,1.5],itemBoost:1.5,extra:true,up:{mag:{add:1,max:2}},   // up＝這把槍自己的升級規則：彈匣一級多 1 發，最多 2 級
+             
+              sig:{name:'爆裂',stat:'blast',step:0.08,text:'爆炸範圍 +8%'}},
     /* 電弧槍：打中一隻，電流跳到旁邊 chain 隻（每跳一次傷害 ×fall；能跳的距離 chainR [橫向, 遠近]）。
        導電的目標（淋濕、結冰、被釘住或夾住、站在酸液或油裡）：多跳 wetChain 隻，而且這條電路上的怪都麻痺 shock 秒 */
     arc:{name:'電弧槍',special:'arc',dmg:2.4,rate:0.12,mag:40,reload:1.5,reserve:120,knock:0,stun:0.05,crit:1.3,kick:0.12,chain:2,chainR:[0.3,0.2],fall:0.7,wetChain:3,shock:0.6,extra:true,

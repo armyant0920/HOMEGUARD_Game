@@ -20,7 +20,7 @@ const X_GUN = {
       z: g.z,
       t: w.fly,
       t0: w.fly,
-      boom: { ru: w.boom.ru, rz: w.boom.rz, dmg: w.dmg },
+      boom: { ru: w.boom.ru * (1 + (w.blast || 0)), rz: w.boom.rz * (1 + (w.blast || 0)), dmg: w.dmg },
       rm: lerp(w.far[1], w.far[0], clamp(g.z, 0, 1)),
       by: 'launcher',
     });
@@ -101,11 +101,11 @@ function xGunDraw() {
     });
     ax.stroke();
   }
-  const w = A.phase === 'wave' && A.weapon && AR.weapons[A.weapon];
+  const w = A.phase === 'wave' && A.weapon && AR.weapons[A.weapon].special === 'launcher' && aWdef();
   if (!w || w.special !== 'launcher' || aMouse().y * 2 > PANEL_Y) return;
   const g = aThrowAt(),
     p = aProj(g.u, g.z),
-    R = lerp(w.far[1], w.far[0], clamp(g.z, 0, 1));
+    R = lerp(w.far[1], w.far[0], clamp(g.z, 0, 1)) * (1 + (w.blast || 0));
   ax.strokeStyle = 'rgba(255,160,60,0.7)';
   ax.lineWidth = 1;
   ax.setLineDash([4, 3]);

@@ -12,19 +12,19 @@ const benchParts = () => AR.mods.parts;
 /* 這把槍的某一項再升一級要多少零件；已經滿級回傳 null */
 function benchCost(k, u) {
   const lv = A.wup[k][u];
-  return lv >= AR.mods.upgrades[u].max ? null : Math.round(AR.mods.cost[0] * Math.pow(AR.mods.cost[1], lv));
+  return lv >= aUp(k, u).max ? null : Math.round(AR.mods.cost[0] * Math.pow(AR.mods.cost[1], lv));
 }
 /* 背包裡裝得上目前這把槍的插件（附上它在背包裡的位置） */
 function benchRects() {
   const R = { weapons: [], slots: [], bag: [], ups: [], back: { x: 712, y: 478, w: 224, h: 46 } };
   Object.keys(AR.mods.upgrades)
     .filter(u => !(u === 'carry' && aWbase(BENCH.weapon).reserve < 0) && !(u === 'sig' && !aWbase(BENCH.weapon).sig)) // 子彈無限的槍沒有「攜彈」；沒有特性的槍沒有「特性」
-    .forEach((u, i) => R.ups.push({ x: 250 + i * 85, y: 482, w: 81, h: 44, u }));
+    .forEach((u, i) => R.ups.push({ x: 250 + i * 76, y: 482, w: 72, h: 44, u }));
   A.arsenal
     .slice()
     .sort((x, y) => A.order.indexOf(x) - A.order.indexOf(y))
     .forEach((k, i) => R.weapons.push({ x: 24, y: 96 + i * 56, w: 200, h: 48, k }));
-  R.ammo = { x: 590, y: 482, w: 80, h: 44 };
+  R.ammo = { x: 250 + 5 * 76, y: 482, w: 72, h: 44 }; // 排在五個升級的右邊
   Object.keys(AR.mods.slots).forEach((slot, i) => R.slots.push({ x: 250, y: 326 + i * 48, w: 420, h: 42, slot }));
   A.partsBag
     .map((id, i) => ({ id, i, P: benchParts()[id], fits: benchParts()[id].for.indexOf(BENCH.weapon) >= 0 }))
@@ -217,7 +217,7 @@ function benchDraw() {
   }
   // 升級：每把槍每一項分開買
   for (const r of R.ups) {
-    const U = r.u === 'sig' ? Object.assign({}, AR.mods.upgrades.sig, aWbase(k).sig) : AR.mods.upgrades[r.u], // 特性：名稱與說明是這把槍自己的
+    const U = aUp(k, r.u), // 共用的設定加上這把槍自己的（特性的名稱與說明、彈匣一級加幾發）
       lv = A.wup[k][r.u],
       c = benchCost(k, r.u),
       ok = c !== null && A.scrap >= c;
@@ -230,10 +230,19 @@ function benchDraw() {
     ctx.fillStyle = ok ? '#ffd24a' : '#667';
     ctx.font = '11px monospace';
     ctx.fillText(
-      c === null ? '已滿' : (U.text || (U.step > 0 ? '+' : '') + Math.round(U.step * 100) + '%') + ' ' + c + '零件',
+      c === null
+        ? '已滿'
+        : (U.text ? '' : U.add ? '+' + U.add + '發 ' : (U.step > 0 ? '+' : '') + Math.round(U.step * 100) + '% ') + c + '零件',
       r.x + 6,
       r.y + 36,
     );
+    if (U.text && inBox(G.mouse.x, G.mouse.y, r)) {
+      // 特性：說明太長，滑鼠移上去才顯示在按鈕上方
+      rect(250, 456, 452, 22, '#101522');
+      ctx.fillStyle = '#8fb';
+      ctx.font = '12px monospace';
+      ctx.fillText('特性「' + U.name + '」：每級 ' + U.text + (c === null ? '（已滿）' : ''), 256, 471);
+    }
   }
   {
     const B = AR.mods.ammo[k],

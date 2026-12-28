@@ -25,6 +25,11 @@ function aThrowMul() {
 /* 投擲物的範圍倍率：丟得越近（z 越大）範圍越大 */
 const aThrowR = z => lerp(AR.throwables.near[0], AR.throwables.near[1], clamp(z, 0, 1));
 const aMaxAlive = () => (A.rules && A.rules.maxAlive) || AR.maxAlive;
+/* 這把槍的某一項升級的設定：共用的（mods.upgrades）加上這把槍自己的覆寫（武器資料的 up，例如榴彈槍的彈匣是一級加一發、最多兩級；特性 sig 的名稱與說明） */
+function aUp(k, u) {
+  const W = aWbase(k);
+  return Object.assign({}, AR.mods.upgrades[u], u === 'sig' ? W.sig : null, (W.up || {})[u]);
+}
 function aWdef(k) {
   const w = Object.assign({}, aWbase(k || A.weapon));
   w.pierce = w.pierce || 0;
@@ -33,7 +38,8 @@ function aWdef(k) {
   const U = A.wup[k || A.weapon],
     UP = AR.mods.upgrades;
   w.dmg *= 1 + U.dmg * UP.dmg.step;
-  w.mag *= 1 + U.mag * UP.mag.step;
+  const UM = aUp(k || A.weapon, 'mag');
+  w.mag = UM.add ? w.mag + U.mag * UM.add : w.mag * (1 + U.mag * UM.step); // add＝一級加固定幾發（彈匣很小的槍用）
   w.reload *= 1 + U.reload * UP.reload.step;
   if (w.sig && U.sig) w[w.sig.stat] = (w[w.sig.stat] || 0) + U.sig * w.sig.step; // 這把槍自己的特性
   // 裝在這把槍上的插件

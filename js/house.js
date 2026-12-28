@@ -194,7 +194,7 @@ function houseStart() {
     backSide: 0,
   };
   A.scrap = AR_H.startScrap;
-  HS.carry = ['pistol', 'shotgun', 'smg']; // 四把槍一開始都有，每晚帶三把（白天上方選）
+  HS.carry = AR.weaponOrder.filter(k => !AR.weapons[k].extra).slice(0, AR.carryMax); // 一開始有的槍都帶著（最多 AR.carryMax 把；白天上方可以換）
   A.arsenal = AR.weaponOrder.filter(k => !AR.weapons[k].extra);
   A.owned = HS.carry.slice();
   HS.night = 0; // 先到白天的畫面選同伴，按「入夜」才是第一夜
@@ -1325,7 +1325,7 @@ function houseDayButtons() {
         hot: inC,
         on: true,
         label: (inC ? '✓' : '　') + aWbase(k).name + ' ' + (s.reserve < 0 ? '∞' : s.mag + s.reserve),
-        tip: '今晚帶不帶' + aWbase(k).name + '（最多三把；數字是剩下的子彈）',
+        tip: '今晚帶不帶' + aWbase(k).name + '（最多 ' + AR.carryMax + ' 把；數字是剩下的子彈）',
         act: () => {
           if (aCarryToggle(k)) sfx.toggle();
           else sfx.empty();

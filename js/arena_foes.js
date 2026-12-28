@@ -381,6 +381,11 @@ function aThief(m, dt) {
       A.owned.splice(A.owned.indexOf(k), 1);
       m.loot = k;
       A.stolen.push(k);
+      A.banner = aWbase(k).name + '被偷走了！'; // 要夠明顯：不然會一直按那把槍的鍵卻沒發現
+      A.bannerSub = '殺掉竊賊才拿得回來（牠會躲起來）';
+      A.bannerT = 2.2;
+      A.shake = Math.max(A.shake, 1);
+      sfx.alert();
       m.fleeHp = m.hp - m.maxHp * N.fleeAt;
       A.fx.push({
         kind: 'tongue',

@@ -221,24 +221,12 @@ function townArrive(id) {
       loc: P.stage,
       dark: false,
       done: false,
+      tier: fin ? 3 : townLv(id) + 1, // 特色怪的行為隨地點的等級解鎖（混進幾隻由 routeEnc 依場景的 special 處理）
     },
     enc = routeEnc(nd, d, boss);
   if (fin) {
     // 關底只有 BOSS 自己那一波，不另外加怪
   } else {
-    // 這個地點的特色怪：第 2 級起每一波混進幾隻
-    const n = townLv(id) + 1; // 第 1 級就會遇到一隻，之後越來越多
-    if (P.special && n > 0 && !boss && enc.endless) enc.endless.pool.push(P.special, P.special); // 一直出怪的關卡：加進會出的怪種
-    if (P.special && n > 0 && !boss)
-      enc.waves = enc.waves.map(w =>
-        Object.assign({}, w, {
-          events: (w.events || []).concat([
-            { t: rand(3, 7), at: P.specialAt || 'door', k: P.special, n: Math.min(4, n), gap: rand(3, 5) },
-          ]),
-        }),
-      );
-    enc.tier = townLv(id) + 1; // 特色怪的行為隨地點的等級解鎖
-    enc.special = P.special;
     enc.final = false; // 地點的 BOSS 不是關底：打贏回地圖
     enc.onClear = () => townFinish(id, A.obj && A.obj.failed);
   }

@@ -133,7 +133,7 @@ function benchDraw() {
   ctx.fillText('改裝槍枝', 24, 46);
   ctx.fillStyle = '#9ab';
   ctx.font = '14px monospace';
-  ctx.fillText('每把槍各自升級、各自裝插件。左邊：▲▼ 調順序（1、2、3 鍵）、最右邊選帶不帶（最多三把）。', 190, 44);
+  ctx.fillText('每把槍各自升級、各自裝插件。左邊：▲▼ 調順序（1–4 鍵）、最右邊選帶不帶（最多四把）。', 190, 44);
   ctx.fillStyle = '#ffd24a';
   ctx.font = 'bold 18px monospace';
   ctx.fillText('零件 ' + Math.floor(A.scrap), 800, 46);

@@ -1104,9 +1104,9 @@ function aDrawStatus() {
   }
   if (A.stolen.length) {
     ctx.textAlign = 'center';
-    ctx.font = '14px monospace';
-    ctx.fillStyle = '#ffd24a';
-    ctx.fillText('被搶走：' + A.stolen.map(k => aWbase(k).name).join('、') + '（殺掉竊賊拿回來）', 480, 114);
+    ctx.font = 'bold 16px monospace';
+    ctx.fillStyle = Math.sin(A.t * 8) > 0 ? '#ff5040' : '#ffd24a'; // 一直閃，直到拿回來
+    ctx.fillText('⚠ ' + A.stolen.map(k => aWbase(k).name).join('、') + '被偷走了 — 殺掉竊賊拿回來', 480, 140);
   }
   if (A.buddy) {
     ctx.textAlign = 'left';

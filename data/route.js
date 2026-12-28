@@ -4,7 +4,9 @@
    scale(d)：第 d 排戰鬥節點的強度。 */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.route={
-  rows:7,
+  rows:11,depthMax:7,   // rows＝地圖有幾排（最後一排是 BOSS，所以要打 rows-1 個節點）｜depthMax＝最後一排的難度（中間照比例）｜看得到目前位置之後 sight 排，更遠的是問號
+  sight:2,width:[[2,35],[3,45],[4,20]],branch:[[1,25],[2,50],[3,25]],   // width＝每一排幾個節點 [數量, 權重]｜branch＝每個節點往下一排連幾條 [數量, 權重]
+  bossStage:{conductor:'subway',tanker:'gas'},   // 這些 BOSS 一定在這個場景
   types:{
     defend:{name:'守夜',icon:'守',color:'#7fa8d8',w:30,fromRow:1,desc:'撐過三波。'},
     search:{name:'搜索',icon:'搜',color:'#ffd24a',w:20,fromRow:1,desc:'場上有三個物資箱，邊打邊把它們打開（準心指著按住 E）（每個都有東西）。全部打開、清完怪才能走。'},
@@ -23,11 +25,12 @@ HG_DATA.route={
     timed   :{name:'限時',icon:'時',desc:'固定數量的怪和一個倒數。殺怪、連殺、打破牆上的東西都會加時間；打警報器叫下一批提前進場。時間到就算失敗（沒有獎勵），提早清光有額外的零件。'},
     waves:{},crates:{}},
   bosses:{nest:{name:'蟲巢',desc:'本體躲在飛蟲後面。飛蟲會擋子彈：用麥格農貫穿、散彈或爆炸。'},maw:{name:'巨口',desc:'蓄力重砸可用重擊打斷；咆哮時射牠體內發光的核心。'},tanker:{name:'油罐',desc:'一路走過來，走到就全場爆炸。打掉血會漏油：點火燒牠。'},
-    hive:{name:'巢母',desc:'整個房間都是牠的身體。打觸手和尖刺扣共同血條，逼牠睜眼後集火眼睛。'}},
+conductor:{name:'列車長',desc:'車廂一節一節進站倒出怪，牠在最後一節。牠倒了其他的也跟著倒。'},
+        hive:{name:'巢母',desc:'整個房間都是牠的身體。打觸手和尖刺扣共同血條，逼牠睜眼後集火眼睛。'}},
   /* 波次產生器：cost 每隻怪的成本｜from 第幾排開始出現｜max 單一批的上限｜budget＝[基礎, 每排加多少, 每波加多少] */
   waveGen:{cost:{shambler:1,runner:1.5,crawler:0.6,spitter:2.2,climber:1.6,bloater:2.2,sniper:2.6,wrecker:2.4,thief:2.6,howler:2.4,brute:6},
     from:{shambler:1,runner:1,crawler:2,climber:2,spitter:3,sniper:3,wrecker:3,thief:4,bloater:4,brute:5,howler:3},
-    max:{spitter:2,sniper:2,bloater:3,brute:2,climber:4,crawler:8,howler:1},budget:[9,3,3]},
+    max:{spitter:2,sniper:2,bloater:3,brute:2,climber:4,crawler:8,howler:1},budget:[9,3.4,3]},
   /* 各遭遇的基礎參數 */
   defendDuration:[50,6],        // 秒＝[0]+[1]×排數
   spawn:[[4.0,5.0],0.34],       // 第 1 排的出怪間隔，之後每排各減 [1] 秒

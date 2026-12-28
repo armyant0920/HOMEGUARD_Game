@@ -93,7 +93,7 @@ function shopRects() {
       t: 'gun',
       it,
       name: aWbase(it.k).name,
-      desc: '新武器（最多帶三把）',
+      desc: '新武器（最多帶 ' + AR.carryMax + ' 把）',
       sub: '武器',
       rare: 3,
       price: S.weapon + S.weaponGrow * Math.max(0, A.arsenal.length - 2), // 手上的槍越多，下一把越貴

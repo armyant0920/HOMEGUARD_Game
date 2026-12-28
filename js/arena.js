@@ -106,8 +106,8 @@ function aNewRun(mode, hooks) {
     kills: 0,
     cleared: 0,
     weapon: 'pistol',
-    owned: ['pistol'], // 帶在身上的槍（最多三把）
-    arsenal: ['pistol'], // 擁有的槍（可以超過三把，在改裝畫面選要帶哪些）
+    owned: ['pistol'], // 帶在身上的槍（最多 AR.carryMax 把）
+    arsenal: ['pistol'], // 擁有的槍（可以比帶得了的多，在改裝畫面選要帶哪些）
     ws,
     mod: { mag: 1, reload: 1, dmg: 1, crit: 0, holster: false },
     spots: [], // 這一幀額外的光源 { x, y, r }（模式每幀填，畫完就清掉）
@@ -346,7 +346,7 @@ registerMode({
   lines: [
     '一個隨機的場景、一個倒數。殺怪、連殺、打破牆上的東西都會加時間；打警報器叫下一批提前進場。',
     '殺到一定數量會出菁英和首領。時間到就結算，每個場景各記最高分。',
-    '三把槍都帶著，每殺幾隻掉一份子彈。',
+    '四把槍都帶著，每殺幾隻掉一份子彈。',
   ],
   start: () => arenaStart(),
   best: () => '群戰最高 ' + (META.bestArena || 0) + ' 分',
@@ -354,7 +354,7 @@ registerMode({
 function arenaStart() {
   aNewRun('arena', Object.assign({}, ARENA_HOOKS, { rules: META.heavy === false ? null : AR.heavy }));
   A.arsenal = AR.weaponOrder.filter(k => !AR.weapons[k].extra);
-  A.owned = A.arsenal.slice(0, 3);
+  A.owned = A.arsenal.slice(0, AR.carryMax);
   const pool = Object.keys(AR.stages).filter(id => !AR.stages[id].reserved),
     forced = new URLSearchParams(location.search).get('stage'), // 編輯器的「試玩這個場景」
     stage = AR.stages[forced] ? forced : aPick(pool);
@@ -2928,11 +2928,11 @@ function aApplyPerk(k) {
   TL.ev('perk', { k, wave: A.wave });
   if (P.weapon) {
     if (A.arsenal.indexOf(P.weapon) < 0) A.arsenal.push(P.weapon);
-    if (A.owned.indexOf(P.weapon) < 0 && A.owned.length < 3) {
+    if (A.owned.indexOf(P.weapon) < 0 && A.owned.length < AR.carryMax) {
       A.owned.push(P.weapon);
       aSortOwned();
     }
-    if (A.owned.indexOf(P.weapon) >= 0) A.weapon = P.weapon; // 已經帶滿三把：先放著，到改裝畫面換
+    if (A.owned.indexOf(P.weapon) >= 0) A.weapon = P.weapon; // 已經帶滿了：先放著，到改裝畫面換
   } else if (k === 'heal') A.hearts = Math.min(A.maxHearts, A.hearts + 3);
   else if (k === 'ammo') {
     for (const w of AR.weaponOrder) A.ws[w].reserve = aWbase(w).reserve;
@@ -2968,15 +2968,15 @@ function aLootBack(m, x, y) {
 }
 /* 被搶走的槍還回來（一場遭遇或一夜結束時） */
 function aReturnStolen() {
-  for (const k of A.stolen) if (A.owned.indexOf(k) < 0 && A.owned.length < 3) A.owned.push(k);
+  for (const k of A.stolen) if (A.owned.indexOf(k) < 0 && A.owned.length < AR.carryMax) A.owned.push(k);
   aSortOwned();
   A.stolen = [];
 }
-/* 帶／不帶這把槍（最多三把、至少一把）。回傳有沒有成功 */
+/* 帶／不帶這把槍（最多 AR.carryMax 把、至少一把）。回傳有沒有成功 */
 function aCarryToggle(k) {
   const i = A.owned.indexOf(k);
   if (i >= 0 && A.owned.length > 1) A.owned.splice(i, 1);
-  else if (i < 0 && A.owned.length < 3 && A.arsenal.indexOf(k) >= 0) A.owned.push(k);
+  else if (i < 0 && A.owned.length < AR.carryMax && A.arsenal.indexOf(k) >= 0) A.owned.push(k);
   else return false;
   aSortOwned();
   if (A.owned.indexOf(A.weapon) < 0) A.weapon = A.owned[0];
@@ -3024,13 +3024,13 @@ function aPanel() {
   const R = [];
   let x = 8;
   for (const k of A.owned) {
-    R.push({ t: 'weapon', k, x, y: 484, w: 80, h: 50 });
-    x += 84;
+    R.push({ t: 'weapon', k, x, y: 484, w: 72, h: 50 });
+    x += 76;
   }
   x += 6;
   for (const k of aItems()) {
-    R.push({ t: 'item', k, key: aItemCfg(k).key, n: A[k], x, y: 484, w: 35, h: 50 });
-    x += 38;
+    R.push({ t: 'item', k, key: aItemCfg(k).key, n: A[k], x, y: 484, w: 33, h: 50 });
+    x += 36;
   }
   x += 6;
   for (const c of aHook('panelChips') || []) {

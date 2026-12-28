@@ -35,14 +35,16 @@ function xTimedPool(o) {
   const W = ROUTE.waveGen,
     d = o.score ? o.depth + Math.floor(o.kills / AR.goals.timed.arena.depthPer) : o.depth,
     S = A.stage;
-  return Object.keys(W.cost).filter(
-    k =>
-      d >= W.from[k] &&
-      k !== 'brute' &&
-      k !== 'thief' &&
-      !(k === 'climber' && !aStageHasRole(S, 'win')) &&
-      !(k === 'sniper' && !A.props.some(p => p.P.cover && !p.dead)),
-  );
+  return Object.keys(W.cost)
+    .filter(
+      k =>
+        d >= W.from[k] &&
+        k !== 'brute' &&
+        k !== 'thief' &&
+        !(k === 'climber' && !aStageHasRole(S, 'win')) &&
+        !(k === 'sniper' && !A.props.some(p => p.P.cover && !p.dead)),
+    )
+    .concat(A.enc.special ? [A.enc.special] : []); // 這個地點的特色怪也會出
 }
 function xTimedSpawn(o) {
   const pool = xTimedPool(o),

@@ -807,7 +807,7 @@ function aKill(m, o) {
     m.cover.occ = null;
     m.cover = null;
   }
-  if (m.M.boom) m.boomT = 0.14;
+  if (m.M.boom && !m.safe) m.boomT = 0.14; // safe＝膿包被打破：不會爆炸
   if (m.M.nest) for (const p of A.projs) if (p.kind === 'bug') p.dead = true; // 蟲巢死了，飛蟲跟著掉
   if (m.elite && Math.random() < AR.mods.drop) aGivePart(p.x, p.y - m.M.h * p.s - 18); // 菁英怪掉插件
   const drop = A.rules && A.rules.dropChance && !m.M.part && Math.random() < A.rules.dropChance;
@@ -1000,9 +1000,13 @@ function aHit(m, dmg, o) {
     dmg *= AR.elite.shade.dark;
     if (Math.random() < 0.35) aText(hx, hy - 16, '暗影 — 用光照牠', '#b0a0ff');
   }
-  if (m.M.necro && A.mons.some(x => x.raisedBy === m.id && x.st !== 'dead')) {
-    dmg *= AR.necro.guardMul; // 牠叫起來的還活著：替牠擋掉大部分傷害
-    if (!o.raw && A.t > (m.hintT || 0)) ((m.hintT = A.t + 2.5), aText(hx, hy - 16, '死者護著牠 — 先殺牠叫起來的', '#9cff7a')); // 火之類持續的傷害不提示；最多兩秒半一次
+  if (m.M.necro) {
+    const n = A.mons.filter(x => x.raisedBy === m.id && x.st !== 'dead').length,
+      g = Math.min(AR.necro.guardMax, n * AR.necro.guardPer); // 牠叫起來的每活著一隻，就替牠擋掉一部分
+    dmg *= 1 - g;
+    if (n && !o.raw && A.t > (m.hintT || 0))
+      ((m.hintT = A.t + 2.5),
+        aText(hx, hy - 16, '死者替牠擋掉 ' + Math.round(g * 100) + '%（' + n + ' 隻）— 每殺一隻就少擋一些', '#9cff7a'));
   }
   if (m.elite === 'armored' && !o.crit && !o.raw) {
     dmg *= 0.25;
@@ -1306,7 +1310,9 @@ function aHitTest(m, px, py, pad, pierce) {
     return { crit: true, weak: true };
   const openMaw = m.st === 'windup' || m.st === 'c_wind' || m.st === 'attack' || m.st === 'charge';
   if (m.M.armorHead) {
-    if (openMaw && Math.abs(px - q.x) <= 14 * s + pad && Math.abs(py - (q.y - 44 * s)) <= 12 * s + pad) return { crit: true };
+    if (!openMaw && f.head && Math.hypot(px - (q.x + d * f.head.x * s), py - (q.y + f.head.y * s)) <= f.head.r * s + pad)
+      return { crit: false, plated: true }; // 平常打頭沒用
+    if (openMaw && Math.abs(px - q.x) <= 15 * s + pad && Math.abs(py - (q.y - 30 * s)) <= 10 * s + pad) return { crit: true };
   } else if (
     f.head &&
     m.kind !== 'boss' &&
@@ -1549,6 +1555,7 @@ function aFire(burstShot) {
         aHit(m, aDmgFor(m, ht, w, w.dmg * lerp(w.near[0], w.near[1], k) * PL.frac), {
           w: key,
           crit: ht.crit,
+          plated: ht.plated,
           knock: w.knock * lerp(w.nearKnock[0], w.nearKnock[1], k),
           stun: w.stun,
           zone: ht.zone,
@@ -1593,6 +1600,7 @@ function aFire(burstShot) {
         aHit(m, aDmgFor(m, ht, w, w.dmg), {
           w: key,
           crit: ht.crit,
+          plated: ht.plated,
           zone: ht.zone,
           poiseMul: w.poiseMul,
           knock: w.knock,

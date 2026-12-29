@@ -21,7 +21,9 @@ HG_DATA.arena={
               sig:{name:'爆裂',stat:'blast',step:0.08,text:'爆炸範圍 +8%'}},
     /* 電弧槍：打中一隻，電流跳到旁邊 chain 隻（每跳一次傷害 ×fall；能跳的距離 chainR [橫向, 遠近]）。
        導電的目標（淋濕、結冰、被釘住或夾住、站在酸液或油裡）：多跳 wetChain 隻，而且這條電路上的怪都麻痺 shock 秒 */
-    arc:{name:'電弧槍',special:'arc',dmg:2.4,rate:0.12,mag:40,reload:1.5,reserve:120,knock:0,stun:0.05,crit:1.3,kick:0.12,chain:2,chainR:[0.3,0.2],fall:0.7,wetChain:3,shock:0.6,extra:true,
+    /* 電弧槍：每發的電量是 dmg。只電到一隻：牠全吃。旁邊（chainR 內）有別的怪：最多再跳 chain 隻，總電量變成 dmg×(1+share×多電到的隻數)，大家平分。
+       不分部位（沒有爆頭、不會打斷手腳），也不受盔甲、盾、硬皮、指揮官的減傷。BOSS、油罐、觸手照牠們自己的規則算。淋濕／結冰／被釘住的怪：多跳 wetChain 隻並麻痺 shock 秒 */
+    arc:{name:'電弧槍',special:'arc',dmg:2.6,rate:0.12,mag:40,reload:1.5,reserve:160,knock:0,stun:0.05,crit:1,kick:0.12,chain:3,chainR:[0.6,0.4],share:0.35,wetChain:3,shock:0.6,extra:true,
          sig:{name:'導電',stat:'chain',step:0.5,text:'每兩級多跳 1 隻'}},
   },
   /* 每把槍自己的「特性」升級（sig）：name 名稱｜stat 加強哪一個數值｜step 每級加多少｜text 畫面上的說明。等級上限在 mods.upgrades.sig。
@@ -105,7 +107,7 @@ HG_DATA.arena={
     runner  :{ambush:0.5,name:'衝刺者',hp:5, spd:0.2,  dmg:1,kb:1.3,hw:7, h:54,score:15,scrap:1,leapZ:0.5,zig:0.5,leapWind:0.45,leapTime:0.6},   // leapWind＝起跳前蹲下蓄力的秒數；leapTime＝滯空秒數
     crawler :{name:'爬行者',hp:3, spd:0.27, dmg:0.5,kb:1.4,hw:15,h:16,score:8,scrap:0.5},
     spitter :{name:'吐酸者',hp:9, spd:0.075,dmg:1,kb:1,  hw:9, h:56,score:20,scrap:2,holdZ:0.4,spitEvery:4.2},
-    bloater :{name:'膨脹者',hp:12,spd:0.06, dmg:2,kb:0.6,hw:17,h:50,score:20,scrap:2,boom:{ru:0.34,rz:0.2,dmg:9,propMul:2,acid:6}},   // propMul＝爆炸對工事的傷害倍率｜acid＝炸完留下一灘酸液幾秒
+    bloater :{name:'膨脹者',hp:12,spd:0.06, dmg:2,kb:0.6,hw:17,h:50,score:20,scrap:2,boom:{ru:0.34,rz:0.2,dmg:9,propMul:2,acid:6},pus:{every:[4,6],dur:1.8,z:[0.2,0.8],r:3.5}},   // propMul＝爆炸對工事的傷害倍率｜acid＝炸完留下一灘酸液幾秒｜pus＝背上的膿包每 every 秒鼓起來 dur 秒：這時打中它（半徑 r）直接打死、而且不會爆炸
     brute   :{hard:true,big:true,heavy:true,throwEvery:10,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
     /* 爬牆者：從窗戶爬上牆、沿天花板倒掛著過來，到頭頂才落下。在天花板上被打中會摔下來。ceilSpd＝天花板上的前進速度；dropAt＝爬到多近才落下 */
     climber :{name:'爬牆者',hp:7, spd:0.1,  dmg:0.5,kb:1.2,hw:15,h:16,score:25,scrap:2,ceilSpd:0.21,dropAt:0.74},
@@ -291,9 +293,9 @@ HG_DATA.arena={
   /* 喚屍者（獵殺目標）：站在遠處（holdZ）不靠近。每 every 秒舉手施法 cast 秒，把最多 raise 具屍體叫起來（血量 hpFrac）；
      沒有屍體就叫 summon。施法時打掉牠 breakDmg 的血可以打斷。牠叫起來的只要還有活著的，牠受到的傷害 ×guardMul。每損失 fleeAt 比例的血就逃出去，過 back 秒從門回來。 */
   /* 喚屍者：every 幾秒喚屍一次、cast 舉手多久、raise 一次叫起幾具、hpFrac 叫起來的有幾成血、raisedSpd 叫起來的速度倍率
-     breakFrac＝舉手時要打掉牠多少血（血量上限的比例）才能打斷｜guardMul＝有牠叫起來的還活著時牠受到的傷害倍率
+     breakFrac＝舉手時要打掉牠多少血（血量上限的比例）才能打斷｜guardPer／guardMax＝牠叫起來的每活著一隻替牠擋掉多少傷害／最多擋多少
      bolt＝每幾秒丟一團魂火（可以打下來）｜summon＝沒有屍體可叫時直接叫出來的怪 */
-  necro:{holdZ:0.24,every:4,guardMul:0.15,cast:1.5,raise:3,hpFrac:0.9,raisedSpd:1.25,breakFrac:0.07,bolt:3.5,fleeAt:0.34,maxFlee:2,back:[4,6],summon:{kind:'runner',n:3}},
+  necro:{holdZ:0.24,every:4,guardPer:0.25,guardMax:0.75,cast:1.5,raise:3,hpFrac:0.9,raisedSpd:1.25,breakFrac:0.07,bolt:3.5,fleeAt:0.34,maxFlee:2,back:[4,6],summon:{kind:'runner',n:3}},
   /* 竊賊：走到 holdZ 就停下來盯著你，蓄力 wind 秒後伸出舌頭捲走一把你沒拿在手上的槍（蓄力時打掉牠 breakDmg 的血可以打斷，retry 秒後再來）。
      得手之後不再攻擊，只會躲：守家時逃到別的方向（優先挑沒開燈的）；其他模式縮到場外 away 秒再回來躲在遠處。
      每被打掉 fleeAt 比例的血就再逃一次。殺掉牠槍就掉回來；一場（一夜）結束時還沒殺掉，牠會丟下槍逃走。同時最多一隻。 */
@@ -412,7 +414,7 @@ HG_DATA.arena={
     magnum :{name:'麥格農',desc:'高傷害、貫穿排成一線的所有怪。',weapon:'magnum'},
     nailgun:{name:'釘槍',desc:'傷害低，但把打中的怪釘在原地。',weapon:'nailgun'},
     launcher:{name:'榴彈槍',desc:'瞄準地板的落點，越遠炸得越大。拿著它用投擲物會從發射器打出去、範圍更大。',weapon:'launcher'},
-    arc:{name:'電弧槍',desc:'電流會跳到旁邊的怪；淋濕、結冰、被釘住的怪會導電，跳更多隻並麻痺。',weapon:'arc'},
+    arc:{name:'電弧槍',desc:'不用瞄部位：打到哪裡傷害都一樣，而且無視盔甲、盾牌和硬皮。旁邊有怪就分電過去，沒有就單體全吃。',weapon:'arc'},
     heal   :{name:'急救包',desc:'回復 3 心。'},
     ammo   :{name:'彈藥箱',desc:'所有武器備彈回滿。'},
     mag    :{name:'擴充彈匣',desc:'所有武器彈匣 +25%。'},

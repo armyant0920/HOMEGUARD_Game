@@ -52,37 +52,43 @@ const X_GUN = {
       aText(px, py - 20, '電到 ' + bugs.length + ' 隻飛蟲', '#9ad8ff', true);
     }
     if (!first) return bugs.length > 0;
-    const seen = [first],
-      pts = [{ x: 300, y: 236 }],
-      wet = xConducts(first),
-      jumps = Math.floor(w.chain) + (wet ? w.wetChain : 0);
-    let cur = first,
-      dmg = w.dmg;
-    for (let n = 0; n <= jumps && cur; n++) {
-      const q = aPos(cur),
-        ht = n ? { crit: false } : aHitTest(cur, px, py, 3, true);
-      pts.push({ x: q.x, y: q.y - cur.M.h * q.s * 0.55 });
-      aHit(cur, aDmgFor(cur, ht, w, dmg), {
-        w: 'arc',
-        crit: ht.crit,
-        zone: ht.zone,
-        stun: wet ? w.shock : w.stun,
-        hx: n ? undefined : px,
-        hy: n ? undefined : py,
-      });
-      if (wet && cur.st !== 'dead' && !cur.M.big && !cur.M.part)
-        ((cur.st = 'hurt'), (cur.hf = 0), (cur.t = Math.max(cur.t || 0, w.shock))); // 麻痺
-      dmg *= w.fall;
+    // 先找出這一發會電到誰：第一隻，再往旁邊最近的跳
+    const wet = xConducts(first),
+      jumps = Math.floor(w.chain) + (wet ? w.wetChain : 0),
+      seen = [first];
+    for (let cur = first; seen.length <= jumps; ) {
       const from = cur;
       cur = aAlive()
         .filter(
           m => seen.indexOf(m) < 0 && !m.away && m.st !== 'ceil' && m.st !== 'enter' && xNear(m, from, w.chainR[0], w.chainR[1]),
         )
         .sort((a, b) => Math.abs(a.u - from.u) + Math.abs(a.z - from.z) - (Math.abs(b.u - from.u) + Math.abs(b.z - from.z)))[0];
-      if (cur) seen.push(cur);
+      if (!cur) break;
+      seen.push(cur);
     }
+    // 電量：只有一隻就全吃；有分出去的話總量多一些，大家平分
+    const each = (w.dmg * (1 + w.share * (seen.length - 1))) / seen.length,
+      pts = [{ x: 300, y: 236 }];
+    seen.forEach((m, n) => {
+      const q = aPos(m),
+        own = m.kind === 'boss' || m.M.tanker || m.M.part, // 這些照牠們自己的規則算（弱點、閥門）
+        ht = own && !n ? aHitTest(m, px, py, 3, true) : { crit: false },
+        dmg = own ? aDmgFor(m, ht, w, each) : each,
+        hp0 = m.hp;
+      pts.push({ x: q.x, y: q.y - m.M.h * q.s * 0.55 });
+      aHit(m, dmg, {
+        w: 'arc',
+        crit: ht.crit,
+        raw: !own, // 不分部位、無視盔甲和盾
+        stun: wet ? w.shock : w.stun,
+        hx: own && !n ? px : undefined,
+        hy: own && !n ? py : undefined,
+      });
+      if (hp0 - m.hp > 0.05) aText(q.x + rand(-4, 4), q.y - m.M.h * q.s - 6, (hp0 - m.hp).toFixed(1), '#9ad8ff');
+      if (wet && m.st !== 'dead' && !m.M.big && !m.M.part) ((m.st = 'hurt'), (m.hf = 0), (m.t = Math.max(m.t || 0, w.shock))); // 麻痺
+    });
     (A.arcs = A.arcs || []).push({ pts, t0: A.t, wet });
-    if (wet && seen.length > 1) aText(pts[1].x, pts[1].y - 30, '導電 ×' + seen.length, '#9ad8ff', true);
+    if (seen.length > 1) aText(pts[1].x, pts[1].y - 30, (wet ? '導電 ×' : '連鎖 ×') + seen.length, '#9ad8ff', wet);
     return true;
   },
 };
@@ -108,10 +114,10 @@ function xGunItem(k) {
 }
 /* 畫：電弧的閃電；拿著發射器時地上的落點圈 */
 function xGunDraw() {
-  A.arcs = (A.arcs || []).filter(a => A.t - a.t0 < 0.14);
+  A.arcs = (A.arcs || []).filter(a => A.t - a.t0 < 0.2);
   for (const a of A.arcs) {
     ax.strokeStyle = a.wet ? '#e8f8ff' : '#9ad8ff';
-    ax.lineWidth = a.wet ? 2 : 1;
+    ax.lineWidth = a.wet ? 3 : 2;
     ax.beginPath();
     a.pts.forEach((p, i) => {
       if (!i) return ax.moveTo(p.x, p.y);
@@ -120,6 +126,16 @@ function xGunDraw() {
         ax.lineTo(lerp(q.x, p.x, k / 4) + (k < 4 ? rand(-6, 6) : 0), lerp(q.y, p.y, k / 4) + (k < 4 ? rand(-6, 6) : 0)); // 鋸齒狀
     });
     ax.stroke();
+    for (const p of a.pts.slice(1)) {
+      // 每個被電到的身上一團電光，看得出電到誰
+      const r = 5 + (A.t - a.t0) * 40;
+      ax.strokeStyle = 'rgba(200,236,255,' + (1 - (A.t - a.t0) / 0.2).toFixed(2) + ')';
+      ax.lineWidth = 1;
+      ax.beginPath();
+      ax.arc(p.x, p.y, r, 0, 6.28);
+      ax.stroke();
+      ar(ax, p.x - 2, p.y - 2, 4, 4, '#ffffff');
+    }
   }
   const w = A.phase === 'wave' && A.weapon && AR.weapons[A.weapon].special === 'launcher' && aWdef();
   if (!w || w.special !== 'launcher' || aMouse().y * 2 > PANEL_Y) return;

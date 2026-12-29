@@ -93,6 +93,19 @@ function xHitMul(m, o) {
   }
   if (m.M.tanker) return xTankerHit(m, o);
   if (m.rolling && !o.raw) return m.M.roll.block; // 滾動中的油人：很難打傷
+  if (o.plated && A.t > (m.plateT || 0)) {
+    m.plateT = A.t + 1.6; // 巨怪：平常打頭沒用，提醒要等牠張嘴
+    aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, '頭打不穿 — 等牠蓄力時打肚子上的嘴', '#ffd24a');
+    sfx.clang();
+  }
+  if (m.M.pus && m.pus > 0 && o.hx !== undefined) {
+    const v = xPus(m);
+    if (Math.hypot(o.hx - v.x, o.hy - v.y) <= v.r + 2) {
+      m.safe = true; // 膿包破了：直接死，而且不會爆炸
+      aText(v.x, v.y - 14, '膿包破了 — 沒有爆炸', '#7fe0c0', true);
+      return 99;
+    }
+  }
   if (xTv(m, 'armor') && !o.raw && (o.crit || o.zone === 'head' || o.zone === 'arm' || o.zone === 'leg')) {
     if (Math.random() < 0.35) aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, '盔甲 — 打身體', '#9aa4b4');
     sfx.clang();
@@ -167,6 +180,7 @@ function xPre(m, dt) {
   if (m.M.sol) xSoldier(m, dt);
   if (m.M.riot) xRiot(m, dt);
   if (m.M.howl) xHowler(m, dt);
+  if (m.M.pus) xBloat(m, dt);
   if (m.M.oil && xTv(m, 'roll')) xRoll(m, dt);
   if (m.M.oil && m.st !== 'dead') {
     const O = m.M.oil,
@@ -250,6 +264,24 @@ function xRiot(m, dt) {
   xPrepStart(m, 'bang', R.bangWind, '要丟閃光彈了 — 打斷牠，或把它打下來');
 }
 /* 嚎叫者：停在遠處，嚎叫讓附近的怪變快、出手變密 */
+/* 膨脹者背上的膿包：畫面上的位置與大小 */
+function xPus(m) {
+  const q = aPos(m),
+    s = q.s;
+  return { x: q.x + (q.flip ? -1 : 1) * m.M.hw * s * 0.8, y: q.y - m.M.h * s * 0.66, r: Math.max(4, m.M.pus.r * s) };
+}
+/* 膨脹者：每隔幾秒膿包鼓起來一下，這時打中它可以安全地打死牠（不爆炸）；用別的方式打死牠照樣會炸 */
+function xBloat(m, dt) {
+  const P = m.M.pus;
+  if (m.st === 'dead' || m.st === 'enter') return;
+  if (m.pus > 0) return void (m.pus -= dt);
+  m.pusT = (m.pusT === undefined ? rand(1.5, 3) : m.pusT) - dt;
+  if (m.pusT <= 0 && m.z >= P.z[0] && m.z <= P.z[1]) {
+    m.pus = P.dur;
+    m.pusT = rand(P.every[0], P.every[1]);
+    if (!A.pusSaid) ((A.pusSaid = true), aText(xPus(m).x, xPus(m).y - 16, '膿包鼓起來了 — 打它就不會爆炸', '#d8e060', true));
+  }
+}
 function xHowler(m, dt) {
   const H = m.M.howl;
   if (
@@ -1161,6 +1193,41 @@ function xDrawTop() {
             w = 3 + k * 20;
           ar(ax, fx - w / 2, fy - w / 2, w, w, i % 3 ? 'rgba(255,106,30,0.75)' : 'rgba(255,216,90,0.8)');
         }
+    }
+    if (m.M.pus && m.st !== 'dead') {
+      // 膨脹者背上的膿包：平常暗暗一小顆，鼓起來時變大發亮、外面一圈提示
+      const v = xPus(m),
+        on = m.pus > 0,
+        r = v.r * (on ? 1 + Math.sin(A.t * 14) * 0.15 : 0.55);
+      ax.fillStyle = on ? '#e8f060' : '#6a7030';
+      ax.beginPath();
+      ax.arc(v.x, v.y, r, 0, 6.28);
+      ax.fill();
+      if (on) {
+        ar(ax, v.x - 1, v.y - 1, 2, 2, '#ffffff');
+        ax.strokeStyle = 'rgba(232,240,96,' + (0.5 + Math.sin(A.t * 10) * 0.4).toFixed(2) + ')';
+        ax.lineWidth = 1;
+        ax.beginPath();
+        ax.arc(v.x, v.y, v.r + 4, 0, 6.28);
+        ax.stroke();
+      }
+    }
+    if (m.M.armorHead && (m.st === 'windup' || m.st === 'c_wind')) {
+      // 巨怪蓄力：肚子上的嘴張開，這是牠唯一的弱點——打中就破招
+      const my = q.y - 30 * s,
+        k = (A.t * 3) % 1;
+      ax.strokeStyle = 'rgba(255,210,74,' + (1 - k * 0.6).toFixed(2) + ')';
+      ax.lineWidth = 2;
+      ax.beginPath();
+      ax.arc(q.x, my, 14 * s + (1 - k) * 6, 0, 6.28);
+      ax.stroke();
+      if (s > 0.5) {
+        ax.fillStyle = '#ffd24a';
+        ax.font = '8px monospace';
+        ax.textAlign = 'center';
+        ax.fillText('打嘴破招', q.x, my - 16 * s - 4);
+        ax.textAlign = 'left';
+      }
     }
     if (m.M.tiers && xTier(m) && m.tier > 1)
       for (let i = 0; i < m.tier; i++)

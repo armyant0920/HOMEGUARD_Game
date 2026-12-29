@@ -98,7 +98,8 @@ hiveX:{hp:650,easyHp:0.6,
      可以隨時按 T 撤退：帶走已經打開的箱子，其他都沒有。全部打開並清完：零件 +full，加上這個地點的 gun（已經有了就改給 parts 個插件），地點升一級
      傷和用掉的子彈都會帶進當晚。 */
   trips:{perDay:1,offer:2,minHp:2,depth:[1,0.5,1],full:8,parts:2,
-    places:{gas:{stage:'gas',gun:'launcher'},store:{stage:'store',gun:'arc'},warehouse:{stage:'warehouse',gun:'nailgun'},basement:{stage:'basement',gun:null}}},
+    places:{gas:{stage:'gas',gun:'launcher',dev:'sprinkler'},store:{stage:'store',gun:'arc',dev:'alarm'},warehouse:{stage:'warehouse',gun:'nailgun'},basement:{stage:'basement',gun:null,dev:'steam'}},
+    devAt:[[-0.34,0.06],[0.34,0.06],[0,0.06]]},   // dev＝第一次清完那個地點帶回家的機關（自己選裝在哪個方向）｜devAt＝裝在房間裡的位置（同一個方向的第 1、2、3 個）
   day:{apBase:2,rest:2,turretFix:5,fence:8,sandbag:6,locker:8,scavenge:{again:0.65,scrap:[5,9],hurt:0.3,minHp:1.5,   // hurt＝回程被咬的機率（-1 心）｜minHp＝血少於這個不能出門
     weapon:0.35},upgrade:[8,20,48],turret:[14,30,60],generator:[12,32],barrels:2,perk:8,perkGrow:1.45,nailUp:[7,10],lootUp:[7,10]},
 };

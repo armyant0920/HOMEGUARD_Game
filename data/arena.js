@@ -53,7 +53,12 @@ HG_DATA.arena={
   acid:{dps:1.6,nearZ:0.7,hurtEvery:1.4,hurt:0.5},
   hurtGrace:0.7,   // 被打到之後有幾秒不會再受傷
   scaling:{waveHp:0.1},
-  heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3},
+  /* 受傷來源顯示的名字（沒列的用怪物自己的名字） */
+  hurtNames:{heavy:'蓄力重擊',smoke:'濃煙',acid:'地上的酸液',grenade:'爆炸',barrel:'油桶的爆炸',molotov:'自己的火',gas:'瓦斯爆炸',back:'背後的怪',flame:'油罐的噴火',ember:'油罐甩的火',burn:'身上的油燒起來',spore:'孢子雲',bug:'飛蟲',swarm:'蟲群衝撞',spike:'尖刺',tentacle:'觸手',eye:'牆上的眼睛',boss:'巨口',grabber:'被抓住',web:'蛛網',rock:'丟過來的石頭',soul:'靈魂彈',fire:'火'},
+  /* 蓄力重擊：weak＝蓄力時要害被打掉這個比例以上（但沒破招），重擊的傷害減半 */
+  heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3,weak:0.5},
+  /* 不疊加規則：玩家被剝奪操作時（黏住、被抓、手麻、閃白、孢子霧）怪不會開始新的蓄力；有怪在蓄力時，新來的剝奪效果只剩 softMul 倍的時間 */
+  fair:{softMul:0.3},
   /* 飛過來可以打下來的東西。dur＝飛行秒數｜r＝判定半徑｜size＝飛到臉上時至少多大｜grow＝至少放大幾倍｜spread＝落點左右偏多少（畫面像素）
      acid 吐酸者的酸液｜spike 掩體射手的骨刺｜rock 巨口與巨怪丟的石塊（要打 hp 下） */
   /* web 蛛網：爬牆者在天花板上吐的。黏到你 webTime 秒內不能換方向（守家）、不能換槍（其他模式）；可以打下來 */
@@ -158,7 +163,7 @@ HG_DATA.arena={
                  prelit＝過了第幾個階段之後，護衛的油人一進場就是著火的 */
               tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.05,valveDmg:0.2,trail:0.045,
                       burn:4,dps:0.022,hurry:1.35,wetWind:0.6,farZ:0.2,nearZ:0.42,rush:4,toss:{first:1.5,gap:2.2,rest:1.2},oiled:{t:9,dmg:2,fireZ:0.5},
-                      flame:{wind:2.2,need:0.03,dur:2,every:1,dmg:1,stagger:3},prelit:1}},
+                      flame:{wind:2.2,need:0.03,dur:2,cut:0.7,every:1,dmg:1,stagger:3},prelit:1}},
     necro   :{hard:true,phased:true,ai:'necro',name:'喚屍者',hp:120,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
     nest    :{hard:true,big:true,phased:true,ai:'nest',bossWave:'nestWave',name:'蟲巢',  hp:690,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
     boss    :{hard:true,big:true,phased:true,ai:'maw',name:'巨口',  hp:345,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:2.2},
@@ -188,8 +193,8 @@ HG_DATA.arena={
        wardrobe 衣櫃：裡面躲著一隻怪，amb 秒之間隨機一個時間自己衝出來；先把衣櫃打爛，牠會摔出來暈 stun 秒，還會掉一樣東西 */
     stove:{hp:5,hw:13,h:24,gas:{t:3,dmg:24}},
     hearth:{hp:99999,hw:17,h:30,dev:{kind:'ember',name:'壁爐',cd:16,fire:5,dz:0.14}},
-    sprinkler:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水總閥',cd:20,wet:8,slow:0.3,freeze:1.7,zone:9,wetT:4}},
-    sprinklerZ:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水口',cd:14,wet:8,slow:0.3,freeze:1.7,zone:0.36,wetT:6}},   // zone＝只澆左右這麼寬的一區（加油站分左、中、右三個）；wetT＝那一區濕幾秒（期間點不著火）
+    sprinkler:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水總閥',uses:3,cd:20,wet:8,slow:0.3,freeze:1.7,zone:9,wetT:4}},
+    sprinklerZ:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水口',uses:2,cd:14,wet:8,slow:0.3,freeze:1.7,zone:0.36,wetT:6}},   // zone＝只澆左右這麼寬的一區（加油站分左、中、右三個）；wetT＝那一區濕幾秒（期間點不著火）
     steam:{hp:99999,hw:9,h:26,dev:{kind:'steam',name:'蒸氣閥',cd:15,ru:0.42,dmg:7,push:0.9,stun:1.2}},
     power:{hp:99999,hw:9,h:34,dev:{kind:'power',name:'配電箱',cd:25,light:5,dark:6,push:0.5}},
     alarm:{hp:99999,hw:6,h:40,dev:{kind:'alarm',name:'警報器',cd:20,t:6}},
@@ -295,7 +300,7 @@ HG_DATA.arena={
   /* 喚屍者：every 幾秒喚屍一次、cast 舉手多久、raise 一次叫起幾具、hpFrac 叫起來的有幾成血、raisedSpd 叫起來的速度倍率
      breakFrac＝舉手時要打掉牠多少血（血量上限的比例）才能打斷｜guardPer／guardMax＝牠叫起來的每活著一隻替牠擋掉多少傷害／最多擋多少
      bolt＝每幾秒丟一團魂火（可以打下來）｜summon＝沒有屍體可叫時直接叫出來的怪 */
-  necro:{holdZ:0.24,every:4,guardPer:0.25,guardMax:0.75,cast:1.5,raise:3,hpFrac:0.9,raisedSpd:1.25,breakFrac:0.07,bolt:3.5,fleeAt:0.34,maxFlee:2,back:[4,6],summon:{kind:'runner',n:3}},
+  necro:{holdZ:0.24,every:4,guardPer:0.25,guardMax:0.75,cast:1.5,raise:3,hpFrac:0.9,raisedSpd:1.25,breakFrac:0.07,bolt:3.5,fleeAt:0.34,maxFlee:2,back:[4,6],summon:{kind:'runner',n:2,cost:0.06}},
   /* 竊賊：走到 holdZ 就停下來盯著你，蓄力 wind 秒後伸出舌頭捲走一把你沒拿在手上的槍（蓄力時打掉牠 breakDmg 的血可以打斷，retry 秒後再來）。
      得手之後不再攻擊，只會躲：守家時逃到別的方向（優先挑沒開燈的）；其他模式縮到場外 away 秒再回來躲在遠處。
      每被打掉 fleeAt 比例的血就再逃一次。殺掉牠槍就掉回來；一場（一夜）結束時還沒殺掉，牠會丟下槍逃走。同時最多一隻。 */

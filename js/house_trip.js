@@ -17,7 +17,8 @@ function hTripRoll() {
 function hTripPrize(id) {
   const T = AR_H.trips,
     g = T.places[id].gun;
-  return g && A.arsenal.indexOf(g) < 0 ? aWbase(g).name : '插件 ×' + T.parts;
+  const dv = T.places[id].dev && !(HS.devGot || {})[id] ? '、' + AR.props[T.places[id].dev].dev.name + '（裝在家裡）' : '';
+  return (g && A.arsenal.indexOf(g) < 0 ? aWbase(g).name : '插件 ×' + T.parts) + dv;
 }
 /* 選地點的對話框 */
 function hTripInfo() {
@@ -107,7 +108,16 @@ function hTripEnd(full) {
     if (P.gun && A.arsenal.indexOf(P.gun) < 0) aApplyPerk(P.gun);
     else for (let i = 0; i < T.parts; i++) aGivePart();
     HS.tripLv[id] = (HS.tripLv[id] || 0) + 1;
-    msg = name + '清空了：零件 +' + T.full + '、' + prize + '。下次去那裡會更危險。';
+    HS.devGot = HS.devGot || {};
+    if (P.dev && !HS.devGot[id]) ((HS.devGot[id] = true), (HS.devPick = P.dev)); // 第一次清完：把那裡的機關拆回家，回到白天選裝在哪
+    msg =
+      name +
+      '清空了：零件 +' +
+      T.full +
+      '、' +
+      prize +
+      (HS.devPick ? '，還拆了一個' + AR.props[HS.devPick].dev.name + '回來' : '') +
+      '。下次去那裡會更危險。';
     sfx.win();
   } else {
     msg = '從' + name + '撤退了，帶回 ' + found + ' 箱的東西。沒有拿到稀有獎勵。';
@@ -126,4 +136,32 @@ function hTripEnd(full) {
   A.bannerT = 0;
   state = 'hday';
   hLog(msg);
+}
+/* 把帶回來的機關裝在哪個方向 */
+function hDevInfo() {
+  const D = AR.props[HS.devPick].dev;
+  return {
+    title: '帶回來的' + D.name + '要裝在哪裡？',
+    text: '晚上開槍打它就啟動，冷卻後可以再用。裝了就不能搬。',
+    opts: HS.rooms.map(r => ({
+      label: r.name,
+      sub: (r.devs || []).length ? '這裡已經有：' + r.devs.map(k => AR.props[k].dev.name).join('、') : '',
+      act: () => ((r.devs = r.devs || []).push(HS.devPick), hLog(D.name + '裝在' + r.name.split(' · ')[1] + '了。')),
+    })),
+  };
+}
+{
+  const day = SCREENS.hday;
+  SCREENS.hday = {
+    draw: () => (day.draw(), HS.devPick && modalDraw(hDevInfo())),
+    click(x, y) {
+      if (!HS.devPick) return day.click(x, y);
+      const o = modalClick(hDevInfo(), x, y);
+      if (!o) return;
+      o.act();
+      HS.devPick = null;
+      sfx.build();
+    },
+    music: day.music,
+  };
 }

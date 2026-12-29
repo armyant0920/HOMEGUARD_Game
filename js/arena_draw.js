@@ -983,9 +983,22 @@ function aDrawProjs() {
     }
   }
 }
+/* 受傷來源的名字 */
+const aHurtName = by =>
+  AR.hurtNames[by] || (AR.monsters[by] && AR.monsters[by].name) || (AR.projectiles[by] && AR.projectiles[by].name) || '不明';
 /* 全螢幕的效果：受傷紅框、酸液 */
 function aDrawOverlay() {
   // 全螢幕：受傷紅框、酸液
+  const hl = A.hurtLog && A.hurtLog[A.hurtLog.length - 1];
+  if (hl && A.t - hl.t < 2.2 && A.phase === 'wave') {
+    // 剛剛是什麼打到你（心的下面）
+    ax.font = '8px monospace';
+    ax.textAlign = 'left';
+    ax.fillStyle = '#0b0a10';
+    ax.fillText('▼ ' + aHurtName(hl.by) + ' −' + hl.n, 9, 39);
+    ax.fillStyle = A.t - hl.t < 0.3 ? '#ffffff' : '#ff6a5a';
+    ax.fillText('▼ ' + aHurtName(hl.by) + ' −' + hl.n, 8, 38);
+  }
   if (A.hurtFlash > 0) {
     const a = A.hurtFlash * 0.6;
     for (let i = 0; i < 10; i++) {
@@ -1475,11 +1488,25 @@ function aDrawEndScreen() {
     );
     ctx.fillStyle = '#ffd24a';
     ctx.fillText(A.ui.best ? A.ui.best() : '', 480, 254);
+    if (!win && A.hurtLog && A.hurtLog.length) {
+      // 死因：最後幾次是被什麼打的
+      ctx.font = '14px monospace';
+      ctx.fillStyle = '#ff9a8a';
+      ctx.fillText(
+        '最後幾次受傷：' +
+          A.hurtLog
+            .slice(-4)
+            .map(h => aHurtName(h.by) + ' −' + h.n)
+            .join('　→　'),
+        480,
+        278,
+      );
+    }
     const S = TL.log ? TL.summary() : null;
     if (S) {
       ctx.font = '14px monospace';
       ctx.fillStyle = '#cde';
-      let y = 292;
+      let y = 304;
       for (const k of AR.weaponOrder) {
         const w = S.weapons[k];
         if (!w || !w.shots) continue;

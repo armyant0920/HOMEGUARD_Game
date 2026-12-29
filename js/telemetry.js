@@ -14,7 +14,7 @@ const TL = {
     this.log = {
       format: 'homeguard-playlog',
       version: 1,
-      build: 'v87',
+      build: 'v88',
       mode,
       meta: Object.assign({ hard: META.heavy !== false }, meta), // hard＝一般難度（false＝簡單）
       started: new Date().toISOString(),
@@ -23,6 +23,7 @@ const TL = {
     };
     this.t = 0;
     this.snapT = 0;
+    this.dmgBy = {};
     this.ev('start', { mode });
   },
   tick(dt, snapFn) {
@@ -42,6 +43,10 @@ const TL = {
     if (!this.log || this.log.events.length > 60000) return;
     const e = d ? Object.assign({ t: +this.t.toFixed(2), e: type }, d) : { t: +this.t.toFixed(2), e: type };
     this.log.events.push(e);
+  },
+  /* 每把槍造成的傷害（只累計，不記成事件）。開槍數會高估手槍，傷害佔比比較準 */
+  dmg(w, n) {
+    if (this.log) this.dmgBy[w] = (this.dmgBy[w] || 0) + n;
   },
   mark(note) {
     this.ev('mark', { note: note || '' });
@@ -70,6 +75,8 @@ const TL = {
       w.critRate = w.hits ? +(w.crits / w.hits).toFixed(2) : 0;
     }
     for (const s of L.snaps) if (s.n > S.maxOnScreen) S.maxOnScreen = s.n;
+    S.dmgBy = {};
+    for (const k in this.dmgBy || {}) S.dmgBy[k] = Math.round(this.dmgBy[k]); // 每把槍的總傷害
     return S;
   },
   download() {

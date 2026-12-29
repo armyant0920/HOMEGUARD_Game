@@ -153,6 +153,52 @@ function mapChoices() {
   return M.opts;
 }
 /* 依深度 d（第幾排）產生這個節點的波次。每種怪有成本，深度越後預算越高、能出的怪種越多 */
+/* 一般難度的波次：用編隊（ROUTE.forms）把預算花掉。同一個編隊的怪走同一條線或並排，數量不打折 */
+function genForms(d, n, pool, stageId) {
+  const W = ROUTE.waveGen,
+    F = ROUTE.forms,
+    S = AR.stages[stageId],
+    ids = Object.keys(F).filter(k => F[k].parts && d >= F[k].from),
+    waves = [];
+  for (let w = 0; w < n; w++) {
+    let budget = (W.budget[0] + W.budget[1] * d + w * W.budget[2]) * A.rules.countMul * F.budgetMul,
+      t = 1;
+    const ev = [];
+    while (budget > 1) {
+      const id = pickWeighted(ids, k => F[k].w),
+        tu = rand(-0.55, 0.55); // 這個編隊走的線
+      for (const p of F[id].parts) {
+        const ks = p.k.filter(k => pool.indexOf(k) >= 0 || k === 'shambler'),
+          at =
+            p.at === 'vent' && !aStageHasRole(S, 'vent')
+              ? 'door'
+              : p.at.indexOf('win') === 0 && !aStageHasRole(S, 'win')
+                ? 'door'
+                : p.at;
+        if (!ks.length) continue;
+        ev.push({
+          t: t + (p.dt || 0),
+          at,
+          k: aPick(ks),
+          n: p.n,
+          gap: p.gap || 0,
+          exact: true,
+          tu: p.same || p.spread ? tu : undefined,
+          spread: p.spread,
+          form: id,
+        });
+      }
+      budget -= F[id].cost;
+      t += rand(F.gap[0], F.gap[1]);
+    }
+    waves.push({
+      name: '第 ' + (w + 1) + '/' + n + ' 波',
+      events: ev,
+      fx: w === n - 1 && Math.random() < 0.25 ? 'shatter' : null,
+    });
+  }
+  return waves;
+}
 function genWaves(d, type, stageId) {
   const S = AR.stages[stageId],
     W = ROUTE.waveGen,
@@ -164,6 +210,7 @@ function genWaves(d, type, stageId) {
       !(k === 'climber' && !aStageHasRole(S, 'win')) &&
       !(k === 'sniper' && !(S.props || []).some(p => AR.props[p[0]].cover)),
   );
+  if (A.rules && A.rules.countMul < 1) return genForms(d, n, pool, stageId); // 一般難度：怪少，改成一組一組有形狀地來
   for (let w = 0; w < n; w++) {
     let budget = W.budget[0] + W.budget[1] * d + w * W.budget[2];
     const ev = [];

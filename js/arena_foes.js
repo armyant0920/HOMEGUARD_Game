@@ -481,11 +481,12 @@ function aNecro(m, dt) {
       const near = A.corpses.slice().sort((x, y) => Math.abs(x.u - m.u) + x.z - (Math.abs(y.u - m.u) + y.z));
       let n = 0;
       for (const c of near.slice(0, N.raise)) if (aRevive(c, N.hpFrac, n++ ? '' : '屍體站起來了', m.id)) sfxAtA(m, 'alert');
-      if (!n)
-        for (let i = 0; i < N.summon.n; i++) {
-          const s = aSpawn(N.summon.kind, 'door'); // 沒有屍體可以叫：直接叫幾隻小的出來
-          s.raisedBy = m.id;
-        }
+      if (!n) {
+        // 沒有屍體可以叫（你把屍體燒掉了）：牠只能扯自己的肉下來做，叫得少、而且自己扣血
+        for (let i = 0; i < N.summon.n; i++) aSpawn(N.summon.kind, 'door').raisedBy = m.id;
+        m.hp = Math.max(1, m.hp - m.maxHp * N.summon.cost);
+        aText(q.x, q.y - m.M.h * q.s - 12, '沒有屍體 — 牠扯下自己的肉', '#9cff7a', true);
+      }
       m.st = 'walk';
       m.castT = N.every;
     }

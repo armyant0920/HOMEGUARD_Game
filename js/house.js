@@ -222,6 +222,7 @@ const hAlive = () => HS.team.filter(c => !c.dead).length;
 function hMkStore(room, preview) {
   const store = aRoomNew(room.stage);
   for (const f of AR_H.rooms[room.i].fixtures || []) store.props.push(aMkProp(f[0], f[1], f[2])); // 這個方向每晚都有的東西
+  (room.devs || []).forEach((k, i) => store.props.push(aMkProp(k, AR_H.trips.devAt[i % 3][0], AR_H.trips.devAt[i % 3][1]))); // 從外面帶回來裝的機關
   // 你擺的工事：沙包、躲藏櫃、油桶（油桶只用一晚）、砲塔
   for (const f of room.forts) {
     const p = aMkProp(f.k, f.u, f.z);

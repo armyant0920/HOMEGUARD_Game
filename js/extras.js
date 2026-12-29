@@ -216,7 +216,14 @@ function xPrep(m, dt, done) {
   }
   return true;
 }
+/* 不疊加規則：玩家現在是不是被剝奪操作（黏住、被抓、手麻、閃白、孢子霧） */
+const xDeprived = () => !!(A.rootT > 0 || A.grab || A.stunT > 0 || A.blindT > 0 || A.sporeT > 0);
+/* 有沒有怪正在蓄力、要你在時限內回應 */
+const xChecking = () => A.mons.some(m => m.st !== 'dead' && (m.hv || m.prep || m.lance || (m.M.tanker && m.st === 'windup')));
+/* 有怪在蓄力時，新來的剝奪效果只剩一小段 */
+const xSoft = () => (xChecking() ? AR.fair.softMul : 1);
 function xPrepStart(m, k, wind, text) {
+  if (xDeprived()) return void (m.prepT = 1); // 你現在沒辦法回應：晚一點再來
   const q = aPos(m);
   m.prep = { k, t: wind, t0: wind };
   aText(q.x, q.y - m.M.h * q.s - 14, text, '#ffd24a', true);
@@ -360,7 +367,7 @@ function xNest(m, dt) {
     }
   // 孢子雲
   m.sporeT = (m.sporeT === undefined ? N.spore.first : m.sporeT) - dt;
-  if (m.sporeT <= 0 && !m.lance) {
+  if (m.sporeT <= 0 && !m.lance && !xChecking()) {
     m.sporeT = N.spore.every;
     aLaunch(m, 'spore');
     say('孢子雲 — 打散它', '#b8e890');
@@ -386,6 +393,7 @@ function xNest(m, dt) {
   }
   m.lanceT = (m.lanceT === undefined ? N.lance.first : m.lanceT) - dt;
   if (m.lanceT <= 0 && orb.length >= N.lance.need && !(m.scatterT > 0)) {
+    if (xDeprived()) return void (m.lanceT = 1.5);
     m.lance = { t: N.lance.wind, n0: orb.length };
     say('蟲群集結 — 把牠們打散！', '#ff8070');
     sfxAtA(m, 'alert');
@@ -429,7 +437,9 @@ function xTanker(m, dt) {
     } else if (m.t <= 0) {
       m.st = 'attack';
       m.goal = 'far'; // 噴完就退回去（中途被打到硬直也一樣）
-      m.t = T.flame.dur;
+      const got = clamp((m.flGot || 0) / (m.maxHp * T.flame.need), 0, 1);
+      m.t = T.flame.dur * (1 - T.flame.cut * got); // 沒打斷但有打中噴嘴：噴的時間變短
+      if (got > 0.25) say('噴火被你打短了', '#7fe0c0');
       m.tick = T.flame.every * 0.4;
       sfx.boom();
     }
@@ -458,6 +468,7 @@ function xTanker(m, dt) {
     return;
   }
   if (m.goal === 'near') {
+    if (xDeprived()) return; // 你現在沒辦法回應：先不噴
     m.st = 'windup';
     m.t = T.flame.wind;
     m.flGot = 0;
@@ -495,8 +506,9 @@ function xOnHurt() {
   A.hitBy = null;
   const b = m && m.st !== 'dead' && xTv(m, 'baton');
   if (!b) return;
-  A.stunT = b;
-  A.fireCd = Math.max(A.fireCd, b);
+  const bt = b * xSoft();
+  A.stunT = bt;
+  A.fireCd = Math.max(A.fireCd, bt);
   A.hold = false;
   aText(240, 150, '被電擊棒打中 — 手麻了，暫時開不了槍', '#9ad8ff', true);
 }
@@ -612,13 +624,13 @@ function xProjShape(pr, pp, r) {
 }
 function xProjHit(pr) {
   if (pr.kind === 'spore') {
-    A.sporeT = AR.nest.spore.fog; // 孢子雲：扣一點血，畫面被綠霧遮住
+    A.sporeT = AR.nest.spore.fog * xSoft(); // 孢子雲：扣一點血，畫面被綠霧遮住
     aPlayerHurt(AR.nest.spore.hurt, 'spore');
     aText(240, 150, '吸到孢子 — 看不清楚', '#b8e890', true);
     return true;
   }
   if (pr.kind === 'flashbang') {
-    A.blindT = AR.monsters.riot.riot.blind; // 閃光彈：畫面全白，慢慢恢復
+    A.blindT = AR.monsters.riot.riot.blind * xSoft(); // 閃光彈：畫面全白，慢慢恢復
     aText(240, 150, '閃光彈！', '#ffffff', true);
     sfx.boom();
     return true;
@@ -833,8 +845,10 @@ function xGadgets(dt) {
 function xPropHit(p, by) {
   const D = p.P.dev;
   if (!D) return false;
+  if (D.uses && (p.used || 0) >= D.uses) return true; // 用完了
   if ((p.cd || 0) <= 0 && AR.weapons[by] && A.phase === 'wave') {
     p.cd = D.cd;
+    p.used = (p.used || 0) + 1;
     const q = aProj(p.u, p.z);
     aText(q.x, q.y - p.P.h * q.ps - 14, X_DEV[D.kind](p, D, q), '#7fe0c0', true);
     TL.ev('device', { k: D.kind });
@@ -1135,7 +1149,10 @@ function xDrawDevices() {
     if (!D || p.dead) continue;
     const q = aProj(p.u, p.z),
       y = q.y - p.P.h * q.ps - 6,
-      ready = !(p.cd > 0);
+      left = D.uses ? D.uses - (p.used || 0) : 9,
+      ready = !(p.cd > 0) && left > 0;
+    if (D.uses) for (let i = 0; i < D.uses; i++) ar(ax, q.x - D.uses * 2 + i * 4, y - 7, 3, 3, i < left ? '#6ab0ff' : '#2a3040'); // 還能用幾次
+    if (!left) continue;
     if (ready) {
       if (Math.sin(A.t * 6 + p.u * 9) > -0.2) ar(ax, q.x - 2, y - 2, 4, 4, '#7fe0c0');
     } else {

@@ -386,8 +386,14 @@ function aNextWave() {
   A.queue = [];
   const cm = (A.rules && A.rules.countMul) || 1; // 慢節奏規則：每一批的數量變少、間隔拉開
   for (const e of W.events) {
-    const n = e.k === 'boss' ? e.n : Math.max(1, Math.round(e.n * cm));
-    for (let i = 0; i < n; i++) A.queue.push({ t: e.t + (i * e.gap) / Math.sqrt(cm), at: e.at, k: e.k });
+    const n = e.k === 'boss' || e.exact ? e.n : Math.max(1, Math.round(e.n * cm)); // exact＝編隊，數量不打折
+    for (let i = 0; i < n; i++)
+      A.queue.push({
+        t: e.t + (i * (e.gap || 0)) / (e.exact ? 1 : Math.sqrt(cm)),
+        at: e.at,
+        k: e.k,
+        tu: e.tu === undefined ? undefined : e.tu + (e.spread || 0) * (i - (n - 1) / 2), // 編隊：走哪一條線
+      });
   }
   A.queue.sort((a, b) => a.t - b.t);
   // 波次異變
@@ -746,6 +752,8 @@ function aPlayerHurt(n, by) {
   A.combo = 0;
   sfx.hurt();
   TL.ev('hurt', { n, by });
+  (A.hurtLog = A.hurtLog || []).push({ by, n, t: A.t }); // 受傷紀錄：畫面上顯示是什麼打的，死的時候列出最後幾次
+  if (A.hurtLog.length > 6) A.hurtLog.shift();
   xOnHurt(by);
   if (A.hearts <= 0 && A.herb > 0) {
     // 身上有草藥：倒下的那一刻自動吃掉，撿回一條命
@@ -1030,6 +1038,7 @@ function aHit(m, dmg, o) {
   if (m.rootT > 0 && o.w !== 'nailgun' && !o.pure) dmg *= AR.pinVuln; // 被釘住／夾住：其他來源的傷害更痛
   dmg = xGate(m, dmg); // BOSS 的每個階段一定會打到：一下打不穿門檻
   m.hp -= dmg;
+  if (o.w && AR.weapons[o.w]) TL.dmg(o.w, dmg);
   m.flash = 0.09;
   m.flashC = AR.gore.tint[o.w] || AR.gore.tint.hit; // 受傷時身上閃的顏色：依傷害的種類
   if (o.slow) m.slow = Math.min(0.72, m.slow + o.slow);
@@ -1794,7 +1803,7 @@ function aBehave(m, dt) {
         A.bannerT = 1.8;
       }
     } else if (m.elite === 'grabber' && !A.grab) {
-      A.grab = { m, t: AR.elite.grabber.hold }; // 抓住玩家：不能開槍，要推開
+      A.grab = { m, t: AR.elite.grabber.hold * xSoft() }; // 抓住玩家：不能開槍，要推開
       m.t = AR.elite.grabber.hold + 0.1;
       A.hold = false;
       A.shake = Math.max(A.shake, 0.8);
@@ -2353,6 +2362,7 @@ function aUpdWaves(dt) {
     const q = A.queue.shift(),
       m = aSpawn(q.k, q.at);
     if (q.hp) ((m.hp = q.hp), (m.retreats = q.retreats)); // 逃走後回來的潛伏者：帶著傷
+    if (q.tu !== undefined && !m.M.big) m.tu = clamp(q.tu, -0.7, 0.7);
   }
 }
 /* 地上的火：燒到怪與物件 */
@@ -2374,18 +2384,20 @@ function aHeavy(m, dt) {
   if (m.hv) {
     m.hv.t -= dt;
     if (m.hv.t <= 0) {
+      m.hvGot = m.hv.got / m.hv.need;
       m.hv = null;
       m.hvT = rand(HV.every[0], HV.every[1]);
       const q = aPos(m);
       A.fx.push({ kind: 'boom', x: 240, y: 230, r: 120, t: 0, life: 0.3 });
-      aText(q.x, q.y - m.M.h * q.s - 12, '重擊！', '#ff5040', true);
+      const weak = m.hvGot >= HV.weak; // 沒破招但打掉一半以上：重擊變弱
+      aText(q.x, q.y - m.M.h * q.s - 12, weak ? '重擊（被你打弱了）' : '重擊！', '#ff5040', true);
       sfxAtA(m, 'boss');
-      aPlayerHurt(HV.dmg, 'heavy');
+      aPlayerHurt(weak ? HV.dmg / 2 : HV.dmg, 'heavy');
     }
     return true;
   }
   if (!(m.elite || m.M.heavy) || m.st !== 'walk' || m.z < HV.minZ || m.elite === 'screamer') return false;
-  if (A.mons.some(o => o.hv)) return false; // 同時只會有一隻在蓄力，才看得清楚要打誰
+  if (A.mons.some(o => o.hv) || xDeprived()) return false; // 同時只會有一隻在蓄力，才看得清楚要打誰；你被剝奪操作時也不會開始
   m.hvT -= dt;
   if (m.hvT > 0) return false;
   m.hv = { t: HV.wind, zone: aPick(['head', 'arm', 'leg']), got: 0, need: m.maxHp * HV.need };
@@ -2701,7 +2713,7 @@ function aUpdProjectiles(dt) {
         sfx.spit();
       }
       if (pr.kind === 'web') {
-        A.rootT = AR.webTime; // 被蛛網黏住
+        A.rootT = AR.webTime * xSoft(); // 被蛛網黏住
         aText(240, 150, A.ui.lights ? '被蛛網黏住：暫時不能轉身' : '被蛛網黏住：暫時不能換槍', '#e8e8f0', true);
         sfx.spit();
       } else aPlayerHurt(pr.dmg, pr.by);

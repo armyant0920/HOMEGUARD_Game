@@ -455,7 +455,9 @@ function aShatter(at) {
 /* 封住的入口被撞開（加油站：一輛車撞破牆），之後怪可以從這裡進來 */
 /* 關卡中途的突發事件 */
 function aLevelEvent(k) {
-  const E = AR.events.kinds[k];
+  const E = AR.events.kinds[k],
+    cm = (A.rules && A.rules.countMul) || 1,
+    evN = n => Math.max(2, Math.round(n * (cm < 1 ? cm * 1.2 : 1))); // 一般難度怪的血是四倍：突發事件的數量也要跟著少
   A.banner = E.name;
   A.bannerSub = E.sub;
   A.bannerT = 2.2;
@@ -474,24 +476,24 @@ function aLevelEvent(k) {
     for (const m of A.mons)
       if (m.st !== 'dead' && !m.M.part && m.z < 0.25 && Math.abs(m.u - u) < 0.35)
         aHit(m, 8 * aThrowMul(), { w: 'barrel', knock: 0.25, stun: 0.8, raw: true });
-    for (let i = 0; i < E.n; i++) A.queue.push({ t: A.waveT + 0.5 + i * E.gap, at: door.id, k: aPick(E.kinds) });
+    for (let i = 0; i < evN(E.n); i++) A.queue.push({ t: A.waveT + 0.5 + i * E.gap, at: door.id, k: aPick(E.kinds) });
     A.queue.sort((x, y) => x.t - y.t);
   } else if (k === 'flank') {
     sfx.breach();
     A.shake = Math.max(A.shake, 0.8);
-    for (let i = 0; i < E.n; i++) {
+    for (let i = 0; i < evN(E.n); i++) {
       const m = aSpawn(aPick(E.kinds), 'door');
       m.elite = null;
       m.u = m.tu = (i % 2 ? 1 : -1) * rand(0.82, 0.95); // 左右兩側
-      m.z = rand(0.5, 0.68);
-      m.st = 'hurt'; // 先踉蹌一下再撲過來
-      m.t = 0.5 + i * 0.15;
+      m.z = rand(E.z[0], E.z[1]);
+      m.st = 'hurt'; // 先踉蹌一陣子再撲過來：這段時間看得到、打得到
+      m.t = E.daze + i * 0.3;
       const q = aProj(m.u, m.z);
       aDebris(q.x, q.y - 20, 10, q.y, ['#5a4a3a', '#8a7a66', '#2a2620']);
     }
   } else if (k === 'spiders') {
     sfx.scream();
-    for (let i = 0; i < E.n; i++) {
+    for (let i = 0; i < evN(E.n); i++) {
       const m = aSpawn(E.kind, 'door');
       m.elite = null;
       m.u = m.tu = rand(-0.75, 0.75);

@@ -40,7 +40,7 @@ HG_DATA.arena={
      dark＝黑暗（場景本來就暗、停電、熄燈）時：spd 怪的速度倍率；blind＝準心不再變色提示打不打得到 */
   holster:1.8,
   dark:{spd:1.3,blind:true,black:0.97,torch:50,litSpd:0.8,litPoise:1.5},   // litSpd / litPoise＝被別人的手電筒照到的怪：速度倍率、硬直累積倍率   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
-  crashRush:{n:5,gap:0.5,kinds:['shambler','shambler','runner','crawler']},   // 車撞破牆之後，從破口湧進來的那一群
+  crashRush:{n:4,gap:0.5,kinds:['shambler','shambler','runner','crawler']},   // 車撞破牆之後，從破口湧進來的那一群
   /* 怪隨進度變硬：waveHp＝群戰每過一波血量多這麼多（比例）；守家與路線各自在開場時給倍率（enc.hpMul）
      heavyHit＝蓄力重擊：巨怪與菁英每 every 秒在遠處停下來蓄力 wind 秒，身上亮出一個要害（頭、手或腳）。
        蓄力期間打中那個部位累積到牠血量上限的 need 就破招（硬直 stagger 秒）；沒破掉就隔空重擊，扣 dmg 心。minZ＝離多近才會發動 */
@@ -218,7 +218,7 @@ HG_DATA.arena={
   events:{chance:{arena:0.45,route:0.4},at:[6,14],
     kinds:{crash:{name:'一輛車撞破了門！',sub:'一大群跟著湧進來',n:6,gap:0.3,kinds:['shambler','shambler','runner','wrecker']},
            spiders:{name:'天花板上有東西！',sub:'一大群掉下來了',n:6,kind:'crawler',z:[0.3,0.65],stun:0.7},
-           flank:{name:'兩邊同時衝進來！',sub:'左右都有',n:4,kinds:['runner','shambler','shambler']}}},   // flank＝左右兩側貼近的位置同時冒出一批   // z＝落在多遠的地方（離你有一段距離）｜stun＝落地後暈幾秒才開始爬
+           flank:{name:'兩邊同時衝進來！',sub:'左右都有 — 牠們還在踉蹌，先打',n:4,z:[0.34,0.5],daze:1.6,kinds:['runner','shambler','shambler']}}},   // flank＝左右兩側貼近的位置同時冒出一批   // z＝落在多遠的地方（離你有一段距離）｜stun＝落地後暈幾秒才開始爬
   /* 同行者（逃離小鎮路上救的人）：每 every 秒朝最靠近你的怪開一槍，傷害 dmg（跟著怪的血量成長） */
   buddy:{every:2.2,dmg:3},
   arenaScenes:1,

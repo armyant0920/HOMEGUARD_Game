@@ -58,6 +58,12 @@ const townLevel = id => {
 /* 下一次去的難度（遭遇的深度） */
 const townDepth = id =>
   Math.min(AR.depthCap - 1, Math.round(TOWN.depth[0] + townLv(id) * TOWN.depth[1] + townUsed() * TOWN.turnDepth));
+/* 這個地點的 BOSS 已經打倒了（不能再去） */
+const townCleared = id => {
+  const L = TOWN.places[id].levels,
+    bi = L ? L.findIndex(x => x.boss) : -1;
+  return bi >= 0 && townLv(id) > bi;
+};
 /* 火車要停哪幾站：BOSS 還沒打倒的戰鬥地點 */
 const townStations = () =>
   Object.keys(TOWN.places).filter(id => {
@@ -114,6 +120,10 @@ function townGo(id, sure) {
         { label: '再準備一下', sub: '', act: () => {} },
       ],
     );
+  }
+  if (townCleared(id)) {
+    T.log = P.name + '已經清空了，沒有東西可以打。';
+    return sfx.empty();
   }
   if (P.kind !== 'final') {
     if (T.turns <= 0) {
@@ -239,23 +249,9 @@ function townArrive(id) {
     return;
   }
   if (P.kind === 'clinic') {
-    const C = TOWN.clinic;
-    townAsk(P.name, '可以做一件事。', [
-      {
-        label: '包紮',
-        sub: '回 ' + C.heal + ' 心',
-        off: A.hearts >= A.maxHearts,
-        act: () => ((A.hearts = Math.min(A.maxHearts, A.hearts + C.heal)), sfx.pickup(), (T.log = '包紮好了。')),
-      },
-      {
-        label: '強心針',
-        sub: C.maxHp + ' 零件 · 心的上限 +1',
-        off: A.scrap < C.maxHp,
-        act: () => ((A.scrap -= C.maxHp), A.maxHearts++, A.hearts++, sfx.pickup(), (T.log = '心的上限多了一顆。')),
-      },
-      { label: '離開', sub: '', act: () => {} },
-    ]);
-    return;
+    if (A.hearts < A.maxHearts) ((A.hearts = A.maxHearts), sfx.pickup(), (T.log = '診所：包紮好了，血回滿。'));
+    T.clinicUsed = false; // 這次來還沒打過強心針
+    return townClinic();
   }
   if (P.kind === 'final') return townTrain(townStations(), 0);
   const L = townLevel(id),
@@ -271,6 +267,39 @@ function townArrive(id) {
   enc.final = false; // 地點的 BOSS 不是關底：打贏回地圖
   enc.onClear = () => townFinish(id, A.obj && A.obj.failed);
   aBegin(enc);
+}
+/* 診所的選單：買完一樣會再回到選單，按離開才走 */
+function townClinic() {
+  const T = G.town,
+    C = TOWN.clinic,
+    sc = Math.floor(A.scrap),
+    price = C.maxHp + (T.clinicHp || 0) * C.maxHpGrow;
+  townAsk(TOWN.places.clinic.name, '血已經回滿了（' + A.hearts + '/' + A.maxHearts + '）。還需要什麼？', [
+    {
+      label: '買草藥',
+      sub:
+        A.herb >= AR.herb.max
+          ? '帶不下了（' + A.herb + '/' + AR.herb.max + '）'
+          : C.herb + ' 零件 · 現在有 ' + A.herb + '/' + AR.herb.max,
+      off: sc < C.herb || A.herb >= AR.herb.max,
+      act: () => ((A.scrap -= C.herb), A.herb++, sfx.pickup(), townClinic()),
+    },
+    {
+      label: '強心針',
+      sub: T.clinicUsed ? '這次已經打過了，下次來再打' : price + ' 零件 · 心的上限 +1（每打一次貴 ' + C.maxHpGrow + '）',
+      off: T.clinicUsed || sc < price,
+      act: () => (
+        (A.scrap -= price),
+        A.maxHearts++,
+        A.hearts++,
+        (T.clinicHp = (T.clinicHp || 0) + 1),
+        (T.clinicUsed = true),
+        sfx.pickup(),
+        townClinic()
+      ),
+    },
+    { label: '離開', sub: '', act: () => {} },
+  ]);
 }
 /* 關底：搭上列車。stations＝還要停的站（地點的 id），i＝現在第幾站；全部過完是列車長 */
 function townTrain(stations, i) {
@@ -403,7 +432,8 @@ function townDraw() {
     const P = TOWN.places[id],
       fight = P.kind === 'fight',
       fin = P.kind === 'final',
-      can = fin || T.turns > 0,
+      done = townCleared(id),
+      can = (fin || T.turns > 0) && !done,
       L = fight ? townLevel(id) : null,
       col = can ? KC[P.kind] : '#445',
       h = hov === id && can,
@@ -427,12 +457,12 @@ function townDraw() {
     ctx.fillText(P.name, P.x, P.y + 50);
     if (fight || fin) {
       // 等級牌：BOSS 那一級是紅的
-      const red = fin || L.boss,
-        s = fin ? '關底' : 'Lv' + (townLv(id) + 1) + (L.boss ? ' 王' : '');
-      rect(P.x + 22, P.y - 40, s.length * 9 + 14, 18, red ? '#a01828' : '#7a5a20');
-      ctx.strokeStyle = red ? '#ff8090' : '#ffd24a';
+      const red = !done && (fin || L.boss),
+        s = done ? '已清空' : fin ? '關底' : 'Lv' + (townLv(id) + 1) + (L.boss ? ' 王' : '');
+      rect(P.x + 22, P.y - 40, s.length * (done ? 13 : 9) + 14, 18, done ? '#1c3a24' : red ? '#a01828' : '#7a5a20');
+      ctx.strokeStyle = done ? '#9cff7a' : red ? '#ff8090' : '#ffd24a';
       ctx.lineWidth = 1;
-      ctx.strokeRect(P.x + 22, P.y - 40, s.length * 9 + 14, 18);
+      ctx.strokeRect(P.x + 22, P.y - 40, s.length * (done ? 13 : 9) + 14, 18);
       ctx.font = 'bold 12px monospace';
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'left';
@@ -464,7 +494,8 @@ function townDraw() {
   let tip = T.log;
   if (hov) {
     const P = TOWN.places[hov];
-    if (P.kind === 'fight') {
+    if (townCleared(hov)) tip = P.name + '：BOSS 已經打倒，這裡清空了。火車不會在這一站停。';
+    else if (P.kind === 'fight') {
       const L = townLevel(hov);
       tip =
         P.name +

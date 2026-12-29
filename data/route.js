@@ -39,10 +39,11 @@ conductor:{name:'列車長',desc:'車廂一節一節進站倒出怪，牠在最�
   /* 編隊（一般難度用；怪少的時候讓牠們「有形狀」地來，每種形狀對應一把槍的用途）。
      每個編隊：w 權重｜from 第幾級難度起｜cost 佔多少預算｜parts＝[{k 怪種（陣列＝隨機挑一種）, n 幾隻, gap 每隻隔幾秒, dt 比編隊開始晚幾秒, same 走同一條線（排成一列）, spread 並排時左右隔多遠, at 從哪種入口}]
      line 排成一列（貫穿）｜screen 前面擋、後面打（貫穿、榴彈、先殺後排）｜clump 擠成一團（散彈、電弧、爆炸）｜pincer 兩邊同時（緩速、擊退）｜swarm 一堆小的｜solo 單獨一隻特殊的 */
-  forms:{gap:[5,8],budgetMul:0.75,   // gap＝兩個編隊之間隔幾秒｜budgetMul＝編隊的預算再乘這個（編隊比散著來的難打）
-    line:{w:3,from:1,cost:3.5,parts:[{k:['shambler','runner'],n:3,gap:0.45,same:true,at:'door'}]},
+  /* stinger＝衝刺者不排進編隊：牠是怪堆裡的偷襲者。每個編隊出現後有 chance 的機率，隔 dt 秒從窗戶單獨來一隻（不會連續兩個編隊都有） */
+  forms:{gap:[5,8],budgetMul:0.75,stinger:{k:'runner',chance:0.45,cost:1.5,dt:[2,4.5]},   // gap＝兩個編隊之間隔幾秒｜budgetMul＝編隊的預算再乘這個（編隊比散著來的難打）
+    line:{w:3,from:1,cost:3.5,parts:[{k:['shambler'],n:3,gap:0.45,same:true,at:'door'}]},
     clump:{w:3,from:1,cost:3,parts:[{k:['shambler'],n:3,gap:0.1,spread:0.11,at:'door'}]},
-    pincer:{w:2,from:1,cost:3,parts:[{k:['runner'],n:1,at:'winL'},{k:['runner'],n:1,at:'winR'}]},
+    pincer:{w:2,from:1,cost:2.4,parts:[{k:['shambler'],n:1,at:'winL'},{k:['shambler'],n:1,at:'winR'}]},
     swarm:{w:2,from:2,cost:2.6,parts:[{k:['crawler'],n:4,gap:0.3,at:'vent'}]},
     screen:{w:3,from:3,cost:5,parts:[{k:['wrecker','shambler'],n:1,same:true,at:'door'},{k:['spitter','sniper'],n:1,dt:1.6,same:true,at:'door'}]},
     escort:{w:2,from:5,cost:8.5,parts:[{k:['brute'],n:1,same:true,at:'door'},{k:['spitter','howler'],n:1,dt:2.5,same:true,at:'door'}]},

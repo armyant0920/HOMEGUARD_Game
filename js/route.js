@@ -158,12 +158,13 @@ function genForms(d, n, pool, stageId) {
   const W = ROUTE.waveGen,
     F = ROUTE.forms,
     S = AR.stages[stageId],
-    ids = Object.keys(F).filter(k => F[k].parts && d >= F[k].from),
+    ids = Object.keys(F).filter(k => F[k].parts && d >= F[k].from), // 沒有 parts 的（gap、stinger…）是設定，不是編隊
     waves = [];
   for (let w = 0; w < n; w++) {
     let budget = (W.budget[0] + W.budget[1] * d + w * W.budget[2]) * A.rules.countMul * F.budgetMul,
       t = 1;
     const ev = [];
+    let stung = false;
     while (budget > 1) {
       const id = pickWeighted(ids, k => F[k].w),
         tu = rand(-0.55, 0.55); // 這個編隊走的線
@@ -189,6 +190,20 @@ function genForms(d, n, pool, stageId) {
         });
       }
       budget -= F[id].cost;
+      const SG = F.stinger; // 衝刺者：趁你在處理這一組的時候，從別的入口單獨偷襲
+      if (!stung && pool.indexOf(SG.k) >= 0 && Math.random() < SG.chance) {
+        ev.push({
+          t: t + rand(SG.dt[0], SG.dt[1]),
+          at: aStageHasRole(S, 'win') ? aPick(['winL', 'winR']) : 'door',
+          k: SG.k,
+          n: 1,
+          gap: 0,
+          exact: true,
+          form: 'stinger',
+        });
+        budget -= SG.cost;
+        stung = true;
+      } else stung = false;
       t += rand(F.gap[0], F.gap[1]);
     }
     waves.push({

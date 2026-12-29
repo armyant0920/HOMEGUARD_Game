@@ -71,7 +71,7 @@ hiveX:{hp:650,easyHp:0.6,
      area＝可以擺的範圍 [u 最小, u 最大, z 最小, z 最大]｜sandbagLanes / sandbagZ＝維修工自己堆沙包時用的預設位置｜turretAt＝砲塔的預設位置 */
   forts:{max:{sandbag:5,barrel:4,locker:1},gap:[0.2,0.07],area:[-0.85,0.85,0.2,0.8],sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
   turretHp:4,
-  devices:{sensor:{name:'感應器',key:'z',drain:0.25,tip:'看得到沒面對的方向的狀況'},fence:{name:'鐵網',key:'c',drain:0.2,dps:2.2,breakMul:0.5,tip:'打入口的怪被電、破門慢一半'}},
+  devices:{sensor:{name:'感應器',key:'g',drain:0.25,tip:'看得到沒面對的方向的狀況'},fence:{name:'鐵網',key:'h',drain:0.2,dps:2.2,breakMul:0.5,tip:'打入口的怪被電、破門慢一半'}},
   ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:0,brace:[3,0.4],doorMul:2,doorPrefer:{brute:4,bloater:3,shambler:1.5,runner:0.4,climber:0.2},   // doorMul＝對外的門耐久是窗的幾倍；doorPrefer＝各怪種選門的偏好倍率
     nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5,tentacle:1},bored:9},
   /* special＝這一夜會混進來的特色怪（data/arena.js）、tier＝牠們的行為等級｜necro＝夜晚進行到這個比例時，喚屍者從你面對的方向進來 */
@@ -99,7 +99,7 @@ hiveX:{hp:650,easyHp:0.6,
      傷和用掉的子彈都會帶進當晚。 */
   trips:{perDay:1,offer:2,minHp:2,depth:[1,0.5,1],full:8,parts:2,
     places:{gas:{stage:'gas',gun:'launcher',dev:'sprinkler'},store:{stage:'store',gun:'arc',dev:'alarm'},warehouse:{stage:'warehouse',gun:'nailgun'},basement:{stage:'basement',gun:null,dev:'steam'}},
-    devAt:[[-0.34,0.06],[0.34,0.06],[0,0.06]]},   // dev＝第一次清完那個地點帶回家的機關（自己選裝在哪個方向）｜devAt＝裝在房間裡的位置（同一個方向的第 1、2、3 個）
+    devAt:[[-0.9,0.5],[0.9,0.5],[0,0.06]]},   // dev＝第一次清完那個地點帶回家的機關（自己選裝在哪個方向）｜devAt＝裝在房間裡的位置（同一個方向的第 1、2、3 個）
   day:{apBase:2,rest:2,turretFix:5,fence:8,sandbag:6,locker:8,scavenge:{again:0.65,scrap:[5,9],hurt:0.3,minHp:1.5,   // hurt＝回程被咬的機率（-1 心）｜minHp＝血少於這個不能出門
     weapon:0.35},upgrade:[8,20,48],turret:[14,30,60],generator:[12,32],barrels:2,perk:8,perkGrow:1.45,nailUp:[7,10],lootUp:[7,10]},
 };

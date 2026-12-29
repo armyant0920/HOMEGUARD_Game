@@ -30,6 +30,11 @@ HG_DATA.arena={
      hardMul＝這把槍打硬目標（巨怪、菁英、BOSS）的傷害倍率（手槍 0.5，可以用特性升級補回來）
      pinVuln＝被釘住或被捕獸夾夾住的怪，受到「釘槍以外」的傷害倍率 */
   carryMax:4,   // 最多帶幾把槍上場
+  /* 腰帶：投擲物與道具最多帶 beltMax 種上場，照順序對應 beltKeys 這幾個鍵（在改裝畫面選要帶哪些）。草藥不佔腰帶，固定按 N */
+  beltMax:4,beltKeys:['Z','X','C','V'],
+  /* 右鍵防禦：按住舉起來，最多舉 hold 秒，放下後 cd 秒才能再舉；舉著的時候不能開槍。
+     擋下的攻擊傷害 ×mul；在被打中前 perfect 秒內才舉起來＝完全擋下，而且把打你的怪震退 stagger 秒。unblock＝擋不了的來源 */
+  guard:{hold:1.2,cd:2.5,perfect:0.3,mul:0.5,stagger:1.4,unblock:['smoke','acid','burn','gas','molotov','grenade','barrel','launcher','fire','spore','back']},
   pinVuln:1.5,
   tierDefault:2,
   weaponSfx:{pistol:'shot',shotgun:'shell',smg:'smg',magnum:'revolver',nailgun:'nailgun',launcher:'launch',arc:'zap'},
@@ -195,8 +200,8 @@ HG_DATA.arena={
     hearth:{hp:99999,hw:17,h:30,dev:{kind:'ember',name:'壁爐',cd:16,fire:5,dz:0.14}},
     sprinkler:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水總閥',uses:3,cd:20,wet:8,slow:0.3,freeze:1.7,zone:9,wetT:4}},
     sprinklerZ:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水口',uses:2,cd:14,wet:8,slow:0.3,freeze:1.7,zone:0.36,wetT:6}},   // zone＝只澆左右這麼寬的一區（加油站分左、中、右三個）；wetT＝那一區濕幾秒（期間點不著火）
-    steam:{hp:99999,hw:9,h:26,dev:{kind:'steam',name:'蒸氣閥',cd:15,ru:0.42,dmg:7,push:0.9,stun:1.2}},
-    power:{hp:99999,hw:9,h:34,dev:{kind:'power',name:'配電箱',cd:25,light:5,dark:6,push:0.5}},
+    steam:{hp:99999,hw:9,h:26,dev:{kind:'steam',name:'蒸氣閥',cd:15,ru:0.42,dmg:7,push:0.9,stun:1.6,shove:0.45}},
+    power:{hp:99999,hw:9,h:34,dev:{kind:'power',name:'配電箱',cd:25,light:5,dark:3,push:0.5,stun:2}},
     alarm:{hp:99999,hw:6,h:40,dev:{kind:'alarm',name:'警報器',cd:20,t:6}},
     wardrobe:{hp:26,hw:14,h:48,cover:true,ambush:{amb:[18,45],kind:'runner',stun:2.5,from:1}},
     egg:{hp:5,hw:8,h:13,egg:true},   // 蟲巢產的卵
@@ -217,7 +222,7 @@ HG_DATA.arena={
      crash 一輛車撞破正門：門口的怪被撞飛，跟著湧進 n 隻（kinds）｜spiders 天花板掉下 n 隻 kind，落在你附近 */
   events:{chance:{arena:0.45,route:0.4},at:[6,14],
     kinds:{crash:{name:'一輛車撞破了門！',sub:'一大群跟著湧進來',n:6,gap:0.3,kinds:['shambler','shambler','runner','wrecker']},
-           spiders:{name:'天花板上有東西！',sub:'一大群掉下來了',n:6,kind:'crawler',z:[0.3,0.65],stun:0.7},
+           spiders:{name:'天花板上有東西！',sub:'一大群掉下來了',n:6,kind:'crawler',z:[0.3,0.55],stun:1.3},
            flank:{name:'兩邊同時衝進來！',sub:'左右都有 — 牠們還在踉蹌，先打',n:4,z:[0.34,0.5],daze:1.6,kinds:['runner','shambler','shambler']}}},   // flank＝左右兩側貼近的位置同時冒出一批   // z＝落在多遠的地方（離你有一段距離）｜stun＝落地後暈幾秒才開始爬
   /* 同行者（逃離小鎮路上救的人）：每 every 秒朝最靠近你的怪開一槍，傷害 dmg（跟著怪的血量成長） */
   buddy:{every:2.2,dmg:3},
@@ -280,8 +285,8 @@ HG_DATA.arena={
     gas      :{name:'加油站',special:'oilman',fires:[[-0.82,0.1],[0.8,0.16]],smoke:{at:5,max:10,every:[7,3],hurt:0.5,relight:20},   // smoke＝這個場景的火堆達到 at 處，你每隔一陣子被嗆掉 hurt 心（火越多越快，every＝[剛好 at 處時, max 處以上時] 的間隔秒數）；relight＝原本就在燒的火被澆熄後幾秒復燃
       wall:['#201a16','#2a2019','#33271d','#3c2e22','#4a3828'],wains:['#2a2622','#4a443c','#221e1a'],floor:['#1e1e20','#252528','#2d2d31','#35353a'],rug:null,curtain:'#5a3a1a',wallStyle:'brick',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'winR',type:'window',x:349},{id:'hatch',type:'hatch',u:-0.42,z:0.44},{id:'crash',type:'crash',x:110}],decor:[['locker',16],['tires',150],['poster',274],['vending',400]],props:[['sprinklerZ',-0.62,0.06],['sprinklerZ',0.18,0.06],['sprinklerZ',0.68,0.06],['power',-0.9,0.3],['barrel',-0.55,0.4],['barrel',-0.4,0.5],['barrel',0.6,0.56],['cover',0.3,0.36],['ext',0.85,0.34]]},
     church   :{name:'教堂',wall:['#19151c','#201a22','#271f29','#2e2531','#3c3040'],wains:['#2a2228','#4a3c44','#221c20'],floor:['#231c1c','#2b2222','#332929','#3c3030'],rug:['#3a1014','#521820'],curtain:'#3a1a3a',wallStyle:'paper',floorStyle:'wood',windowStyle:'stained',dark:0.55,ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'hole',type:'hole',u:0.3,z:0.4}],decor:[['candles',36],['candles',70],['statue',166],['cross',278],['altar',396]],props:[['pew',-0.45,0.3],['pew',0.45,0.3],['pew',-0.5,0.48],['pew',0.5,0.48],['lamp',-0.3,0.45],['lamp',0.0,0.3]]},
-    basement :{name:'地下室',special:'riot',wall:['#121416','#17191c','#1c1f22','#22262a','#2a3036'],wains:['#1c1e20','#34383c','#16181a'],floor:['#18191b','#1e2022','#242629','#2a2d30'],rug:null,curtain:'#22262a',wallStyle:'brick',floorStyle:'concrete',dark:0.85,ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'vent2',type:'vent',x:140},{id:'hatch',type:'hatch',u:0.35,z:0.5}],decor:[['pipes',20],['boiler',160],['crates',330],['locker',400]],props:[['steam',-0.12,0.07],['power',0.86,0.3],['barrel',0.5,0.45],['cover',-0.4,0.4],['sandbag',0.0,0.52],['ext',-0.8,0.32],['lamp',-0.5,0.5]]},
-    warehouse:{name:'倉庫',special:'soldier',wall:['#15171a','#1b1e22','#21252a','#282d33','#343a42'],wains:['#22262a','#3c424a','#1a1d20'],floor:['#1a1b1d','#202224','#27292c','#2e3134'],rug:null,curtain:'#2a3038',wallStyle:'concrete',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'sideL',type:'side',side:-1,z:0.38},{id:'sideR',type:'side',side:1,z:0.5},{id:'hole',type:'hole',u:-0.3,z:0.36}],decor:[['crates',40],['locker',110],['pipes',300],['crates',400]],props:[['steam',0.3,0.07],['alarm',-0.84,0.52],['rack',-0.5,0.4],['cover',0.45,0.34],['sandbag',0.0,0.5],['barrel',0.3,0.42],['barrel',-0.2,0.6],['ext',0.85,0.4],['lamp',0.4,0.5]]},
+    basement :{name:'地下室',special:'riot',wall:['#121416','#17191c','#1c1f22','#22262a','#2a3036'],wains:['#1c1e20','#34383c','#16181a'],floor:['#18191b','#1e2022','#242629','#2a2d30'],rug:null,curtain:'#22262a',wallStyle:'brick',floorStyle:'concrete',dark:0.85,ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'vent2',type:'vent',x:140},{id:'hatch',type:'hatch',u:0.35,z:0.5}],decor:[['pipes',20],['boiler',160],['crates',330],['locker',400]],props:[['steam',-0.9,0.5],['steam',0.9,0.56],['power',0.86,0.3],['barrel',0.5,0.45],['cover',-0.4,0.4],['sandbag',0.0,0.52],['ext',-0.8,0.32],['lamp',-0.5,0.5]]},
+    warehouse:{name:'倉庫',special:'soldier',wall:['#15171a','#1b1e22','#21252a','#282d33','#343a42'],wains:['#22262a','#3c424a','#1a1d20'],floor:['#1a1b1d','#202224','#27292c','#2e3134'],rug:null,curtain:'#2a3038',wallStyle:'concrete',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'sideL',type:'side',side:-1,z:0.38},{id:'sideR',type:'side',side:1,z:0.5},{id:'hole',type:'hole',u:-0.3,z:0.36}],decor:[['crates',40],['locker',110],['pipes',300],['crates',400]],props:[['steam',0.9,0.52],['steam',-0.9,0.4],['alarm',-0.84,0.52],['rack',-0.5,0.4],['cover',0.45,0.34],['sandbag',0.0,0.5],['barrel',0.3,0.42],['barrel',-0.2,0.6],['ext',0.85,0.4],['lamp',0.4,0.5]]},
     subway   :{name:'地鐵站',wall:['#16201f','#1b2827','#21302f','#283a38','#35504c'],wains:['#20302e','#3a5450','#182422'],floor:['#191c1c','#202424','#282d2d','#303636'],rug:null,curtain:'#2a4440',wallStyle:'tile',floorStyle:'tile',dark:0.3,ents:[{id:'door',type:'door',x:240},{id:'trainL',type:'train',x:100},{id:'trainR',type:'train',x:380},{id:'hatch',type:'hatch',u:0.0,z:0.4},{id:'hatch2',type:'hatch',u:-0.6,z:0.3}],decor:[['mapboard',280],['clock',196]],props:[['power',-0.26,0.07],['alarm',0.86,0.56],['pew',0.5,0.36],['pew',-0.5,0.5],['barrel',-0.2,0.6],['ext',0.85,0.3],['lamp',0.3,0.5]]},
     hospital :{name:'醫院',wall:['#1c2226','#232b30','#2a343a','#323e45','#42525a'],wains:['#283238','#46565e','#1e262a'],floor:['#20262a','#283036','#303a40','#3a454c'],rug:null,curtain:'#3a5a6a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'sideL',type:'side',side:-1,z:0.45},{id:'hole',type:'hole',u:0.45,z:0.42},{id:'vent',type:'vent',x:290},{id:'lift',type:'elevator',x:120}],decor:[['medcab',20],['clock',170],['poster',274],['vending',410]],props:[['sprinkler',0.2,0.06],['alarm',-0.86,0.5],['cover',-0.3,0.36],['sandbag',0.5,0.5],['ext',-0.85,0.34],['lamp',-0.1,0.5]]},
   },

@@ -989,6 +989,29 @@ const aHurtName = by =>
 /* 全螢幕的效果：受傷紅框、酸液 */
 function aDrawOverlay() {
   // 全螢幕：受傷紅框、酸液
+  if (A.guard) {
+    // 舉起來的手臂／板子：畫面下方一道斜的
+    const k = clamp(A.guard.t / 0.12, 0, 1),
+      y = LH - 84 * k,
+      hot = A.guard.t <= AR.guard.perfect; // 剛舉起來的那一瞬間：亮的（這時被打中＝完全擋下）
+    ax.globalAlpha = 0.82;
+    ax.fillStyle = '#0b0a10';
+    ax.fillRect(168, y - 2, 144, 46);
+    ax.fillStyle = hot ? '#d8c08a' : '#6a5438';
+    ax.fillRect(170, y, 140, 42);
+    ax.fillStyle = hot ? '#fff3c8' : '#4a3a26';
+    for (let i = 1; i < 4; i++) ax.fillRect(170 + i * 35, y, 1, 42); // 木板的縫
+    ax.fillStyle = '#9aa4b4';
+    for (const px of [176, 300]) for (const py of [y + 5, y + 33]) ax.fillRect(px, py, 3, 3); // 釘子
+    ax.globalAlpha = 1;
+    ax.fillStyle = '#ffd24a';
+    ax.fillRect(170, y + 44, 140 * (1 - A.guard.t / AR.guard.hold), 2);
+  } else if (A.guardCd > 0 && A.phase === 'wave') {
+    ax.fillStyle = '#0b0a10';
+    ax.fillRect(214, LH - 38, 52, 4);
+    ax.fillStyle = '#6a7484';
+    ax.fillRect(215, LH - 37, 50 * (1 - A.guardCd / AR.guard.cd), 2);
+  }
   const hl = A.hurtLog && A.hurtLog[A.hurtLog.length - 1];
   if (hl && A.t - hl.t < 2.2 && A.phase === 'wave') {
     // 剛剛是什麼打到你（心的下面）

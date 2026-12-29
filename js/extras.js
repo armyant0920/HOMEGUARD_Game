@@ -877,7 +877,7 @@ const X_DEV = {
     for (const m of aAlive())
       if (!m.M.part && !m.away && m.st !== 'ceil' && Math.abs(m.u - p.u) <= D.ru) {
         aHit(m, D.dmg * aThrowMul(), { w: 'steam', raw: true, stun: D.stun });
-        if (m.st !== 'dead' && !m.M.big) m.vz = -D.push;
+        if (m.st !== 'dead' && !m.M.big) ((m.vz = -D.push), (m.tu = clamp(m.tu - Math.sign(p.u) * D.shove, -0.7, 0.7))); // 往後推，也往房間中間推
       }
     for (let i = 0; i < 40; i++)
       A.parts.push({
@@ -900,10 +900,20 @@ const X_DEV = {
     A.lightT = D.light;
     p.darkAt = A.t + D.light;
     for (const m of aAlive())
-      if (!m.M.part && !m.M.big && m.st === 'walk') ((m.vz = -D.push), (m.st = 'hurt'), (m.t = 0.8), (m.hf = 0));
+      if (!m.M.part && m.st !== 'enter' && m.st !== 'ceil') {
+        // 強光：全場暈住，正在蓄力的全部被打斷
+        m.hv = null;
+        m.prep = null;
+        m.lance = null;
+        if (m.M.big) continue;
+        m.vz = -D.push;
+        m.st = 'hurt';
+        m.t = D.stun;
+        m.hf = 0;
+      }
     A.fx.push({ kind: 'flash', x: 240, y: 135, r: 300, t: 0, life: 0.4 });
     sfx.boom();
-    return '全亮了 — 幾秒後會跳電';
+    return '強光！全場暈住、蓄力全斷 — 幾秒後會跳電';
   },
   alarm(p, D) {
     A.gadgets.push({ k: 'decoy', u: p.u, z: p.z + 0.02, t: D.t, age: 0, fixed: true });

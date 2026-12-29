@@ -25,6 +25,9 @@ function benchRects() {
     .sort((x, y) => A.order.indexOf(x) - A.order.indexOf(y))
     .forEach((k, i) => R.weapons.push({ x: 24, y: 96 + i * 56, w: 200, h: 48, k }));
   R.ammo = { x: 250 + 5 * 76, y: 482, w: 72, h: 44 }; // 排在五個升級的右邊
+  R.belt = aItems()
+    .filter(k => k !== 'herb')
+    .map((k, i) => ({ x: 300 + i * 54, y: 6, w: 50, h: 44, k })); // 最上面一排：道具帶不帶上場
   Object.keys(AR.mods.slots).forEach((slot, i) => R.slots.push({ x: 250, y: 326 + i * 48, w: 420, h: 42, slot }));
   A.partsBag
     .map((id, i) => ({ id, i, P: benchParts()[id], fits: benchParts()[id].for.indexOf(BENCH.weapon) >= 0 }))
@@ -41,6 +44,7 @@ function benchClick(mx, my) {
     sfx.toggle();
     return;
   }
+  for (const r of R.belt) if (inBox(mx, my, r)) return void (aBeltToggle(r.k) ? sfx.toggle() : sfx.empty());
   if (inBox(mx, my, R.ammo)) {
     const B = AR.mods.ammo[BENCH.weapon],
       s = A.ws[BENCH.weapon],
@@ -132,11 +136,33 @@ function benchDraw() {
   ctx.font = 'bold 30px monospace';
   ctx.fillText('改裝槍枝', 24, 46);
   ctx.fillStyle = '#9ab';
-  ctx.font = '14px monospace';
-  ctx.fillText('每把槍各自升級、各自裝插件。左邊：▲▼ 調順序（1–4 鍵）、最右邊選帶不帶（最多四把）。', 190, 44);
+  ctx.font = '12px monospace';
+  ctx.fillText('每把槍各自升級、各自裝插件。左邊：▲▼ 調順序（1–4 鍵）、最右邊選帶不帶（最多四把）。', 24, 68);
   ctx.fillStyle = '#ffd24a';
   ctx.font = 'bold 18px monospace';
   ctx.fillText('零件 ' + Math.floor(A.scrap), 800, 46);
+  ctx.font = '11px monospace';
+  ctx.fillStyle = '#9ab';
+  ctx.fillText('道具：點一下帶／不帶', 172, 24);
+  ctx.fillText('最多 ' + AR.beltMax + ' 種', 172, 40);
+  for (const r of benchRects().belt) {
+    const i = aBelt().indexOf(r.k),
+      on = i >= 0;
+    rect(r.x, r.y, r.w, r.h, on ? '#1c3a24' : '#12161f');
+    ctx.strokeStyle = on ? '#9cff7a' : '#334';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w, r.h);
+    ctx.globalAlpha = on || A[r.k] > 0 ? 1 : 0.35;
+    aItemIcon(r.k, r.x + r.w / 2, r.y + 20);
+    ctx.globalAlpha = 1;
+    ctx.font = '11px monospace';
+    ctx.fillStyle = on ? '#9cff7a' : '#778';
+    ctx.fillText(on ? AR.beltKeys[i] : '—', r.x + 4, r.y + 12);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#cde';
+    ctx.fillText('×' + A[r.k], r.x + r.w - 3, r.y + 41);
+    ctx.textAlign = 'left';
+  }
   // 左：槍
   for (const r of R.weapons) {
     const on = r.k === k,

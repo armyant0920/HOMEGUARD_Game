@@ -7,8 +7,7 @@ let state = 'title',
   menuView = 'main';
 /* G：跨模式共用的少量狀態。mouse＝滑鼠在 960×540 畫布上的位置；map / menu / mapLog 由路線模式使用 */
 const G = { mouse: { x: 480, y: 300 }, mode: 'house', map: null, menu: null, mapLog: '' };
-const CONTROLS =
-  '左鍵射擊（按住連發）· 右鍵或 F 閃光彈 · 1–4 或 Q 換槍 · R 裝填 · G 汽油彈 · V 手榴彈 · B 冰霜彈 · N 草藥 · C 砲塔 · ESC 選單';
+const CONTROLS = '左鍵射擊（按住連發）· 右鍵按住防禦 · 1–4 或 Q 換槍 · R 裝填 · Z X C V 道具（最多帶四種）· N 草藥 · E 互動';
 function newGame(mode) {
   mode = mode || META.mode;
   (GAME_MODES.find(m => m.id === mode) || GAME_MODES[0]).start();
@@ -154,7 +153,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v91', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v92', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -205,7 +204,7 @@ const PAUSE_BTN = {
 const PAUSE_BACK = [340, 470, 280, 42];
 const HELP = [
   '• 左鍵射擊，按住會連發。準心變紅＝打得到，變金＝爆頭或弱點（傷害更高）。',
-  '• 右鍵或 F 閃光彈：全場的怪暈幾秒、黑暗的場景暫時照亮（被抓住時按 F 是掙脫，不花東西）。G 汽油彈在地上燒一陣子；V 手榴彈；B 冰霜彈讓範圍內結冰；N 吃草藥回血。',
+  '• 右鍵按住防禦：擋下的攻擊傷害減半；在被打中前一瞬間才舉＝完全擋下並把怪震退。舉著不能開槍，放下後要等一下才能再舉。被抓住時右鍵或 F 是掙脫。',
   '• 手槍子彈無限但最弱；其他槍子彈很少，可以在「改裝槍枝」花零件買。最多帶四把槍。',
   '• 物資箱：準心指著它按住 E 一會兒打開（開的時候不能開槍）。',
   '• 畫面最下面是面板：點武器格換槍；汽油彈、手榴彈、砲塔可以按快捷鍵丟到準心的位置，也可以從圖示拖到場上放開。',

@@ -171,6 +171,33 @@ function aNewRun(mode, hooks) {
    身上有幾個＝A[種類]。要加新道具：資料加一行、A_ITEM_USE 加一個用法、aItemIcon 加一個圖示。 ---------- */
 const aItemCfg = k => (k === 'turret' ? AR.deploy : AR.itemOrder.indexOf(k) >= 0 ? AR[k] : null);
 const aItems = () => AR.itemOrder.filter(k => !(k === 'turret' && A.ui.noKits));
+/* 腰帶：帶上場的那幾種（A.belt）。身上有、腰帶還有空位的會自動掛上去 */
+function aBelt() {
+  A.belt = A.belt || [];
+  for (const k of aItems()) if (k !== 'herb' && A[k] > 0 && A.belt.indexOf(k) < 0 && A.belt.length < AR.beltMax) A.belt.push(k);
+  return A.belt;
+}
+/* 掛上／拿下腰帶。回傳有沒有成功 */
+function aBeltToggle(k) {
+  const B = aBelt(),
+    i = B.indexOf(k);
+  if (i >= 0) B.splice(i, 1);
+  else if (B.length < AR.beltMax) B.push(k);
+  else return false;
+  return true;
+}
+/* 右鍵防禦 */
+function aGuardStart() {
+  if (A.phase !== 'wave' || A.guardCd > 0 || A.guard) return;
+  A.guard = { t: 0 };
+  A.hold = false;
+  sfx.swap();
+}
+function aGuardEnd() {
+  if (!A.guard) return;
+  A.guard = null;
+  A.guardCd = AR.guard.cd;
+}
 const A_ITEM_USE = {
   molotov: () => aThrow(),
   grenade: () => aThrowGrenade(),
@@ -747,6 +774,25 @@ function aDebris(x, y, n, floorY, cols) {
 function aPlayerHurt(n, by) {
   if (A.phase !== 'wave') return;
   if (A.t < (A.graceUntil || 0)) return; // 剛被打到的一瞬間不會再被打（避免同一秒連扣好幾下）
+  if (A.guard && AR.guard.unblock.indexOf(by) < 0) {
+    const GD = AR.guard,
+      perfect = A.guard.t <= GD.perfect,
+      m = A.hitBy;
+    sfx.clang();
+    A.shake = Math.max(A.shake, 0.5);
+    TL.ev('guard', { by, perfect });
+    if (perfect) {
+      aText(240, 170, '完全擋下！', '#7fe0c0', true);
+      if (m && m.st !== 'dead' && !m.M.big && !m.M.part) ((m.st = 'hurt'), (m.hf = 0), (m.t = GD.stagger), (m.vz = -1.2)); // 把牠震退
+      A.hitBy = null;
+      A.graceUntil = A.t + AR.hurtGrace;
+      aGuardEnd();
+      A.guardCd = GD.cd * 0.4; // 抓對時機：很快就能再舉
+      return;
+    }
+    n = Math.max(0.5, Math.round(n * GD.mul * 2) / 2);
+    aText(240, 170, '擋住了一半', '#ffd24a', true);
+  }
   A.graceUntil = A.t + AR.hurtGrace;
   A.hearts -= n;
   A.hurtFlash = 1;
@@ -1653,7 +1699,7 @@ function aShove() {
     sfx.melee();
     A.shake = Math.max(A.shake, 0.6);
     TL.ev('melee', { n: 0 });
-  } else aUseItem('flash');
+  }
 }
 /* 閃光彈：全場的怪暈住，蓄力被打斷，爬牆的摔下來；黑暗的場景暫時被照亮 */
 function aFlash() {
@@ -2173,6 +2219,13 @@ function arenaUpdate(dt) {
     if (A.roarDark <= 0) A.darkTarget = Math.max(A.stage.dark || 0, 0);
   }
   A.rootT = Math.max(0, A.rootT - dt);
+  A.guardCd = Math.max(0, (A.guardCd || 0) - dt);
+  if (A.guard) {
+    A.guard.t += dt;
+    A.fireCd = Math.max(A.fireCd, 0.12); // 舉著的時候不能開槍
+    A.hold = false;
+    if (A.guard.t >= AR.guard.hold) aGuardEnd();
+  }
   A.lightT = Math.max(0, A.lightT - dt);
   // 被圍住而且身上有閃光彈：提醒一下（玩家常常忘了有這個）
   A.tipT = (A.tipT || 0) - dt;
@@ -2349,7 +2402,8 @@ function aUpdWaves(dt) {
     q.at = aResolveEnt(q.at, q.k);
     const B = ENT_TYPES[aStageEnt(A.stage, q.at).type].batch;
     if (B && !q.batched) {
-      q.batched = true; // 電梯、列車：等到下一次「到站」才一起出來
+      q.batched = true; // 電梯、列車：等到下一次「到站」才一起出來（場上已經清空就不用等）
+      if (!aFoes().length) continue;
       q.t = Math.ceil((q.t + 0.01) / B.every) * B.every;
       resort = true;
       continue;
@@ -2360,7 +2414,13 @@ function aUpdWaves(dt) {
       for (const e of A.stage.ents) if (ENT_TYPES[e.type].batch === B) ((A.ent[e.id].bang = 0.9), (A.ent[e.id].open = 1)); // 整列車的門一起開
   }
   if (resort) A.queue.sort((x, y) => x.t - y.t);
-  while (A.queue.length && A.queue[0].t <= A.waveT && aFoes().length < aMaxAlive()) {
+  // 場上清空了、下一批還要等：提早來（不讓玩家空等）
+  if (!A.endless && A.queue.length && !aFoes().length && A.queue[0].t - A.waveT > 1.5) {
+    const dtq = A.queue[0].t - A.waveT - 1.5;
+    for (const q of A.queue) q.t -= dtq;
+  }
+  // 車門開了就全部下完，不管場上已經有幾隻
+  while (A.queue.length && A.queue[0].t <= A.waveT && (aFoes().length < aMaxAlive() || A.queue[0].batched)) {
     const q = A.queue.shift(),
       m = aSpawn(q.k, q.at);
     if (q.hp) ((m.hp = q.hp), (m.retreats = q.retreats)); // 逃走後回來的潛伏者：帶著傷
@@ -3050,10 +3110,12 @@ function aPanel() {
     x += 76;
   }
   x += 6;
-  for (const k of aItems()) {
-    R.push({ t: 'item', k, key: aItemCfg(k).key, n: A[k], x, y: 484, w: 33, h: 50 });
-    x += 36;
-  }
+  aBelt().forEach((k, i) => {
+    R.push({ t: 'item', k, key: AR.beltKeys[i], n: A[k], x, y: 484, w: 40, h: 50 });
+    x += 43;
+  });
+  R.push({ t: 'item', k: 'herb', key: AR.herb.key, n: A.herb, x: x + 4, y: 484, w: 40, h: 50 });
+  x += 47;
   x += 6;
   for (const c of aHook('panelChips') || []) {
     R.push(Object.assign({ t: 'chip', x, y: 484, w: 44, h: 50 }, c));
@@ -3090,7 +3152,9 @@ function arenaDown(button, mx, my) {
     return;
   }
   if (button === 2) {
-    aShove();
+    if (A.grab)
+      aShove(); // 被抓住：右鍵是掙脫
+    else aGuardStart();
     return;
   }
   if (button === 0) {
@@ -3112,6 +3176,7 @@ function arenaUp(button) {
     A.drag = null;
   }
   if (A && button === 0) A.hold = false;
+  if (A && button === 2) aGuardEnd();
 }
 function arenaKey(e) {
   const k = e.key.toLowerCase();
@@ -3140,9 +3205,11 @@ function arenaKey(e) {
   if (k === 'r') aStartReload();
   else if (k === 'f' || e.key === ' ') {
     e.preventDefault();
-    aShove();
-  } else if (aItems().some(it => aItemCfg(it).key.toLowerCase() === k))
-    aUseItem(aItems().find(it => aItemCfg(it).key.toLowerCase() === k));
+    aShove(); // 被抓住時掙脫
+  } else if (AR.beltKeys.indexOf(k.toUpperCase()) >= 0) {
+    const it = aBelt()[AR.beltKeys.indexOf(k.toUpperCase())];
+    if (it) aUseItem(it);
+  } else if (k === AR.herb.key.toLowerCase()) aUseItem('herb');
   else if (k === 'q') {
     const i = A.owned.indexOf(A.weapon);
     aSwitch(A.owned[(i + 1) % A.owned.length]);

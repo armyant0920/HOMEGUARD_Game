@@ -153,7 +153,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v92', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v93', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';

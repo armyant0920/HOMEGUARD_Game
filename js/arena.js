@@ -20,7 +20,9 @@ function aWbase(k) {
 /* 投擲物的傷害倍率：跟著怪的血量一起成長，後期才不會變得沒感覺 */
 function aThrowMul() {
   const hp = (A.rules && A.rules.hpMul) || 1;
-  return Math.pow(hp, AR.throwables.throwPow) * (A.enc.hpMul || 1) * (1 + Math.max(0, A.wave) * (A.enc.waveHp || 0));
+  return (
+    Math.pow(hp, AR.throwables.throwPow) * (A.enc.hpMul || 1) * (1 + Math.max(0, A.wave) * (A.enc.waveHp || 0)) * aSkill('boom')
+  );
 }
 /* 投擲物的範圍倍率：丟得越近（z 越大）範圍越大 */
 const aThrowR = z => lerp(AR.throwables.near[0], AR.throwables.near[1], clamp(z, 0, 1));
@@ -30,8 +32,11 @@ function aUp(k, u) {
   const W = aWbase(k);
   return Object.assign({}, AR.mods.upgrades[u], u === 'sig' ? W.sig : null, (W.up || {})[u]);
 }
+/* 能力的倍率：1 + 等級 × 每級的效果 */
+const aSkill = k => 1 + ((A.skill && A.skill[k]) || 0) * AR.skills[k].step;
 function aWdef(k) {
   const w = Object.assign({}, aWbase(k || A.weapon));
+  if (A.boon && A.boon.superPistol && w.hardMul < 1) ((w.dmg *= 1 + AR.boons.superPistol.dmg), (w.hardMul = 1)); // 改造手槍
   w.pierce = w.pierce || 0;
   w.poiseMul = 1;
   // 這把槍自己買的升級
@@ -106,6 +111,8 @@ function aNewRun(mode, hooks) {
     kills: 0,
     cleared: 0,
     weapon: 'pistol',
+    skill: {}, // 買來的能力：{種類: 等級}（AR.skills）
+    boon: {}, // BOSS 給的能力（AR.boons）
     owned: ['pistol'], // 帶在身上的槍（最多 AR.carryMax 把）
     arsenal: ['pistol'], // 擁有的槍（可以比帶得了的多，在改裝畫面選要帶哪些）
     ws,
@@ -347,6 +354,13 @@ function aBegin(enc) {
   for (const w of A.owned) {
     const d = aWdef(w);
     A.ws[w].mag = d.mag;
+  }
+  if (A.boon.sentry) {
+    // 自動砲台：每場開始就架好一座
+    const p = aMkProp('turret', AR.boons.sentry.at[0], AR.boons.sentry.at[1]);
+    p.ammo = p.ammo0 = AR.deploy.ammo;
+    p.fireT = 1;
+    A.props.push(p);
   }
   state = 'arena';
   aNextWave();
@@ -866,7 +880,7 @@ function aKill(m, o) {
   if (m.M.boom && !m.safe) m.boomT = 0.14; // safe＝膿包被打破：不會爆炸
   if (m.M.nest) for (const p of A.projs) if (p.kind === 'bug') p.dead = true; // 蟲巢死了，飛蟲跟著掉
   if (m.elite && Math.random() < AR.mods.drop) aGivePart(p.x, p.y - m.M.h * p.s - 18); // 菁英怪掉插件
-  const drop = A.rules && A.rules.dropChance && !m.M.part && Math.random() < A.rules.dropChance;
+  const drop = A.rules && A.rules.dropChance && !m.M.part && Math.random() < A.rules.dropChance * aSkill('scav');
   if (drop || m.elite || m.leader || AR.loot.dropKinds.indexOf(m.kind) >= 0) aLoot(p.x, p.y - m.M.h * p.s * 0.6);
   if (m.leader && A.obj && A.obj.kind === 'hunt') aGoalDone('首領倒下，其他的散了');
   if (m.kind === 'tentacle' && A.hive && A.hive.hp > 0) {
@@ -956,7 +970,7 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
   if (zone === 'leg') {
     m.leg += dmg;
     m.slow = Math.min(0.8, m.slow + LB.legSlow);
-    if (!m.crippled && KD.leg && m.leg >= m.maxHp * LB.legBreak) {
+    if (!m.crippled && KD.leg && m.leg >= m.maxHp * LB.legBreak * aSkill('limb')) {
       m.crippled = true;
       m.noCrawl = KD.leg === 'limp'; // 瘸著走，不換成爬的造型
       m.spd0 *= m.noCrawl ? LB.limpSpd : LB.crippleSpd;
@@ -971,7 +985,7 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
     }
   } else if (zone === 'arm') {
     m.arm += dmg;
-    if (!m.maimed && KD.arm && m.arm >= m.maxHp * LB.armBreak) {
+    if (!m.maimed && KD.arm && m.arm >= m.maxHp * LB.armBreak * aSkill('limb')) {
       m.maimed = true;
       if (m.kind === 'sniper') {
         // 射不出骨刺：離開掩體走過來
@@ -986,7 +1000,7 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
     if (m.st === 'windup') add = 1; // 正要打下來的那隻手被打中：一定打斷
   } else if (zone === 'head' && KD.head) {
     m.headDmg = (m.headDmg || 0) + dmg;
-    if (!m.mute && m.headDmg >= m.maxHp * LB.headBreak) {
+    if (!m.mute && m.headDmg >= m.maxHp * LB.headBreak * aSkill('limb')) {
       m.mute = true; // 頭部的能力廢了（吐酸者吐不出來）
       if (m.st === 'spit') m.st = 'walk';
       aText(hx, hy - 14, KD.headText, '#7fe0c0', true);
@@ -2220,6 +2234,14 @@ function arenaUpdate(dt) {
   }
   A.rootT = Math.max(0, A.rootT - dt);
   A.guardCd = Math.max(0, (A.guardCd || 0) - dt);
+  if (A.boon.regen && A.phase === 'wave' && A.hearts < A.maxHearts) {
+    // 硬撐：一段時間沒受傷就慢慢回血
+    const RG = AR.boons.regen,
+      last = A.hurtLog && A.hurtLog.length ? A.hurtLog[A.hurtLog.length - 1].t : -99;
+    A.regenT = A.t - last < RG.wait ? 0 : (A.regenT || 0) + dt;
+    if (A.regenT >= RG.every)
+      ((A.regenT = 0), (A.hearts = Math.min(A.maxHearts, A.hearts + 0.5)), aText(60, 40, '+½', '#9cff7a'));
+  }
   if (A.guard) {
     A.guard.t += dt;
     A.fireCd = Math.max(A.fireCd, 0.12); // 舉著的時候不能開槍

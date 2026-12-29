@@ -29,6 +29,18 @@ HG_DATA.arena={
   /* 每把槍自己的「特性」升級（sig）：name 名稱｜stat 加強哪一個數值｜step 每級加多少｜text 畫面上的說明。等級上限在 mods.upgrades.sig。
      hardMul＝這把槍打硬目標（巨怪、菁英、BOSS）的傷害倍率（手槍 0.5，可以用特性升級補回來）
      pinVuln＝被釘住或被捕獸夾夾住的怪，受到「釘槍以外」的傷害倍率 */
+  depthCap:8,   // 全遊戲的難度天花板：撤離路線與小鎮的關底都是這個難度，其他關卡往回推
+  /* 能力（小鎮的能力店賣；可以升級）：step＝每級的效果、cost＝每一級要多少零件 */
+  skills:{
+    scav:{name:'拾荒',text:'殺怪掉補給的機率',step:0.25,cost:[10,16,24]},
+    limb:{name:'解剖',text:'打斷手腳、打爛頭需要的傷害',step:-0.15,cost:[10,16,24]},
+    boom:{name:'爆破',text:'投擲物、爆炸、機關的傷害',step:0.15,cost:[12,18,26]}},
+  /* BOSS 才給的能力（買不到）：regen＝wait 秒沒受傷後，每 every 秒回半顆心｜superPistol＝手槍傷害 +dmg，而且打硬目標不減半｜sentry＝每場戰鬥開始自動架一座砲塔在 at */
+  boons:{
+    holster:{name:'快拔槍套',text:'收著的槍會自己裝填'},
+    regen:{name:'硬撐',text:'8 秒沒受傷就慢慢回血',wait:8,every:6},
+    superPistol:{name:'改造手槍',text:'手槍傷害 +40%，打硬目標不再減半',dmg:0.4},
+    sentry:{name:'自動砲台',text:'每場戰鬥開始時自動架好一座砲塔',at:[0.6,0.5]}},
   carryMax:4,   // 最多帶幾把槍上場
   /* 腰帶：投擲物與道具最多帶 beltMax 種上場，照順序對應 beltKeys 這幾個鍵（在改裝畫面選要帶哪些）。草藥不佔腰帶，固定按 N */
   beltMax:4,beltKeys:['Z','X','C','V'],

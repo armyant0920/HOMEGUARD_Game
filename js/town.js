@@ -39,14 +39,13 @@ function townStart() {
   G.town = {
     turns: TOWN.turns,
     lv: {},
-    boss: aPick(TOWN.finals),
     seen: {},
     modal: null,
     at: null, // 現在在哪個地點（null＝剛進鎮）
-    log: '每回合去一個地點。先打幾場賺零件，到槍械行買槍、到五金行買東西，準備好了再去火車站。',
+    log: '每回合去一個地點。打倒各地點的 BOSS 會拿到能力，而且火車會少停一站。準備好了再去火車站。',
   };
   kitAsk();
-  TL.start('town', { boss: G.town.boss });
+  TL.start('town', {});
   state = 'town';
 }
 const townUsed = () => TOWN.turns - G.town.turns;
@@ -58,7 +57,14 @@ const townLevel = id => {
 };
 /* 下一次去的難度（遭遇的深度） */
 const townDepth = id =>
-  Math.min(TOWN.depth[2], Math.round(TOWN.depth[0] + townLv(id) * TOWN.depth[1] + townUsed() * TOWN.turnDepth));
+  Math.min(AR.depthCap - 1, Math.round(TOWN.depth[0] + townLv(id) * TOWN.depth[1] + townUsed() * TOWN.turnDepth));
+/* 火車要停哪幾站：BOSS 還沒打倒的戰鬥地點 */
+const townStations = () =>
+  Object.keys(TOWN.places).filter(id => {
+    const L = TOWN.places[id].levels,
+      bi = L ? L.findIndex(x => x.boss) : -1;
+    return bi >= 0 && townLv(id) <= bi;
+  });
 /* 獎勵寫成一句話 */
 function townRewardText(R) {
   const N = { scrap: '零件', ammo: '子彈', part: '插件' },
@@ -91,9 +97,17 @@ function townGo(id, sure) {
     const guns = A.arsenal.length;
     return townAsk(
       '前往' + P.name + '？',
-      '這是最終關卡：最高難度，關底是' +
-        TOWN_BOSS[T.boss] +
-        '。進去就不能回來了。' +
+      '搭上列車就不能回來了。' +
+        (townStations().length
+          ? '中途要停 ' +
+            townStations().length +
+            ' 站（' +
+            townStations()
+              .map(k => TOWN.places[k].name)
+              .join('、') +
+            '）：每一站車門打開，那裡的怪會衝上來，撐到關門。'
+          : '每個地點的 BOSS 你都打倒了：中途不停。') +
+        '最後一站是列車長。' +
         (T.turns > 0 ? '你還有 ' + T.turns + ' 個回合可以準備' + (guns < 2 ? '，而且身上只有手槍。' : '。') : ''),
       [
         { label: '出發', sub: '槍 ' + guns + ' 把 · ' + A.hearts + '/' + A.maxHearts + ' 心', act: () => townGo(id, true) },
@@ -186,10 +200,42 @@ function townArrive(id) {
   const T = G.town,
     P = TOWN.places[id];
   state = 'town';
-  if (P.kind === 'shop' || P.kind === 'guns') {
+  if (P.kind === 'guns') {
     T.log = P.name + '：買賣東西。';
-    shopRoll(P.kind === 'guns');
+    shopRoll(true);
     shopOpen();
+    return;
+  }
+  if (P.kind === 'skills') {
+    // 能力店：每種能力可以升級
+    const sc = Math.floor(A.scrap),
+      pct = v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+    townAsk(
+      P.name,
+      '這裡賣的不是槍的升級，是你自己的。可以買一樣。',
+      Object.keys(AR.skills)
+        .map(k => {
+          const S = AR.skills[k],
+            lv = A.skill[k] || 0,
+            c = S.cost[lv];
+          return {
+            label: S.name + ' ' + lv + '/' + S.cost.length,
+            sub:
+              c === undefined
+                ? '已經滿了（' + S.text + ' ' + pct(lv * S.step) + '）'
+                : c + ' 零件 · ' + S.text + ' ' + pct((lv + 1) * S.step),
+            off: c === undefined || sc < c,
+            act: () => (
+              (A.scrap -= c),
+              (A.skill[k] = lv + 1),
+              sfx.build(),
+              TL.ev('skill', { k, lv: lv + 1 }),
+              (T.log = S.name + '升到第 ' + (lv + 1) + ' 級。')
+            ),
+          };
+        })
+        .concat([{ label: '離開', sub: '', act: () => {} }]),
+    );
     return;
   }
   if (P.kind === 'clinic') {
@@ -211,26 +257,47 @@ function townArrive(id) {
     ]);
     return;
   }
-  const fin = P.kind === 'final',
-    L = fin ? null : townLevel(id),
-    d = fin ? TOWN.finalDepth : townDepth(id),
-    boss = fin ? T.boss : L.boss,
+  if (P.kind === 'final') return townTrain(townStations(), 0);
+  const L = townLevel(id),
     nd = {
-      type: fin || L.enc === 'boss' ? 'boss' : L.enc,
-      variant: fin ? null : L.variant || null,
+      type: L.enc === 'boss' ? 'boss' : L.enc,
+      variant: L.variant || null,
       loc: P.stage,
       dark: false,
       done: false,
-      tier: fin ? 3 : townLv(id) + 1, // 特色怪的行為隨地點的等級解鎖（混進幾隻由 routeEnc 依場景的 special 處理）
+      tier: Math.min(4, townLv(id) + 2), // 特色怪的行為隨地點的等級解鎖；跳過沒有特殊行為的第 1 級
     },
-    enc = routeEnc(nd, d, boss);
-  if (fin) {
-    // 關底只有 BOSS 自己那一波，不另外加怪
-  } else {
-    enc.final = false; // 地點的 BOSS 不是關底：打贏回地圖
-    enc.onClear = () => townFinish(id, A.obj && A.obj.failed);
-  }
+    enc = routeEnc(nd, townDepth(id), L.boss);
+  enc.final = false; // 地點的 BOSS 不是關底：打贏回地圖
+  enc.onClear = () => townFinish(id, A.obj && A.obj.failed);
   aBegin(enc);
+}
+/* 關底：搭上列車。stations＝還要停的站（地點的 id），i＝現在第幾站；全部過完是列車長 */
+function townTrain(stations, i) {
+  const stage = TOWN.places.final.stage;
+  if (i >= stations.length) {
+    const enc = routeEnc(
+      { type: 'boss', variant: null, loc: stage, dark: false, done: false, tier: 4 },
+      AR.depthCap,
+      'conductor',
+    );
+    aBegin(enc);
+    A.banner = '終點站';
+    A.bannerSub = '列車長在最後一節車廂';
+    A.bannerT = 2.6;
+    return;
+  }
+  const P = TOWN.places[stations[i]],
+    enc = routeEnc({ type: 'defend', variant: 'survive', loc: stage, dark: false, done: false, tier: 4 }, AR.depthCap - 1, null);
+  routeSpecial(enc, P.special, 'trainL', 4); // 這一站上車的是那個地點的怪
+  enc.time = TOWN.train.time;
+  enc.final = false;
+  enc.onClear = () => townTrain(stations, i + 1);
+  TL.ev('station', { k: stations[i], i: i + 1, of: stations.length });
+  aBegin(enc);
+  A.banner = '第 ' + (i + 1) + '／' + stations.length + ' 站：' + P.name;
+  A.bannerSub = '車門開了 — 撐 ' + TOWN.train.time + ' 秒到關門（你沒打倒這裡的 BOSS）';
+  A.bannerT = 3;
 }
 /* 打贏一個戰鬥地點：升一級、拿獎勵、回地圖 */
 function townFinish(id, failed) {
@@ -241,8 +308,20 @@ function townFinish(id, failed) {
   if (failed) return void (T.log = P.name + '：時間到，沒來得及清完。沒有獎勵，這個地點也沒有升級。');
   T.lv[id] = townLv(id) + 1;
   townGive(L.reward);
+  if (L.boon) {
+    A.boon[L.boon] = 1; // BOSS 的能力
+    if (L.boon === 'holster') A.mod.holster = 1;
+    TL.ev('boon', { k: L.boon });
+  }
   if (A.hearts < A.maxHearts) A.hearts = Math.min(A.maxHearts, A.hearts + 1);
-  T.log = P.name + '（第 ' + T.lv[id] + ' 級）清空了，回 1 心。拿到：' + townRewardText(L.reward) + '。';
+  T.log =
+    P.name +
+    '（第 ' +
+    T.lv[id] +
+    ' 級）清空了，回 1 心。拿到：' +
+    townRewardText(L.reward) +
+    (L.boon ? '，以及能力「' + AR.boons[L.boon].name + '」：' + AR.boons[L.boon].text + '。火車少停一站' : '') +
+    '。';
   state = 'town';
 }
 function townNodeAt(mx, my) {
@@ -281,7 +360,7 @@ function townDraw() {
   for (let i = 0; i < TOWN.turns; i++)
     rect(190 + i * 20, 36, 16, 14, i < T.turns ? (T.turns <= 3 ? '#ff5040' : '#ffd24a') : '#2a2e3a');
   ctx.fillStyle = '#ff8090';
-  ctx.fillText('關底：' + TOWN_BOSS[T.boss], 410, 48);
+  ctx.fillText('列車還要停 ' + townStations().length + ' 站', 410, 48);
   for (let k = 0; k < A.maxHearts; k++) {
     ctx.fillStyle = k + 1 <= A.hearts ? '#ff2d3d' : k + 0.5 <= A.hearts ? '#a8202c' : '#3a0d12';
     heart(560 + k * 20, 30, 7);
@@ -398,12 +477,17 @@ function townDraw() {
         '難度 ' +
         townDepth(hov) +
         '/' +
-        TOWN.depth[2] +
+        AR.depthCap +
         '。贏了拿到：' +
         townRewardText(L.reward) +
+        (L.boon ? '，還有能力「' + AR.boons[L.boon].name + '」（' + AR.boons[L.boon].text + '）' : '') +
         '。每去一次升一級。';
     } else if (P.kind === 'final')
-      tip = P.name + '：最終關卡，最高難度，關底是' + TOWN_BOSS[T.boss] + '。不花回合，隨時可以去；去了就沒有回頭路。';
+      tip =
+        P.name +
+        '：搭上列車離開。BOSS 還沒打倒的地點各是一站（現在 ' +
+        townStations().length +
+        ' 站），最後是列車長。不花回合，隨時可以去；去了就沒有回頭路。';
     else tip = P.name + '：' + P.note + '。花一個回合，不用打，可以一去再去。';
   }
   wrapText(tip, 32, H - 42, 584, 17);

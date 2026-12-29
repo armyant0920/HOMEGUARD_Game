@@ -15,7 +15,7 @@ function pickWeighted(list, wOf) {
   return list[0];
 }
 /* 第幾站的難度：第一站是 1，終點是 depthMax，中間照比例 */
-const routeDepth = step => 1 + Math.round((step * (ROUTE.depthMax - 1)) / ROUTE.steps);
+const routeDepth = step => 1 + Math.round((step * (AR.depthCap - 1)) / ROUTE.steps);
 /* 產生一個節點 */
 function routeNode(step, type, extra) {
   const combat = type !== 'camp' && type !== 'shop',

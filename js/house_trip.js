@@ -82,7 +82,7 @@ function hTripGo(id) {
   const T = AR_H.trips,
     P = T.places[id],
     lv = HS.tripLv[id] || 0,
-    d = clamp(Math.round(T.depth[0] + HS.night * T.depth[1] + lv * T.depth[2]), 1, ROUTE.depthMax),
+    d = clamp(Math.round(T.depth[0] + HS.night * T.depth[1] + lv * T.depth[2]), 1, AR.depthCap),
     enc = routeEnc({ type: 'search', variant: null, loc: P.stage, dark: false, done: false, tier: clamp(lv + 1, 1, 4) }, d, null);
   HS.ap--;
   HS.tripToday++;

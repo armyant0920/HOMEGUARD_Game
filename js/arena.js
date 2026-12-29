@@ -978,7 +978,7 @@ function aHit(m, dmg, o) {
     knock *= LB.knock[o.w] != null ? LB.knock[o.w] : 0.3; // 慢節奏：擊退與硬直看武器和部位，不用一般的算法
     stun = 0;
   }
-  if (m.hv && !o.raw && (o.zone === m.hv.zone || (m.hv.zone === 'head' && o.crit))) {
+  if (m.hv && !o.raw && (o.zone === m.hv.zone || ((m.hv.zone === 'head' || m.hv.zone === 'maw') && o.crit))) {
     m.hv.got += dmg; // 蓄力時打中亮出來的要害
     if (m.hv.got >= m.hv.need) {
       m.hv = null;
@@ -1317,7 +1317,7 @@ function aHitTest(m, px, py, pad, pierce) {
   }
   if (f.weak && Math.hypot(px - (q.x + f.weak.x * s), py - (q.y + f.weak.y * s)) <= f.weak.r * s + pad)
     return { crit: true, weak: true };
-  const openMaw = m.st === 'windup' || m.st === 'c_wind' || m.st === 'attack' || m.st === 'charge';
+  const openMaw = m.st === 'windup' || m.st === 'c_wind' || m.st === 'attack' || m.st === 'charge' || !!m.hv; // 蓄力重擊時嘴也是張開的
   if (m.M.armorHead) {
     if (!openMaw && f.head && Math.hypot(px - (q.x + d * f.head.x * s), py - (q.y + f.head.y * s)) <= f.head.r * s + pad)
       return { crit: false, plated: true }; // 平常打頭沒用
@@ -2400,7 +2400,7 @@ function aHeavy(m, dt) {
   if (A.mons.some(o => o.hv) || xDeprived()) return false; // 同時只會有一隻在蓄力，才看得清楚要打誰；你被剝奪操作時也不會開始
   m.hvT -= dt;
   if (m.hvT > 0) return false;
-  m.hv = { t: HV.wind, zone: aPick(['head', 'arm', 'leg']), got: 0, need: m.maxHp * HV.need };
+  m.hv = { t: HV.wind, zone: m.M.armorHead ? 'maw' : aPick(['head', 'arm', 'leg']), got: 0, need: m.maxHp * HV.need };
   sfxAtA(m, 'alert');
   return true;
 }

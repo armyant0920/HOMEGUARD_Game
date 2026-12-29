@@ -390,7 +390,7 @@ function aDrawMon(m) {
   } // 菁英標記（小星）
   if (m.hv) {
     // 蓄力重擊：要害上一個收縮的圈，旁邊是破招進度
-    const zy = m.hv.zone === 'head' ? 0.88 : m.hv.zone === 'leg' ? 0.16 : 0.58,
+    const zy = m.hv.zone === 'maw' ? 30 / m.M.h : m.hv.zone === 'head' ? 0.88 : m.hv.zone === 'leg' ? 0.16 : 0.58,
       zx = m.hv.zone === 'arm' ? m.M.hw * s * 0.8 : 0,
       cy = q.y - m.M.h * s * zy,
       k = m.hv.t / AR.heavyHit.wind,

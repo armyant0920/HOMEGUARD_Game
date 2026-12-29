@@ -20,7 +20,7 @@ const routeDepth = step => 1 + Math.round((step * (ROUTE.depthMax - 1)) / ROUTE.
 function routeNode(step, type, extra) {
   const combat = type !== 'camp' && type !== 'shop',
     locIds = Object.keys(AR.stages).filter(id => !AR.stages[id].reserved),
-    vr = { defend: ['survive', 'rush', 'timed'], search: ['breakout'], elite: ['hunt'] }[type];
+    vr = { defend: ['survive', 'rush', 'timed'], elite: ['hunt'] }[type];
   return Object.assign(
     {
       step,
@@ -126,7 +126,7 @@ registerMode({
   lines: [
     '沿著地圖一路撤離：每個節點是不同地點的一場戰鬥，終點是 BOSS。',
     '十站加終點的 BOSS。只看得到下一步的內容，再往後是問號，走到了才決定；最後一站可以從幾隻 BOSS 裡選對手。',
-    '守夜、搜索、護衛、菁英、死守、突圍、獵殺、湧入、限時，另有營地與商人。各地點有自己的特色怪。',
+    '守夜、搜索、護衛、菁英、死守、獵殺、湧入、限時，另有營地與商人。各地點有自己的特色怪。',
     '有些節點不用殺光怪，看畫面上方的目標。',
   ],
   start: () => routeStart(),

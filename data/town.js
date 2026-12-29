@@ -36,7 +36,7 @@ window.HG_DATA.town = {
       {enc:'elite',reward:{scrap:28,ammo:3,part:2}},
       {enc:'boss',boss:'maw',reward:{scrap:40,part:2,ammo:3}}]},
     truck   :{name:'軍用卡車',x:356,y:336,kind:'fight',stage:'warehouse',special:'soldier',levels:[
-      {enc:'search',variant:'breakout',reward:{scrap:14,ammo:2,mine:1}},
+      {enc:'search',reward:{scrap:14,ammo:2,mine:1}},
       {enc:'defend',variant:'rush',reward:{scrap:22,ammo:2,frost:1}},
       {enc:'elite',reward:{scrap:28,ammo:3,frost:2,part:1}},
       {enc:'boss',boss:'hive',reward:{scrap:40,part:2,frost:2}}]},

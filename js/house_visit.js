@@ -85,20 +85,32 @@ function hVisitInfo() {
     ],
   };
 }
-function hVisitClick(mx, my) {
-  const o = modalClick(hVisitInfo(), mx, my);
-  if (!o) return;
-  TL.ev('day', { a: '訪客：' + o.label, scrap: Math.floor(A.scrap) });
-  o.act();
-  HS.visitor = null;
-  sfx.build();
-}
-/* 接在白天畫面上：有訪客時蓋上對話框、點擊只給對話框 */
+/* 白天畫面上的對話框：每一種是 {on 現在要不要顯示, info 內容, done 選完之後（o＝選了哪一項）}，排在前面的先顯示。
+   要加新的對話框：H_DAY_ASK.push(...) 就好，不用再包一層畫面。 */
+const H_DAY_ASK = [
+  {
+    on: () => HS.visitor,
+    info: () => hVisitInfo(),
+    done(o) {
+      TL.ev('day', { a: '訪客：' + o.label, scrap: Math.floor(A.scrap) });
+      HS.visitor = null;
+    },
+  },
+];
 {
-  const day = SCREENS.hday;
+  const day = SCREENS.hday,
+    cur = () => H_DAY_ASK.find(a => a.on());
   SCREENS.hday = {
-    draw: () => (day.draw(), HS.visitor ? modalDraw(hVisitInfo()) : HS.tripPick && modalDraw(hTripInfo())),
-    click: (x, y) => (HS.visitor ? hVisitClick(x, y) : HS.tripPick ? hTripClick(x, y) : day.click(x, y)),
+    draw: () => (day.draw(), cur() && modalDraw(cur().info())),
+    click(x, y) {
+      const a = cur();
+      if (!a) return day.click(x, y);
+      const o = modalClick(a.info(), x, y);
+      if (!o) return;
+      a.done(o); // 先收起對話框，選項做的事才不會被擋住
+      o.act();
+      sfx.build();
+    },
     music: day.music,
   };
 }

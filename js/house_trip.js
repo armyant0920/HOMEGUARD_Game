@@ -53,13 +53,7 @@ function hTripInfo() {
     opts,
   };
 }
-function hTripClick(mx, my) {
-  const o = modalClick(hTripInfo(), mx, my);
-  if (!o) return;
-  HS.tripPick = false;
-  sfx.build();
-  o.act();
-}
+H_DAY_ASK.push({ on: () => HS.tripPick, info: () => hTripInfo(), done: () => (HS.tripPick = false) });
 const TRIP_HOOKS = {
   keyDown(e, k) {
     if (k !== 't' || A.phase !== 'wave') return false;
@@ -139,29 +133,16 @@ function hTripEnd(full) {
 }
 /* 把帶回來的機關裝在哪個方向 */
 function hDevInfo() {
-  const D = AR.props[HS.devPick].dev;
+  const kind = HS.devPick,
+    D = AR.props[kind].dev;
   return {
     title: '帶回來的' + D.name + '要裝在哪裡？',
     text: '晚上開槍打它就啟動，冷卻後可以再用。裝了就不能搬。',
     opts: HS.rooms.map(r => ({
       label: r.name,
       sub: (r.devs || []).length ? '這裡已經有：' + r.devs.map(k => AR.props[k].dev.name).join('、') : '',
-      act: () => ((r.devs = r.devs || []).push(HS.devPick), hLog(D.name + '裝在' + r.name.split(' · ')[1] + '了。')),
+      act: () => ((r.devs = r.devs || []).push(kind), hLog(D.name + '裝在' + r.name.split(' · ')[1] + '了。')),
     })),
   };
 }
-{
-  const day = SCREENS.hday;
-  SCREENS.hday = {
-    draw: () => (day.draw(), HS.devPick && modalDraw(hDevInfo())),
-    click(x, y) {
-      if (!HS.devPick) return day.click(x, y);
-      const o = modalClick(hDevInfo(), x, y);
-      if (!o) return;
-      o.act();
-      HS.devPick = null;
-      sfx.build();
-    },
-    music: day.music,
-  };
-}
+H_DAY_ASK.unshift({ on: () => HS.devPick, info: () => hDevInfo(), done: () => (HS.devPick = null) }); // 排最前面：剛回家先決定裝哪裡

@@ -67,7 +67,7 @@ function xTankerHit(m, o) {
   if (o.raw) return 0.5; // 爆炸、陷阱
   const v = o.hx === undefined ? null : xValves(m).find(v => !v.open && Math.hypot(o.hx - v.x, o.hy - v.y) <= v.r + 2);
   if (!v) {
-    if (Math.random() < 0.25) aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, '打不穿 — 瞄準發亮的閥門', '#ffd24a');
+    if (Math.random() < 0.25) aSay(m, '打不穿 — 瞄準發亮的閥門', '#ffd24a');
     sfx.clang();
     return T.bodyMul;
   }
@@ -95,7 +95,7 @@ function xHitMul(m, o) {
   if (m.rolling && !o.raw) return m.M.roll.block; // 滾動中的油人：很難打傷
   if (o.plated && A.t > (m.plateT || 0)) {
     m.plateT = A.t + 1.6; // 巨怪：平常打頭沒用，提醒要等牠張嘴
-    aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, '頭打不穿 — 等牠蓄力時打肚子上的嘴', '#ffd24a');
+    aSay(m, '頭打不穿 — 等牠蓄力時打肚子上的嘴', '#ffd24a');
     sfx.clang();
   }
   if (m.M.pus && m.pus > 0 && o.hx !== undefined) {
@@ -107,7 +107,7 @@ function xHitMul(m, o) {
     }
   }
   if (xTv(m, 'armor') && !o.raw && (o.crit || o.zone === 'head' || o.zone === 'arm' || o.zone === 'leg')) {
-    if (Math.random() < 0.35) aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, '盔甲 — 打身體', '#9aa4b4');
+    if (Math.random() < 0.35) aSay(m, '盔甲 — 打身體', '#9aa4b4');
     sfx.clang();
     return m.M.sol.armor; // 4 級的士兵：頭盔、護手、護腳
   }
@@ -116,7 +116,7 @@ function xHitMul(m, o) {
       m.ice = 0.01; // 火：馬上解凍
       return 1;
     }
-    if (Math.random() < 0.3) aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, '冰殼：傷害大減（火可以融掉）', '#9ad8ff');
+    if (Math.random() < 0.3) aSay(m, '冰殼：傷害大減（火可以融掉）', '#9ad8ff');
     return xTv(m, 'block') || m.M.ice.block;
   }
   if (!m.elite && aShielded(m) && !xTv(m, 'solid') && !o.raw && m.st !== 'attack' && m.st !== 'hurt') {
@@ -218,8 +218,18 @@ function xPrep(m, dt, done) {
 }
 /* 不疊加規則：玩家現在是不是被剝奪操作（黏住、被抓、手麻、閃白、孢子霧） */
 const xDeprived = () => !!(A.rootT > 0 || A.grab || A.stunT > 0 || A.blindT > 0 || A.sporeT > 0);
+/* 「蓄力」有哪幾種：on＝這隻怪現在是不是在蓄這一種｜off＝怎麼打斷（沒寫＝強光打不斷）。
+   要加新的蓄力招式：在這裡加一行，「不疊加規則」和配電箱的強光就會自動認得它 */
+const X_WIND = [
+  { on: m => !!m.hv, off: m => (m.hv = null) }, // 蓄力重擊
+  { on: m => !!m.prep, off: m => (m.prep = null) }, // 瞄準、丟東西、嚎叫
+  { on: m => !!m.lance, off: m => (m.lance = null) }, // 蟲群集結
+  { on: m => !!m.M.tanker && m.st === 'windup' }, // 油罐蓄力噴火
+];
+const xWinding = m => m.st !== 'dead' && X_WIND.some(w => w.on(m));
+const xCancelWind = m => X_WIND.forEach(w => w.off && w.on(m) && w.off(m));
 /* 有沒有怪正在蓄力、要你在時限內回應 */
-const xChecking = () => A.mons.some(m => m.st !== 'dead' && (m.hv || m.prep || m.lance || (m.M.tanker && m.st === 'windup')));
+const xChecking = () => A.mons.some(xWinding);
 /* 有怪在蓄力時，新來的剝奪效果只剩一小段 */
 const xSoft = () => (xChecking() ? AR.fair.softMul : 1);
 function xPrepStart(m, k, wind, text) {
@@ -902,9 +912,7 @@ const X_DEV = {
     for (const m of aAlive())
       if (!m.M.part && m.st !== 'enter' && m.st !== 'ceil') {
         // 強光：全場暈住，正在蓄力的全部被打斷
-        m.hv = null;
-        m.prep = null;
-        m.lance = null;
+        xCancelWind(m);
         if (m.M.big) continue;
         m.vz = -D.push;
         m.st = 'hurt';
@@ -1194,15 +1202,10 @@ function xDrawDevices() {
     for (let i = 0; i < 70; i++)
       ar(ax, (i * 53 + Math.floor(A.t * 400)) % LW, (i * 97 + Math.floor(A.t * 700)) % FLOOR1, 1, 6, 'rgba(180,210,255,0.5)');
 }
-function xDrawTop() {
-  xDrawDevices();
-  xGunDraw();
-  for (const m of A.mons) {
-    if (m.st === 'dead' || m.away) continue;
-    const q = aPos(m),
-      s = q.s,
-      hh = m.M.h * s,
-      hw = m.M.hw * s;
+/* 畫在怪身上的標記（等級、蓄力、盔甲、膿包、冰殼…）。每一項是一個函式，自己判斷要不要畫。
+   要加新的標記：在這個清單加一個函式就好，不用動別的地方。q＝牠在畫面上的位置、s＝縮放、hw／hh＝半寬與身高（畫面上的） */
+const X_MARKS = [
+  (m, q, s, hw, hh) => {
     if (m.M.tanker) {
       // 肚子正中的噴嘴（母火）：蓄力時變大；噴火時一道火柱朝你噴過來
       const hx = q.x,
@@ -1221,6 +1224,8 @@ function xDrawTop() {
           ar(ax, fx - w / 2, fy - w / 2, w, w, i % 3 ? 'rgba(255,106,30,0.75)' : 'rgba(255,216,90,0.8)');
         }
     }
+  },
+  (m, q, s, hw, hh) => {
     if (m.M.pus && m.st !== 'dead') {
       // 膨脹者背上的膿包：平常暗暗一小顆，鼓起來時變大發亮、外面一圈提示
       const v = xPus(m),
@@ -1239,9 +1244,11 @@ function xDrawTop() {
         ax.stroke();
       }
     }
-    if (m.M.armorHead && (m.st === 'windup' || m.st === 'c_wind')) {
+  },
+  (m, q, s, hw, hh) => {
+    if (m.M.maw && (m.st === 'windup' || m.st === 'c_wind')) {
       // 巨怪蓄力：肚子上的嘴張開，這是牠唯一的弱點——打中就破招
-      const my = q.y - 30 * s,
+      const my = q.y - m.M.maw.y * s,
         k = (A.t * 3) % 1;
       ax.strokeStyle = 'rgba(255,210,74,' + (1 - k * 0.6).toFixed(2) + ')';
       ax.lineWidth = 2;
@@ -1256,9 +1263,13 @@ function xDrawTop() {
         ax.textAlign = 'left';
       }
     }
+  },
+  (m, q, s, hw, hh) => {
     if (m.M.tiers && xTier(m) && m.tier > 1)
       for (let i = 0; i < m.tier; i++)
         ar(ax, q.x - m.tier * 2 + i * 4, q.y - hh - 5 * s - 3, 3, 3, i < m.tier ? '#ffd24a' : '#333'); // 等級：頭上幾顆黃點
+  },
+  (m, q, s, hw, hh) => {
     if (m.prep) {
       // 在準備出手：頭上一條進度；舉槍＝瞄準你的紅線；手榴彈／閃光彈＝頭上那一顆；嚎叫＝一圈圈聲波
       const k = 1 - m.prep.t / m.prep.t0,
@@ -1285,6 +1296,8 @@ function xDrawTop() {
       ar(ax, q.x - 10, q.y - hh - 16 * s, 20, 2, '#0b0a10');
       ar(ax, q.x - 10, q.y - hh - 16 * s, 20 * k, 2, '#ff6050');
     }
+  },
+  (m, q, s, hw, hh) => {
     if (xTv(m, 'armor')) {
       // 4 級的士兵：頭盔、護手、護腳（灰色的鐵片）
       ar(ax, q.x - hw * 0.8, q.y - hh * 1.0, hw * 1.6, hh * 0.1, '#7a8494');
@@ -1293,8 +1306,12 @@ function xDrawTop() {
       ar(ax, q.x - hw * 0.7, q.y - hh * 0.22, hw * 0.5, hh * 0.14, '#7a8494');
       ar(ax, q.x + hw * 0.2, q.y - hh * 0.22, hw * 0.5, hh * 0.14, '#7a8494');
     }
+  },
+  (m, q, s, hw, hh) => {
     if (xTv(m, 'baton'))
       ar(ax, q.x + hw * 0.9, q.y - hh * 0.6, Math.max(1, 2 * s), hh * 0.3, Math.sin(A.t * 20) > 0 ? '#9ad8ff' : '#2a3a6a'); // 電擊棒
+  },
+  (m, q, s, hw, hh) => {
     if (m.rolling) {
       // 滾動中的油人：一顆轉動的黑球蓋在身上
       const rr = hh * 0.42,
@@ -1316,8 +1333,12 @@ function xDrawTop() {
         '#8a7ad0',
       );
     }
+  },
+  (m, q, s, hw, hh) => {
     if (m.buffT > 0)
       for (let i = 0; i < 2; i++) ar(ax, q.x - 4 + i * 5, q.y - hh - 6 * s - ((A.t * 12 + i * 3) % 6), 3, 3, '#ff5030'); // 被嚎叫強化：往上竄的紅點
+  },
+  (m, q, s, hw, hh) => {
     if (m.kind === 'tentacle' && m.st === 'windup' && (m.fromE || m.z < 0.6)) {
       // 觸手要吐酸了：一團酸液從根部湧到口部，口張開
       const k = clamp(1 - m.t / 0.9, 0, 1),
@@ -1334,11 +1355,15 @@ function xDrawTop() {
       ax.fill();
       if (k > 0.6) ar(ax, q.x - s, q.y - hh * 0.95 - s, 2 * s, 2 * s, '#9cff7a');
     }
+  },
+  (m, q, s, hw, hh) => {
     if (m.M.oil && !(m.ablaze > 0)) {
       const fh = (4 + Math.sin(A.t * 14 + m.id) * 1.5) * s; // 油人頭上的火苗
       ar(ax, q.x - s, q.y - hh - fh, Math.max(2, 2 * s), fh, '#ff6a1e');
       ar(ax, q.x - s * 0.5, q.y - hh - fh * 0.6, Math.max(1, s), fh * 0.6, '#ffd85a');
     }
+  },
+  (m, q, s, hw, hh) => {
     if (m.M.tanker && m.st === 'windup') {
       // 蓄力噴火：頭上一個要打的圈，下面一條「打斷」的進度
       const F = m.M.tanker.flame,
@@ -1357,6 +1382,8 @@ function xDrawTop() {
       ax.textAlign = 'center';
       ax.fillText('集火這裡打斷 ' + Math.round(k * 100) + '%', q.x, hy - r - 12);
     }
+  },
+  (m, q, s, hw, hh) => {
     if (m.M.tanker)
       for (const v of xValves(m)) {
         // 閥門：沒爆的發亮（可以打），爆了的一直噴油
@@ -1373,6 +1400,8 @@ function xDrawTop() {
         ax.stroke();
         ar(ax, v.x - 1, v.y - 1, 2, 2, '#fff2a0');
       }
+  },
+  (m, q, s, hw, hh) => {
     if (!m.elite && aShielded(m) && m.st !== 'attack') {
       const bw = hw * 1.7,
         by = q.y - hh * 0.8;
@@ -1382,6 +1411,8 @@ function xDrawTop() {
       ar(ax, q.x - bw * 0.3, by + hh * 0.08, bw * 0.6, hh * 0.1, '#8ab8e8'); // 觀察窗
       ar(ax, q.x - bw * 0.35, by + hh * 0.3, bw * 0.7, Math.max(1, 2 * s), '#e8e8e8');
     }
+  },
+  (m, q, s, hw, hh) => {
     if (m.ice > 0) {
       ax.fillStyle = 'rgba(150,215,255,0.38)';
       ax.fillRect(q.x - hw - 2, q.y - hh - 2, hw * 2 + 4, hh + 3);
@@ -1395,6 +1426,8 @@ function xDrawTop() {
           '#ffffff',
         );
     }
+  },
+  (m, q, s, hw, hh) => {
     if (m.ablaze > 0)
       for (let i = 0; i < 9; i++) {
         const fx = q.x - hw + ((i + 0.5) * hw * 2) / 9,
@@ -1403,59 +1436,89 @@ function xDrawTop() {
         ar(ax, fx - 1, fy - h, Math.max(2, 3 * s), h, '#ff6a1e');
         ar(ax, fx, fy - h * 0.6, Math.max(1, 2 * s), h * 0.6, '#ffd85a');
       }
+  },
+  (m, q, s, hw, hh) => {
     if (m.rootT > 0) {
       ar(ax, q.x - hw, q.y - 3 * s, hw * 2, Math.max(1, 2 * s), '#a8aec0');
       for (let i = 0; i < 4; i++) ar(ax, q.x - hw + (i * hw * 2) / 3 - 1, q.y - 6 * s, Math.max(1, s), 4 * s, '#d8dce8');
     }
-  }
-  if (A.oiled > 0) {
-    // 身上有油：畫面四周往下流的黑油
-    for (let i = 0; i < 14; i++) {
-      const x0 = (i * 37 + 11) % LW,
-        len = 18 + ((i * 53) % 40) + Math.sin(A.t * 2 + i) * 6;
-      ar(ax, x0, 0, 5 + (i % 3) * 2, len, 'rgba(8,8,14,0.8)');
-      ar(ax, x0 + 1, len - 3, 2, 2, '#6a5ab0');
+  },
+];
+/* 蓋在整個畫面上的效果（身上有油、手麻、孢子霧、閃白、瓦斯、濺到鏡頭的血）。要加新的：加一個函式 */
+const X_SCREEN = [
+  () => {
+    if (A.oiled > 0) {
+      // 身上有油：畫面四周往下流的黑油
+      for (let i = 0; i < 14; i++) {
+        const x0 = (i * 37 + 11) % LW,
+          len = 18 + ((i * 53) % 40) + Math.sin(A.t * 2 + i) * 6;
+        ar(ax, x0, 0, 5 + (i % 3) * 2, len, 'rgba(8,8,14,0.8)');
+        ar(ax, x0 + 1, len - 3, 2, 2, '#6a5ab0');
+      }
+      ax.fillStyle = '#ffd24a';
+      ax.font = 'bold 11px monospace';
+      ax.textAlign = 'center';
+      ax.fillText('身上有油 ' + A.oiled.toFixed(0) + 's — 別讓火靠近', 240, 74);
     }
-    ax.fillStyle = '#ffd24a';
-    ax.font = 'bold 11px monospace';
-    ax.textAlign = 'center';
-    ax.fillText('身上有油 ' + A.oiled.toFixed(0) + 's — 別讓火靠近', 240, 74);
+  },
+  () => {
+    if (A.stunT > 0) {
+      ax.fillStyle = 'rgba(120,180,255,' + (0.18 + Math.sin(A.t * 40) * 0.08).toFixed(2) + ')'; // 被電擊棒打中：畫面發藍
+      ax.fillRect(0, 0, LW, LH);
+    }
+  },
+  () => {
+    if (A.sporeT > 0) {
+      ax.fillStyle = 'rgba(70,140,50,' + clamp((A.sporeT / AR.nest.spore.fog) * 0.75, 0, 0.6).toFixed(2) + ')'; // 孢子：綠霧
+      ax.fillRect(0, 0, LW, LH);
+      for (let i = 0; i < 24; i++)
+        ar(ax, (i * 71 + Math.floor(A.t * 30)) % LW, (i * 43 + Math.floor(A.t * 18)) % LH, 2, 2, 'rgba(200,240,160,0.5)');
+    }
+  },
+  () => {
+    if (A.blindT > 0) {
+      ax.fillStyle = 'rgba(255,255,255,' + clamp((A.blindT / AR.monsters.riot.riot.blind) * 1.4, 0, 0.97).toFixed(2) + ')'; // 閃光彈：全白，慢慢恢復
+      ax.fillRect(0, 0, LW, LH);
+    }
+  },
+  () => {
+    if (A.gas) {
+      ax.fillStyle = 'rgba(190,220,120,' + (0.12 + Math.sin(A.t * 10) * 0.05) + ')'; // 瓦斯：整個房間發黃
+      ax.fillRect(0, 0, LW, FLOOR1);
+      ax.fillStyle = '#ffe060';
+      ax.font = 'bold 14px monospace';
+      ax.textAlign = 'center';
+      ax.fillText('瓦斯 ' + A.gas.t.toFixed(1), 240, 60);
+    }
+  },
+  () => {
+    for (const b of A.screenBlood) {
+      const k = b.t / b.life,
+        y = b.y + k * k * 60; // 慢慢往下滑
+      ax.globalAlpha = clamp((1 - k) * 1.4, 0, 0.8);
+      ax.fillStyle = b.green ? '#3a7a1e' : '#7a0c14';
+      ax.beginPath();
+      ax.ellipse(b.x, y, b.r, b.r * 1.15, 0, 0, 6.28);
+      ax.fill();
+      ax.fillRect(b.x - b.r * 0.25, y, b.r * 0.5, b.r * (1 + k * 3));
+      ax.fillStyle = b.green ? '#1e4a12' : '#4a060c';
+      ax.beginPath();
+      ax.ellipse(b.x + b.r * 0.2, y + b.r * 0.2, b.r * 0.5, b.r * 0.55, 0, 0, 6.28);
+      ax.fill();
+      ax.globalAlpha = 1;
+    }
+  },
+];
+function xDrawTop() {
+  xDrawDevices();
+  xGunDraw();
+  for (const m of A.mons) {
+    if (m.st === 'dead' || m.away) continue;
+    const q = aPos(m),
+      s = q.s,
+      hh = m.M.h * s,
+      hw = m.M.hw * s;
+    for (const f of X_MARKS) f(m, q, s, hw, hh);
   }
-  if (A.stunT > 0) {
-    ax.fillStyle = 'rgba(120,180,255,' + (0.18 + Math.sin(A.t * 40) * 0.08).toFixed(2) + ')'; // 被電擊棒打中：畫面發藍
-    ax.fillRect(0, 0, LW, LH);
-  }
-  if (A.sporeT > 0) {
-    ax.fillStyle = 'rgba(70,140,50,' + clamp((A.sporeT / AR.nest.spore.fog) * 0.75, 0, 0.6).toFixed(2) + ')'; // 孢子：綠霧
-    ax.fillRect(0, 0, LW, LH);
-    for (let i = 0; i < 24; i++)
-      ar(ax, (i * 71 + Math.floor(A.t * 30)) % LW, (i * 43 + Math.floor(A.t * 18)) % LH, 2, 2, 'rgba(200,240,160,0.5)');
-  }
-  if (A.blindT > 0) {
-    ax.fillStyle = 'rgba(255,255,255,' + clamp((A.blindT / AR.monsters.riot.riot.blind) * 1.4, 0, 0.97).toFixed(2) + ')'; // 閃光彈：全白，慢慢恢復
-    ax.fillRect(0, 0, LW, LH);
-  }
-  if (A.gas) {
-    ax.fillStyle = 'rgba(190,220,120,' + (0.12 + Math.sin(A.t * 10) * 0.05) + ')'; // 瓦斯：整個房間發黃
-    ax.fillRect(0, 0, LW, FLOOR1);
-    ax.fillStyle = '#ffe060';
-    ax.font = 'bold 14px monospace';
-    ax.textAlign = 'center';
-    ax.fillText('瓦斯 ' + A.gas.t.toFixed(1), 240, 60);
-  }
-  for (const b of A.screenBlood) {
-    const k = b.t / b.life,
-      y = b.y + k * k * 60; // 慢慢往下滑
-    ax.globalAlpha = clamp((1 - k) * 1.4, 0, 0.8);
-    ax.fillStyle = b.green ? '#3a7a1e' : '#7a0c14';
-    ax.beginPath();
-    ax.ellipse(b.x, y, b.r, b.r * 1.15, 0, 0, 6.28);
-    ax.fill();
-    ax.fillRect(b.x - b.r * 0.25, y, b.r * 0.5, b.r * (1 + k * 3));
-    ax.fillStyle = b.green ? '#1e4a12' : '#4a060c';
-    ax.beginPath();
-    ax.ellipse(b.x + b.r * 0.2, y + b.r * 0.2, b.r * 0.5, b.r * 0.55, 0, 0, 6.28);
-    ax.fill();
-    ax.globalAlpha = 1;
-  }
+  for (const f of X_SCREEN) f();
 }

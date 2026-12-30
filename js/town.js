@@ -337,11 +337,7 @@ function townFinish(id, failed) {
   if (failed) return void (T.log = P.name + '：時間到，沒來得及清完。沒有獎勵，這個地點也沒有升級。');
   T.lv[id] = townLv(id) + 1;
   townGive(L.reward);
-  if (L.boon) {
-    A.boon[L.boon] = 1; // BOSS 的能力
-    if (L.boon === 'holster') A.mod.holster = 1;
-    TL.ev('boon', { k: L.boon });
-  }
+  if (L.boon) bGive(L.boon); // BOSS 的能力
   if (A.hearts < A.maxHearts) A.hearts = Math.min(A.maxHearts, A.hearts + 1);
   T.log =
     P.name +

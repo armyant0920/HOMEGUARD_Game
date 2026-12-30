@@ -32,11 +32,16 @@ function aUp(k, u) {
   const W = aWbase(k);
   return Object.assign({}, AR.mods.upgrades[u], u === 'sig' ? W.sig : null, (W.up || {})[u]);
 }
+/* 在這隻怪的頭上跳一行字 */
+function aSay(m, text, col, big) {
+  const q = aPos(m);
+  aText(q.x, q.y - m.M.h * q.s - 12, text, col, big);
+}
 /* 能力的倍率：1 + 等級 × 每級的效果 */
 const aSkill = k => 1 + ((A.skill && A.skill[k]) || 0) * AR.skills[k].step;
 function aWdef(k) {
   const w = Object.assign({}, aWbase(k || A.weapon));
-  if (A.boon && A.boon.superPistol && w.hardMul < 1) ((w.dmg *= 1 + AR.boons.superPistol.dmg), (w.hardMul = 1)); // 改造手槍
+  if (A.boon) bHook('wdef', w); // BOSS 給的能力（js/boons.js）
   w.pierce = w.pierce || 0;
   w.poiseMul = 1;
   // 這把槍自己買的升級
@@ -355,13 +360,7 @@ function aBegin(enc) {
     const d = aWdef(w);
     A.ws[w].mag = d.mag;
   }
-  if (A.boon.sentry) {
-    // 自動砲台：每場開始就架好一座
-    const p = aMkProp('turret', AR.boons.sentry.at[0], AR.boons.sentry.at[1]);
-    p.ammo = p.ammo0 = AR.deploy.ammo;
-    p.fireT = 1;
-    A.props.push(p);
-  }
+  bHook('begin');
   state = 'arena';
   aNextWave();
 }
@@ -1380,10 +1379,11 @@ function aHitTest(m, px, py, pad, pierce) {
   if (f.weak && Math.hypot(px - (q.x + f.weak.x * s), py - (q.y + f.weak.y * s)) <= f.weak.r * s + pad)
     return { crit: true, weak: true };
   const openMaw = m.st === 'windup' || m.st === 'c_wind' || m.st === 'attack' || m.st === 'charge' || !!m.hv; // 蓄力重擊時嘴也是張開的
-  if (m.M.armorHead) {
+  if (m.M.maw) {
     if (!openMaw && f.head && Math.hypot(px - (q.x + d * f.head.x * s), py - (q.y + f.head.y * s)) <= f.head.r * s + pad)
       return { crit: false, plated: true }; // 平常打頭沒用
-    if (openMaw && Math.abs(px - q.x) <= 15 * s + pad && Math.abs(py - (q.y - 30 * s)) <= 10 * s + pad) return { crit: true };
+    if (openMaw && Math.abs(px - q.x) <= m.M.maw.hw * s + pad && Math.abs(py - (q.y - m.M.maw.y * s)) <= m.M.maw.hh * s + pad)
+      return { crit: true };
   } else if (
     f.head &&
     m.kind !== 'boss' &&
@@ -2234,14 +2234,7 @@ function arenaUpdate(dt) {
   }
   A.rootT = Math.max(0, A.rootT - dt);
   A.guardCd = Math.max(0, (A.guardCd || 0) - dt);
-  if (A.boon.regen && A.phase === 'wave' && A.hearts < A.maxHearts) {
-    // 硬撐：一段時間沒受傷就慢慢回血
-    const RG = AR.boons.regen,
-      last = A.hurtLog && A.hurtLog.length ? A.hurtLog[A.hurtLog.length - 1].t : -99;
-    A.regenT = A.t - last < RG.wait ? 0 : (A.regenT || 0) + dt;
-    if (A.regenT >= RG.every)
-      ((A.regenT = 0), (A.hearts = Math.min(A.maxHearts, A.hearts + 0.5)), aText(60, 40, '+½', '#9cff7a'));
-  }
+  bHook('update', dt);
   if (A.guard) {
     A.guard.t += dt;
     A.fireCd = Math.max(A.fireCd, 0.12); // 舉著的時候不能開槍
@@ -2484,7 +2477,7 @@ function aHeavy(m, dt) {
   if (A.mons.some(o => o.hv) || xDeprived()) return false; // 同時只會有一隻在蓄力，才看得清楚要打誰；你被剝奪操作時也不會開始
   m.hvT -= dt;
   if (m.hvT > 0) return false;
-  m.hv = { t: HV.wind, zone: m.M.armorHead ? 'maw' : aPick(['head', 'arm', 'leg']), got: 0, need: m.maxHp * HV.need };
+  m.hv = { t: HV.wind, zone: m.M.maw ? 'maw' : aPick(['head', 'arm', 'leg']), got: 0, need: m.maxHp * HV.need };
   sfxAtA(m, 'alert');
   return true;
 }
@@ -2497,7 +2490,7 @@ function aBruteThrow(m, dt) {
   m.throwT = T;
   const roll = Math.random() < 0.5; // 一半用丟的，一半把石頭滾過來
   aLaunch(m, roll ? 'boulder' : 'rock');
-  aText(aPos(m).x, aPos(m).y - m.M.h * aPos(m).s - 10, roll ? '滾石頭！打碎它' : '丟東西！打下來', '#ffd24a', true);
+  aSay(m, roll ? '滾石頭！打碎它' : '丟東西！打下來', '#ffd24a', true);
 }
 /* 啃屍者：有屍體就去吃，吃完長大。回傳 true＝這一幀牠在忙這件事 */
 function aEat(m, dt) {

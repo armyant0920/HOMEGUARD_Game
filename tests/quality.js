@@ -14,6 +14,7 @@ const SHARED = [
   'extras.js',
   'timed.js',
   'guns.js',
+  'boons.js',
   'bench.js',
   'shop.js',
   'stage.js',

@@ -130,7 +130,7 @@ HG_DATA.arena={
     crawler :{name:'爬行者',hp:3, spd:0.27, dmg:0.5,kb:1.4,hw:15,h:16,score:8,scrap:0.5},
     spitter :{name:'吐酸者',hp:9, spd:0.075,dmg:1,kb:1,  hw:9, h:56,score:20,scrap:2,holdZ:0.4,spitEvery:4.2},
     bloater :{name:'膨脹者',hp:12,spd:0.06, dmg:2,kb:0.6,hw:17,h:50,score:20,scrap:2,boom:{ru:0.34,rz:0.2,dmg:9,propMul:2,acid:6},pus:{every:[4,6],dur:1.8,z:[0.2,0.8],r:3.5}},   // propMul＝爆炸對工事的傷害倍率｜acid＝炸完留下一灘酸液幾秒｜pus＝背上的膿包每 every 秒鼓起來 dur 秒：這時打中它（半徑 r）直接打死、而且不會爆炸
-    brute   :{hard:true,big:true,heavy:true,throwEvery:10,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,armorHead:true},   // armorHead：平常沒有爆頭，只有張嘴蓄力/攻擊時打腹部巨口才算
+    brute   :{hard:true,big:true,heavy:true,throwEvery:10,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,maw:{y:30,hw:15,hh:10}},   // maw＝頭打不穿，弱點是肚子上的嘴（離腳底 y、半寬 hw、半高 hh，都乘上縮放）：只有蓄力／攻擊時張開
     /* 爬牆者：從窗戶爬上牆、沿天花板倒掛著過來，到頭頂才落下。在天花板上被打中會摔下來。ceilSpd＝天花板上的前進速度；dropAt＝爬到多近才落下 */
     climber :{name:'爬牆者',hp:7, spd:0.1,  dmg:0.5,kb:1.2,hw:15,h:16,score:25,scrap:2,ceilSpd:0.21,dropAt:0.74},
     /* 掩體射手：躲到掩體後面，探頭射骨刺（很快、很難擊落）。只有探頭時打得到，或用貫穿武器、燒牠、打爛掩體 */

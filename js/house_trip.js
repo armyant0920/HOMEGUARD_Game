@@ -18,7 +18,13 @@ function hTripPrize(id) {
   const T = AR_H.trips,
     g = T.places[id].gun;
   const dv = T.places[id].dev && !(HS.devGot || {})[id] ? '、' + AR.props[T.places[id].dev].dev.name + '（裝在家裡）' : '';
-  return (g && A.arsenal.indexOf(g) < 0 ? aWbase(g).name : '插件 ×' + T.parts) + dv;
+  const lv = (HS.tripLv[id] || 0) + 1; // 這次是第幾次
+  return (
+    (g && A.arsenal.indexOf(g) < 0 && lv >= T.gunAt
+      ? aWbase(g).name
+      : '插件 ×' + T.parts + (g && A.arsenal.indexOf(g) < 0 ? '（第 ' + T.gunAt + ' 次清完才有' + aWbase(g).name + '）' : '')) +
+    dv
+  );
 }
 /* 選地點的對話框 */
 function hTripInfo() {
@@ -99,7 +105,7 @@ function hTripEnd(full) {
   if (full) {
     const prize = hTripPrize(id);
     A.scrap += T.full;
-    if (P.gun && A.arsenal.indexOf(P.gun) < 0) aApplyPerk(P.gun);
+    if (P.gun && A.arsenal.indexOf(P.gun) < 0 && (HS.tripLv[id] || 0) + 1 >= T.gunAt) aApplyPerk(P.gun);
     else for (let i = 0; i < T.parts; i++) aGivePart();
     HS.tripLv[id] = (HS.tripLv[id] || 0) + 1;
     HS.devGot = HS.devGot || {};

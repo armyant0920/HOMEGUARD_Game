@@ -274,7 +274,7 @@ HG_DATA.arena={
        時間到：score（群戰）＝結算分數；小鎮＝算失敗、沒有獎勵。提早全滅：每剩 1 秒多 endScore 分；小鎮每剩 scrapPer 秒多 1 個零件
      overtime 拖太久：突圍、搜索這種可以一直耗的目標，超過 after[0]＋深度×after[1] 秒後失火——每 spread 秒多一處火（從最遠處往你這邊燒，怪也會被燒），
        同時有 smokeAt 處在燒的時候，你每 hurtEvery 秒被濃煙嗆掉 hurt 心 */
-  goals:{timed:{time:60,total:[36,5],keep:0.8,addKill:1.3,combo:{5:3,10:5,15:7,20:9,30:12},clock:5,call:4,eliteEvery:10,bossAt:[0.5,0.85],bosses:['brute','necro'],ammoEvery:6,endScore:25,scrapPer:4,
+  goals:{timed:{time:60,total:[36,5],keep:0.8,addKill:1.3,combo:{5:3,10:5,15:7,20:9,30:12},clock:5,call:4,eliteEvery:10,bossAt:[0.5,0.85],bosses:['brute','necro'],bossFrom:[4,6],eliteFrom:3,ammoEvery:6,endScore:25,scrapPer:4,
            arena:{time:75,total:90,depthPer:9}},   // arena＝群戰（純拚分）的設定：總數、每殺幾隻難度升一級
     overtime:{after:{breakout:[45,5],search:[55,6]},spread:6,smokeAt:4,hurtEvery:5,hurt:0.5,relief:18},   // relief＝火被滅掉（灑水）之後，隔幾秒才會再燒起來
     rush:{need:[20,4],capMul:2.4,cap:26,rate:0.7,ammoEvery:5},survive:{time:[40,6]},hunt:{appear:5,hpMul:2.5,necro:{from:4,chance:0.55},   // necro：從第幾排起、多少機率首領是喚屍者

@@ -4,6 +4,8 @@
      群戰模式用 score 版（時間到＝結算分數）；小鎮與撤離路線用一般版（時間到＝失敗、沒有獎勵）。
    拖太久（overtime）：突圍、搜索超過時限就失火，火從遠處往你這邊燒（怪也會被燒），燒近了你會被濃煙嗆到。 */
 /* 這一場限時的設定。d＝難度；score＝群戰的拚分版 */
+/* 限時關卡夠不夠深（拚分的群戰一律算夠）：淺的關卡不出首領、不指定菁英 */
+const xTimedHard = from => !!A.obj.score || (A.enc.depth || 1) >= from;
 function xTimedCfg(d, score) {
   const T = AR.goals.timed,
     mul = (A.rules && A.rules.countMul) || 1;
@@ -68,11 +70,13 @@ function xTimedUpdate(dt) {
   o.spawnT -= dt;
   if (o.left > 0 && o.spawnT <= 0 && aFoes().length < Math.max(3, Math.round(aMaxAlive() * T.keep))) {
     o.spawnT = 0.45;
-    if (o.kills >= o.nextElite) ((o.nextElite += T.eliteEvery), (A.forceElite = true));
+    if (o.kills >= o.nextElite) ((o.nextElite += T.eliteEvery), (A.forceElite = xTimedHard(T.eliteFrom))); // 淺的關卡不指定菁英
     xTimedSpawn(o);
   }
   // 首領事件：殺到總數的某個比例
-  if (o.boss < T.bossAt.length && o.kills >= o.total * T.bossAt[o.boss]) {
+  if (o.boss < T.bossAt.length && o.kills >= o.total * T.bossAt[o.boss] && !xTimedHard(T.bossFrom[o.boss]))
+    o.boss++; // 這個難度還不出這隻首領：跳過
+  else if (o.boss < T.bossAt.length && o.kills >= o.total * T.bossAt[o.boss]) {
     const m = aSpawn(T.bosses[o.boss % T.bosses.length], 'door');
     o.boss++;
     m.leader = true;

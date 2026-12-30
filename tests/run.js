@@ -388,6 +388,8 @@ const SUITES = {
           bad.push(TOWN.places[id].name + '第一次去是' + (L[0].variant || L[0].enc));
       }
       if (TOWN.depth[0] > 2) bad.push('小鎮起始難度 ' + TOWN.depth[0]);
+      if (AR.goals.timed.bossFrom[0] <= TOWN.depth[0] || AR.goals.timed.eliteFrom <= TOWN.depth[0])
+        bad.push('限時玩法在起始難度就會出首領或指定菁英');
       if (AR.goals.hunt.necro.from < 4) bad.push('獵殺從難度 ' + AR.goals.hunt.necro.from + ' 就可能是喚屍者');
       if (routeDepth(0) > 1 || routeDepth(1) > 2) bad.push('撤離路線前兩站的難度 ' + routeDepth(0) + '、' + routeDepth(1));
       return bad;

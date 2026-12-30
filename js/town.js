@@ -220,38 +220,7 @@ function townArrive(id) {
     shopOpen();
     return;
   }
-  if (P.kind === 'skills') {
-    // 能力店：每種能力可以升級
-    const sc = Math.floor(A.scrap),
-      pct = v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
-    townAsk(
-      P.name,
-      '這裡賣的不是槍的升級，是你自己的。可以買一樣。',
-      Object.keys(AR.skills)
-        .map(k => {
-          const S = AR.skills[k],
-            lv = A.skill[k] || 0,
-            c = S.cost[lv];
-          return {
-            label: S.name + ' ' + lv + '/' + S.cost.length,
-            sub:
-              c === undefined
-                ? '已經滿了（' + S.text + ' ' + pct(lv * S.step) + '）'
-                : c + ' 零件 · ' + S.text + ' ' + pct((lv + 1) * S.step),
-            off: c === undefined || sc < c,
-            act: () => (
-              (A.scrap -= c),
-              (A.skill[k] = lv + 1),
-              sfx.build(),
-              TL.ev('skill', { k, lv: lv + 1 }),
-              (T.log = S.name + '升到第 ' + (lv + 1) + ' 級。')
-            ),
-          };
-        })
-        .concat([{ label: '離開', sub: '', act: () => {} }]),
-    );
-    return;
-  }
+  if (P.kind === 'skills') return townSkills();
   if (P.kind === 'clinic') {
     if (A.hearts < A.maxHearts) ((A.hearts = A.maxHearts), sfx.pickup(), (T.log = '診所：包紮好了，血回滿。'));
     T.clinicUsed = false; // 這次來還沒打過強心針
@@ -271,6 +240,40 @@ function townArrive(id) {
   enc.final = false; // 地點的 BOSS 不是關底：打贏回地圖
   enc.onClear = () => townFinish(id, A.obj && A.obj.failed);
   aBegin(enc);
+}
+/* 訓練中心的選單：買完會回到選單，可以繼續買，按離開才走 */
+function townSkills() {
+  const T = G.town,
+    P = TOWN.places[T.at];
+  const sc = Math.floor(A.scrap),
+    pct = v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+  townAsk(
+    P.name,
+    '這裡賣的不是槍的升級，是你自己的。零件夠的話可以一直買。',
+    Object.keys(AR.skills)
+      .map(k => {
+        const S = AR.skills[k],
+          lv = A.skill[k] || 0,
+          c = S.cost[lv];
+        return {
+          label: S.name + ' ' + lv + '/' + S.cost.length,
+          sub:
+            c === undefined
+              ? '已經滿了（' + S.text + ' ' + pct(lv * S.step) + '）'
+              : c + ' 零件 · ' + S.text + ' ' + pct((lv + 1) * S.step),
+          off: c === undefined || sc < c,
+          act: () => (
+            (A.scrap -= c),
+            (A.skill[k] = lv + 1),
+            sfx.build(),
+            TL.ev('skill', { k, lv: lv + 1 }),
+            (T.log = S.name + '升到第 ' + (lv + 1) + ' 級。'),
+            townSkills()
+          ),
+        };
+      })
+      .concat([{ label: '離開', sub: '', act: () => {} }]),
+  );
 }
 /* 診所的選單：買完一樣會再回到選單，按離開才走 */
 function townClinic() {

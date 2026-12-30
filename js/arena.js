@@ -3092,7 +3092,15 @@ function aGiveAmmo() {
   const c = A.owned
     .filter(k => AR.mods.ammo[k] && A.ws[k].reserve < aWbase(k).reserve)
     .sort((x, y) => A.ws[x].reserve / aWbase(x).reserve - A.ws[y].reserve / aWbase(y).reserve)[0];
-  if (!c) return null;
+  if (!c) {
+    // 備彈都滿了：改成把彈匣沒裝滿的槍直接裝滿（不然「捨不得裝彈」的時候撿到子彈會整份浪費掉）
+    const e = A.owned
+      .filter(k => AR.mods.ammo[k] && A.ws[k].mag < aWdef(k).mag)
+      .sort((x, y) => A.ws[x].mag / aWdef(x).mag - A.ws[y].mag / aWdef(y).mag)[0];
+    if (!e) return null;
+    A.ws[e].mag = aWdef(e).mag;
+    return aWbase(e).name + '的彈匣裝滿了';
+  }
   A.ws[c].reserve = Math.min(aWbase(c).reserve, A.ws[c].reserve + AR.mods.ammo[c][0]);
   return aWbase(c).name + '子彈 +' + AR.mods.ammo[c][0];
 }

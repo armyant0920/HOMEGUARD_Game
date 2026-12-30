@@ -133,7 +133,7 @@ function shopClick(mx, my) {
       }
       A.scrap -= c.price;
       sfx.build();
-      TL.ev('buy', { t: c.t, k: c.it.id || c.it.k });
+      TL.ev('buy', { type: c.t, k: c.it.id || c.it.k });
       return;
     }
   for (const s of R.sells)

@@ -14,7 +14,7 @@ const TL = {
     this.log = {
       format: 'homeguard-playlog',
       version: 1,
-      build: 'v97',
+      build: 'v98',
       mode,
       meta: Object.assign({ hard: META.heavy !== false }, meta), // hard＝一般難度（false＝簡單）
       started: new Date().toISOString(),
@@ -41,7 +41,7 @@ const TL = {
   },
   ev(type, d) {
     if (!this.log || this.log.events.length > 60000) return;
-    const e = d ? Object.assign({ t: +this.t.toFixed(2), e: type }, d) : { t: +this.t.toFixed(2), e: type };
+    const e = d ? Object.assign({}, d, { t: +this.t.toFixed(2), e: type }) : { t: +this.t.toFixed(2), e: type }; // 時間和種類一定是紀錄自己的，資料裡同名的欄位蓋不掉
     this.log.events.push(e);
   },
   /* 每把槍造成的傷害（只累計，不記成事件）。開槍數會高估手槍，傷害佔比比較準 */

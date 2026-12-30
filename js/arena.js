@@ -2819,7 +2819,7 @@ function aUpdClear(dt) {
         A.queue.push({ t: A.waveT + i * 0.7, at: 'door', k: Math.random() < 0.5 ? 'shambler' : 'runner' });
     }
   } else if (empty && A.phase === 'wave') {
-    TL.ev('enc', { wave: A.wave, clear: 1, t: +A.waveT.toFixed(1), hp: A.hearts });
+    TL.ev('enc', { wave: A.wave, clear: 1, dur: +A.waveT.toFixed(1), hp: A.hearts }); // dur＝這一波打了幾秒（不要叫 t：會蓋掉事件的時間）
     if (!last) {
       if (A.hearts < A.maxHearts && A.enc.perksBetween) A.hearts = Math.min(A.maxHearts, A.hearts + AR.waveHeal);
       if (A.enc.perksBetween) aOfferPerks();
@@ -2888,7 +2888,7 @@ function aGoalDone(msg) {
   A.banner = msg;
   A.bannerT = 1.8;
   sfx.wave();
-  TL.ev('goal', { k: o.kind, t: +A.waveT.toFixed(1) });
+  TL.ev('goal', { k: o.kind, dur: +A.waveT.toFixed(1) });
   for (const m of A.mons)
     if (m.st !== 'dead' && !m.M.part) {
       if (m.st === 'ceil' || m.st === 'wallup') {
@@ -2945,7 +2945,7 @@ function aExtrasUpdate(dt) {
       m.leader = true;
       m.elite = null;
       if (necro) m.fleeHp = m.hp - m.maxHp * AR.necro.fleeAt;
-      else m.hp = m.maxHp = m.M.hp * (deep ? H.deep.hpMul : H.hpMul);
+      else m.hp = m.maxHp = m.maxHp * (deep ? H.deep.hpMul : H.hpMul); // 乘在牠「這個難度下原本的血」上（原本是乘在基本血量上，一般難度的倍率和深度都被蓋掉）
       o.leader = m;
       A.banner = '首領出現了';
       A.bannerT = 1.6;

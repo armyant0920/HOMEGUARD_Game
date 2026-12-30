@@ -147,7 +147,13 @@ function act(policy, noise) {
       sy += q.y - m.M.h * q.s * 0.5;
     }
     if (t.kind === 'boss' || t.kind === 'core' || t.st === 'ceil') aimAt(t, noise);
-    else G.mouse = { x: (sx / cl.length) * 2, y: (sy / cl.length) * 2 };
+    else {
+      // 彈丸是一顆一顆算的：瞄最近那隻的身體，稍微偏向群的中心（讓擴散蓋到旁邊的）
+      const q = aPos(t),
+        bx = q.x,
+        by = q.y - t.M.h * q.s * 0.5;
+      G.mouse = { x: lerp(bx, sx / cl.length, 0.3) * 2, y: lerp(by, sy / cl.length, 0.3) * 2 };
+    }
   } else if (w === 'smg') bodyAt(t);
   else aimAt(t, noise);
   aFire();

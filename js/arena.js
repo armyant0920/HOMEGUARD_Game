@@ -1497,24 +1497,6 @@ function aDmgFor(m, ht, w, base) {
   if (m.kind === 'boss') return base * (ht.weak ? m.M.weakMul : m.M.bodyMul);
   return ht.crit && m.kind !== 'core' ? base * w.crit : base;
 }
-/* 散彈的彈丸：在擴散範圍內隨機撒 w.pellets 顆，回傳打中這隻怪的顆數與部位。
-   frac＝這一槍對牠的傷害比例（全中＝1，只擦到一兩顆就很低）；per＝每顆的傷害（算斷腿廢手用） */
-function aPellets(m, px, py, w) {
-  const N = w.pellets || 8,
-    out = { n: 0, head: 0, leg: 0, arm: 0, torso: 0 };
-  for (let i = 0; i < N; i++) {
-    const a = Math.random() * 6.283,
-      r = Math.sqrt(Math.random()) * w.radius,
-      ht = aHitTest(m, px + Math.cos(a) * r, py + Math.sin(a) * r, 2, false);
-    if (!ht) continue;
-    out.n++;
-    out[ht.crit ? 'head' : ht.zone || 'torso']++;
-  }
-  out.frac = clamp(0.55 + (out.n / 8) * 1.3, 0.55, 1.4); // 在範圍內至少吃到 55%（擦到），每多中一顆越痛；整把吃滿（貼臉、或彈丸多）最多 1.4 倍
-  out.per = w.dmg / 8;
-  out.zone = out.leg > out.torso && out.leg >= out.arm ? 'leg' : out.arm > out.torso ? 'arm' : out.head ? 'head' : 'torso';
-  return out;
-}
 function aFire(burstShot) {
   if (A.phase !== 'wave' || (A.fireCd > 0 && !burstShot) || A.grab) return;
   const w = aWdef(),
@@ -1632,52 +1614,72 @@ function aFire(burstShot) {
   }
   if (hits < 0) hits = 1;
   else if (w.radius) {
-    // 散彈：圈內全中，越近越痛
+    // 散彈：真的一顆一顆算。每顆彈丸落在圈內隨機的一點，打中那一點上最靠近你的怪（前面的會擋住後面的）；
+    // 沒打在任何東西身上就是落空。離太遠（rangeZ）彈丸沒力，再遠就打不到。
     A.fx.push({ kind: 'ring', x: px, y: py, r: w.radius, t: 0, life: 0.16 });
-    const nz = w.nearZ;
-    for (const m of aAlive()) {
-      if (m.st === 'enter' && m.kind !== 'boss' && !m.M.part) continue;
-      if (m.st === 'hide' && m.cover && !m.cover.dead && aPropHit(m.cover, aPos(m).x, aPos(m).y - m.M.h * aPos(m).s * 0.9, 0))
-        continue; // 整個頭都縮在掩體後面才打不到
-      const q = aPos(m),
-        cx = q.x,
-        cy = m.kind === 'core' ? q.y - 36 : q.y - m.M.h * q.s * (q.flip ? -0.5 : 0.5),
-        d = Math.hypot(px - cx, py - cy);
-      if (d > w.radius + m.M.hw * q.s * 0.7) continue;
-      const zz = m.st === 'ceil' ? m.c * 0.9 : m.z,
-        k = clamp((zz - nz[0]) / (nz[1] - nz[0]), 0, 1),
-        ht = aHitTest(m, px, py, w.radius * 0.35) || { crit: false };
-      // 彈丸是隨機散開的：數一數有幾顆打在這隻身上、各打在哪個部位
-      const PL = aPellets(m, px, py, w);
-      if (PL.head) ht.crit = true;
-      ht.zone = PL.zone;
-      if (A.rules && A.rules.limbs) ((m.leg += PL.leg * PL.per), (m.arm += PL.arm * PL.per));
+    const nz = w.nearZ,
+      rz = w.rangeZ,
+      N = w.pellets || 8,
+      per = (w.dmg * w.pelletMul) / 8, // 每顆彈丸的傷害（pelletMul＝八顆全中是 dmg 的幾倍）
+      zOf = m => (m.st === 'ceil' ? m.c * 0.9 : m.z),
+      foes = aAlive()
+        .filter(m => !(m.st === 'enter' && m.kind !== 'boss' && !m.M.part))
+        .sort((x, y) => zOf(y) - zOf(x)),
+      got = new Map();
+    for (let n = 0; n < N; n++) {
+      const ang = Math.random() * 6.283,
+        rr = Math.sqrt(Math.random()) * w.radius,
+        x = px + Math.cos(ang) * rr,
+        y = py + Math.sin(ang) * rr;
+      // 這顆彈丸一路打過去：打中第一隻之後還能再穿 pelletPierce 隻（力道剩 pelletKeep）
+      let power = 1,
+        struck = 0;
+      for (const m of foes) {
+        const ht = aHitTest(m, x, y, 1, false);
+        if (!ht) continue;
+        const zz = zOf(m),
+          reach = clamp(((zz - rz[0]) / (rz[1] - rz[0])) * (w.far || 1), 0, 1); // 射程：太遠就沒力
+        struck++;
+        if (reach > 0) {
+          const kk = clamp((zz - nz[0]) / (nz[1] - nz[0]), 0, 1),
+            g = got.get(m) || { dmg: 0, n: 0, head: 0, leg: 0, arm: 0, torso: 0, k: kk, plated: false, x: 0, y: 0 };
+          g.dmg += aDmgFor(m, ht, w, per * lerp(w.near[0], w.near[1], kk) * reach * power);
+          g.n += power;
+          g[ht.crit ? 'head' : ht.zone || 'torso']++;
+          g.plated = g.plated || !!ht.plated;
+          g.x += x * power;
+          g.y += y * power;
+          got.set(m, g);
+        }
+        power *= w.pelletKeep;
+        if (struck > w.pelletPierce) break;
+      }
+      if (struck) continue;
+      const p = A.props.find(p => !p.dead && aPropHit(p, x, y, 0));
+      if (p) (hits++, aHitProp(p, per * lerp(w.near[0], w.near[1], clamp((p.z - nz[0]) / (nz[1] - nz[0]), 0, 1)), key));
+      else A.parts.push({ x, y, vx: 0, vy: 0, g: 0, floorY: 999, life: 0.14, t: 0, c: '#d8c8a0' }); // 落空的彈丸：牆上一個小點
+    }
+    for (const [m, g] of got) {
+      const zone = g.leg > g.torso && g.leg >= g.arm ? 'leg' : g.arm > g.torso ? 'arm' : g.head ? 'head' : 'torso';
+      if (A.rules && A.rules.limbs) ((m.leg += g.leg * per), (m.arm += g.arm * per));
       hits++;
-      crit = crit || ht.crit;
+      crit = crit || g.head > 0;
       if (
-        aHit(m, aDmgFor(m, ht, w, w.dmg * lerp(w.near[0], w.near[1], k) * PL.frac), {
+        aHit(m, g.dmg, {
           w: key,
-          crit: ht.crit,
-          plated: ht.plated,
-          knock: w.knock * lerp(w.nearKnock[0], w.nearKnock[1], k),
-          stun: w.stun,
-          zone: ht.zone,
-          near: k,
-          poiseMul: w.poiseMul,
-          gib: zz > 0.5,
-          hx: cx,
-          hy: cy,
+          crit: g.head > 0,
+          plated: g.plated,
+          knock: w.knock * lerp(w.nearKnock[0], w.nearKnock[1], g.k) * Math.min(1, g.n / N), // 吃到的彈丸越多，被轟得越遠
+          stun: w.stun * Math.min(1, (g.n / N) * 2),
+          zone,
+          near: g.k,
+          poiseMul: w.poiseMul * Math.min(1, g.n / N) * 1.6,
+          gib: zOf(m) > 0.5 && g.n >= N / 2,
+          hx: g.x / g.n,
+          hy: g.y / g.n,
         })
       )
         kills++;
-    }
-    for (const p of A.props) {
-      if (p.dead) continue;
-      const q = p.kind === 'exit' ? { x: p.x, y: 148, ps: 1 } : aProj(p.u, p.z);
-      if (Math.hypot(px - q.x, py - (q.y - p.P.h * q.ps * 0.5)) <= w.radius + p.P.hw * q.ps * 0.6) {
-        hits++;
-        aHitProp(p, w.dmg * lerp(w.near[0], w.near[1], clamp((p.z - nz[0]) / (nz[1] - nz[0]), 0, 1)), key);
-      }
     }
   } else {
     // 單點：由近到遠，打到第一個為止；有貫穿的話再多穿 w.pierce 個

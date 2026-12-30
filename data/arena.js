@@ -7,7 +7,7 @@ HG_DATA.arena={
      pierce 貫穿｜slow 每發緩速｜heat 連射擴散上限(px) */
   weapons:{
     pistol :{name:'手槍',  dmg:2.3,rate:0.16, mag:12,reload:0.9, reserve:-1, knock:0.035,stun:0.14,crit:2.2,kick:0.5,hardMul:0.5,sig:{name:'穿甲',stat:'hardMul',step:0.1,text:'對硬目標 +10%'}},
-    shotgun:{name:'散彈槍',pellets:8,dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:18,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],   // nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿
+    shotgun:{name:'散彈槍',pellets:8,dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:18,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],rangeZ:[0.05,0.24],pelletMul:2,pelletPierce:1,pelletKeep:0.6,   // 每顆彈丸各自判定（圈內隨機的一點，沒打在身上就落空）｜nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿｜rangeZ＝射程：比 [0] 還遠完全打不到，到 [1] 才有全力｜pelletMul＝八顆全中是 dmg 的幾倍｜pelletPierce＝每顆彈丸打中一隻後還能再穿幾隻，力道剩 pelletKeep
       kick:1.6,gib:true,sig:{name:'轟退',stat:'knock',step:0.012,text:'擊退 +20%'}},
     smg    :{name:'衝鋒槍',dmg:2.1,rate:0.085,mag:36,reload:0.95, reserve:108,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28,sig:{name:'緩速',stat:'slow',step:0.06,text:'每發多緩 6%'}},
     magnum :{name:'麥格農',pierce:3,dmg:13,  rate:0.5,  mag:6, reload:1.5, reserve:18, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率

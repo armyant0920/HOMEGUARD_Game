@@ -347,7 +347,7 @@ function aDrawMon(m) {
     ar(ax, q.x - 1, topY - 6, 3, 5, '#ff3030');
     ar(ax, q.x - 1, topY, 3, 2, '#ff3030');
   }
-  if ((m.kind === 'brute' || m.elite || m.kind === 'tentacle' || (A.rules && !m.M.part)) && m.hp < m.maxHp) {
+  if ((m.M.heavy || m.elite || m.kind === 'tentacle' || (A.rules && !m.M.part)) && m.hp < m.maxHp) {
     ar(ax, q.x - 14, topY + (q.flip ? 4 : 4), 28, 2, '#300');
     ar(ax, q.x - 14, topY + 4, 28 * clamp(m.hp / m.maxHp, 0, 1), 2, m.kind === 'tentacle' ? '#dc8ea0' : '#e23');
   }

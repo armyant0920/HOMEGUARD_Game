@@ -267,6 +267,78 @@ const SUITES = {
     );
     await p.context().close();
   },
+  /* 自己加的怪：只靠資料（不寫程式）就能出場、走過來咬人、被打死；基礎模型的行為可以自由組合；內建的怪不受影響 */
+  async custom(b) {
+    const { p, errors } = await page(b, 'triggore_prototype.html');
+    const r = await p.evaluate(() => {
+      const o = {},
+        run = n => {
+          for (let i = 0; i < n; i++) arenaUpdate(1 / 30);
+        };
+      registerCustomMonsters({
+        t_base: { like: 'shambler', name: '測試：基本' },
+        t_mix: {
+          like: 'bloater',
+          name: '測試：會吐又會炸',
+          move: 'spit',
+          holdZ: 0.4,
+          spitEvery: 3,
+          boom: { ru: 0.3, rz: 0.2, dmg: 6, propMul: 1, acid: 3 },
+        },
+        t_zig: { like: 'thief', name: '測試：會撲', move: 'zig', zig: 0.5, leapZ: 0.5, leapWind: 0.45, leapTime: 0.4 },
+        shambler: { like: 'runner', name: '不該蓋掉內建的' },
+      });
+      PX.buildMonsters();
+      META.heavy = true;
+      newGame('route');
+      G.kit = null;
+      const fresh = () => {
+        aBegin(routeEnc({ type: 'defend', variant: null, loc: 'church', dark: false, done: false }, 2, null));
+        A.enc.waves = [{ name: 't', events: [] }];
+        A.queue = [];
+        A.mons = [];
+        A.eventAt = 999;
+        A.maxHearts = A.hearts = 40;
+      };
+      fresh();
+      o.sprites = ['t_base', 't_mix', 't_zig'].every(k => ASPR[k] && ASPR[k].walk.length && ASPR[k].death.length);
+      o.own =
+        AR.monsters.shambler.name === '遊蕩者' && AR.monsters.t_mix.pus === undefined && AR.monsters.t_zig.thief === undefined;
+      let m = aSpawn('t_base', 'door');
+      m.elite = null;
+      const h0 = A.hearts;
+      for (let i = 0; i < 900 && A.hearts === h0; i++) arenaUpdate(1 / 30);
+      o.bites = A.hearts < h0;
+      aHit(m, 9999, { w: 'pistol' });
+      run(20);
+      o.dies = m.st === 'dead';
+      fresh();
+      m = aSpawn('t_mix', 'door');
+      m.elite = null;
+      let spat = false;
+      for (let i = 0; i < 600; i++) (arenaUpdate(1 / 30), (spat = spat || m.st === 'spit'));
+      aHit(m, 9999, { w: 'pistol' });
+      o.mix = spat && m.z < 0.45 && m.boomT > 0;
+      fresh();
+      m = aSpawn('t_zig', 'door');
+      m.elite = null;
+      m.ambush = false;
+      let leapt = false;
+      for (let i = 0; i < 400; i++) (arenaUpdate(1 / 30), (leapt = leapt || m.st === 'leap' || m.st === 'lwind'));
+      o.zig = leapt;
+      // 內建的怪：專屬動作還在
+      o.builtin = !!(ASPR.spitter.spit && ASPR.runner.leap && AR.monsters.brute.maw && AR.monsters.climber.via === 'win');
+      return o;
+    });
+    report('custom: 自訂的怪有完整的動畫（借用人形骨架）', r.sprites);
+    report('custom: 只拿底的基本數值，不會拿到牠的特殊行為；不能蓋掉內建的怪', r.own);
+    report('custom: 基礎模型——走過來咬人、可以被打死', r.bites && r.dies);
+    report('custom: 行為可以組合（別的骨架也能吐、死了會爆炸）', r.mix);
+    report('custom: 行為可以組合（別的骨架也能之字形撲擊）', r.zig);
+    report('custom: 內建的怪沒有受影響', r.builtin);
+    report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
+    await p.context().close();
+  },
   async weapons(b) {
     const { p, errors } = await page(b, 'triggore_prototype.html');
     await p.addScriptTag({ path: path.join(__dirname, 'bot.js') });
@@ -348,7 +420,7 @@ const SUITES = {
 (async () => {
   const groups = {
       all: Object.keys(SUITES),
-      quick: ['quality', 'smoke', 'stages', 'editor', 'audio', 'perf'],
+      quick: ['quality', 'smoke', 'stages', 'editor', 'audio', 'perf', 'custom'],
       play: ['weapons', 'play'],
     },
     list = groups[which] || [which];

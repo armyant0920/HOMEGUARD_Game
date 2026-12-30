@@ -1970,74 +1970,92 @@ const ASPR = {};
       return null;
     }
   };
+  /* 人形怪的畫布大小 [寬, 高]。用同一套骨架（humanoid）畫，差別在比例（SP）、動作（KIT）、調色盤（PAL）、臉（FACE） */
+  const HUMANOIDS = {
+    shambler: [76, 84],
+    runner: [76, 84],
+    spitter: [76, 84],
+    bloater: [84, 84],
+    brute: [132, 112],
+    sniper: [76, 84],
+    wrecker: [96, 84],
+    thief: [76, 84],
+    necro: [76, 96],
+    riot: [76, 84],
+    soldier: [76, 84],
+    frozen: [76, 84],
+    oilman: [84, 84],
+    tanker: [170, 150],
+    conductor: [76, 104],
+    howler: [76, 96],
+  };
+  PX.HUMANOIDS = HUMANOIDS;
+  /* 沒有自己畫法的怪（資料有 art:{like}）：借用那隻人形怪的骨架、動作和臉，比例與調色盤各自一份（編輯器可以分開調） */
+  function adoptArt() {
+    for (const k in AR.monsters) {
+      const like = AR.monsters[k].art && AR.monsters[k].art.like;
+      if (!like || HUMANOIDS[k] || !HUMANOIDS[like]) continue;
+      HUMANOIDS[k] = HUMANOIDS[like];
+      KIT[k] = KIT[like];
+      FACE[k] = FACE[like];
+      SP[k] = Object.assign({}, SP[like]);
+      PAL[k] = PAL[like].slice();
+      PX.SPEC0[k] = Object.assign({}, PX.SPEC0[like]);
+      PX.PAL0[k] = JSON.parse(JSON.stringify(PX.PAL0[like]));
+    }
+  }
   PX.buildMonsters = function (look) {
+    adoptArt();
     PX.applyLook(look === undefined ? PX.loadLook() : look);
-    ASPR.shambler = buildHumanoid('shambler', 76, 84);
-    ASPR.runner = buildHumanoid('runner', 76, 84);
-    ASPR.spitter = buildHumanoid('spitter', 76, 84);
-    ASPR.bloater = buildHumanoid('bloater', 84, 84);
+    for (const k in HUMANOIDS) ASPR[k] = buildHumanoid(k, HUMANOIDS[k][0], HUMANOIDS[k][1]);
     ASPR.nest = buildNest();
-    ASPR.brute = buildHumanoid('brute', 132, 112);
     ASPR.crawler = buildCrawler();
     ASPR.boss = buildBoss();
     ASPR.climber = buildCrawler(PAL.climber);
-    ASPR.sniper = buildHumanoid('sniper', 76, 84);
-    ASPR.wrecker = buildHumanoid('wrecker', 96, 84);
-    ASPR.thief = buildHumanoid('thief', 76, 84);
-    ASPR.necro = buildHumanoid('necro', 76, 96);
-    for (const k of ['riot', 'soldier', 'frozen']) ASPR[k] = buildHumanoid(k, 76, 84);
-    ASPR.oilman = buildHumanoid('oilman', 84, 84);
-    ASPR.tanker = buildHumanoid('tanker', 170, 150);
-    ASPR.conductor = buildHumanoid('conductor', 76, 104);
-    ASPR.howler = buildHumanoid('howler', 76, 96);
     for (const id in SURVIVOR_LOOKS) ASPR[id] = buildHumanoid(id, 76, 84);
     buildHive();
     buildProps();
-    // 吐酸者專屬：鼓起酸囊 → 吐
-    const k = KIT.spitter,
-      S = SP.spitter,
-      mk = P => {
-        const b = buf(76, 84);
-        return frameOf(b, PAL.spitter, humanoid(b, S, P, FACE.spitter));
-      };
-    ASPR.spitter.spit = [
-      mk({ crouch: 1, lean: -1.5, hy: -2, jaw: 0.3, pulse: 1.6, al: { x: -3, y: 10 }, ar: { x: 3, y: 10 } }),
-      mk({ crouch: 2, lean: -2.5, hy: -3.5, jaw: 0.6, pulse: 2.4, al: { x: -5, y: 6 }, ar: { x: 5, y: 6 } }),
-      mk({ crouch: 3, lean: 2, hy: 2.5, jaw: 1, pulse: 0, al: { x: -6, y: 13 }, ar: { x: 6, y: 13 } }),
-    ];
-    // 衝刺怪專屬：騰空撲擊
-    const kr = KIT.runner,
-      Sr = SP.runner,
-      mr = P => {
-        const b = buf(76, 84);
-        return frameOf(b, PAL.runner, humanoid(b, Sr, P, FACE.runner));
-      };
-    ASPR.runner.leap = [
-      mr({
-        lift: 6,
-        crouch: 6,
-        lean: 2,
-        hy: 1,
-        jaw: 1,
-        arm2: 1,
-        fl: { x: -2, y: 5 },
-        fr: { x: 2, y: 5 },
-        al: { x: -9, y: -9, bend: 3, big: 1.3 },
-        ar: { x: 9, y: -9, bend: 3, big: 1.3 },
-      }),
-      mr({
-        lift: 10,
-        crouch: 3,
-        lean: 3,
-        hy: 2,
-        jaw: 1,
-        arm2: -1,
-        fl: { x: -3, y: 8 },
-        fr: { x: 3, y: 3 },
-        al: { x: 4, y: 5, bend: 6, big: 1.8 },
-        ar: { x: -4, y: 5, bend: 6, big: 1.8 },
-      }),
-    ];
+    // 專屬動作跟著「怎麼靠近」走，不跟著哪一隻怪：會吐的都有鼓起來→吐，會撲的都有騰空撲擊
+    for (const k in HUMANOIDS) {
+      const mv = (AR.monsters[k] || {}).move,
+        mk = P => {
+          const b = buf(HUMANOIDS[k][0], HUMANOIDS[k][1]);
+          return frameOf(b, PAL[k], humanoid(b, SP[k], P, FACE[k]));
+        };
+      if (mv === 'spit')
+        ASPR[k].spit = [
+          mk({ crouch: 1, lean: -1.5, hy: -2, jaw: 0.3, pulse: 1.6, al: { x: -3, y: 10 }, ar: { x: 3, y: 10 } }),
+          mk({ crouch: 2, lean: -2.5, hy: -3.5, jaw: 0.6, pulse: 2.4, al: { x: -5, y: 6 }, ar: { x: 5, y: 6 } }),
+          mk({ crouch: 3, lean: 2, hy: 2.5, jaw: 1, pulse: 0, al: { x: -6, y: 13 }, ar: { x: 6, y: 13 } }),
+        ];
+      if (mv === 'zig')
+        ASPR[k].leap = [
+          mk({
+            lift: 6,
+            crouch: 6,
+            lean: 2,
+            hy: 1,
+            jaw: 1,
+            arm2: 1,
+            fl: { x: -2, y: 5 },
+            fr: { x: 2, y: 5 },
+            al: { x: -9, y: -9, bend: 3, big: 1.3 },
+            ar: { x: 9, y: -9, bend: 3, big: 1.3 },
+          }),
+          mk({
+            lift: 10,
+            crouch: 3,
+            lean: 3,
+            hy: 2,
+            jaw: 1,
+            arm2: -1,
+            fl: { x: -3, y: 8 },
+            fr: { x: 3, y: 3 },
+            al: { x: 4, y: 5, bend: 6, big: 1.8 },
+            ar: { x: -4, y: 5, bend: 6, big: 1.8 },
+          }),
+        ];
+    }
     for (const kd in ASPR) for (const an in ASPR[kd]) for (const f of ASPR[kd][an]) if (!f.f) f.f = PX.flashOf(f.c);
   };
 })();

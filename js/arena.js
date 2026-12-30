@@ -32,6 +32,19 @@ function aUp(k, u) {
   const W = aWbase(k);
   return Object.assign({}, AR.mods.upgrades[u], u === 'sig' ? W.sig : null, (W.up || {})[u]);
 }
+/* 這種怪從哪種入口進來（資料的 via；沒寫＝門或窗隨機） */
+const aEntFor = k => {
+  const v = AR.monsters[k].via;
+  return v === 'vent' ? 'vent' : v === 'win' ? aPick(['winL', 'winR']) : aPick(['door', 'winL', 'winR']);
+};
+/* 這種怪在這個場景出不出得來：要窗戶的沒有窗戶、要掩體的沒有掩體就不出。props＝場景資料的物件清單 [[種類,…]…] */
+const aKindFits = (k, S, props) => {
+  const M = AR.monsters[k];
+  return (
+    !(M.via === 'win' && !aStageHasRole(S, 'win')) &&
+    !(M.move === 'cover' && !(props || S.props || []).some(p => AR.props[p[0]].cover))
+  );
+};
 /* 在這隻怪的頭上跳一行字 */
 function aSay(m, text, col, big) {
   const q = aPos(m);
@@ -669,20 +682,14 @@ function aMkMon(kind, at, stage) {
     if (RU.lurk && RU.lurk.indexOf(kind) >= 0) ((m.lurker = true), (m.ambush = true));
   }
   m.spd0 = m.spdMul; // 不含黑暗加成的速度倍率
-  if (kind === 'climber') {
+  if (M.move === 'ceil') {
     if (E.type === 'window') {
       m.st = 'wallup';
       m.t = m.t0 = 0.9;
     }
     m.tu = rand(-0.7, 0.7);
   }
-  if (
-    A.obj &&
-    A.obj.kind === 'guard' &&
-    !A.obj.gen.dead &&
-    (kind === 'shambler' || kind === 'runner' || kind === 'crawler') &&
-    Math.random() < 0.45
-  ) {
+  if (A.obj && A.obj.kind === 'guard' && !A.obj.gen.dead && M.goGen && Math.random() < 0.45) {
     m.tg = A.obj.gen;
     m.tu = m.tg.u + rand(-0.14, 0.14);
   }
@@ -986,7 +993,7 @@ function aLimbHit(m, dmg, o, LB, hx, hy) {
     m.arm += dmg;
     if (!m.maimed && KD.arm && m.arm >= m.maxHp * LB.armBreak * aSkill('limb')) {
       m.maimed = true;
-      if (m.kind === 'sniper') {
+      if (m.M.move === 'cover') {
         // 射不出骨刺：離開掩體走過來
         if (m.cover) ((m.cover.occ = null), (m.cover = null));
         if (m.st === 'hide' || m.st === 'peek') m.st = 'walk';
@@ -1299,9 +1306,9 @@ function aFrame(m) {
     case 'cfall':
       return S.hurt[m.hf];
     case 'leap':
-      return S.leap[m.air > 0.5 ? 1 : 0];
+      return S.leap ? S.leap[m.air > 0.5 ? 1 : 0] : S.attack[1]; // 沒有專屬動作的造型：用攻擊的那幾格代替
     case 'spit':
-      return S.spit[t > 0.42 ? 0 : t > 0.2 ? 1 : 2];
+      return S.spit ? S.spit[t > 0.42 ? 0 : t > 0.2 ? 1 : 2] : S.attack[t > 0.42 ? 0 : t > 0.2 ? 1 : 2];
     case 'peek':
       return t < 0.75 && t > 0.45 ? S.attack[1] : S.attack[0];
     case 'dead':
@@ -1842,7 +1849,7 @@ function aBehave(m, dt) {
   }
   if (M.wrecker && !m.tg) aWreckTarget(m);
   if (A.fleeAll && m.st !== 'flee' && m.st !== 'drop' && m.st !== 'cfall' && m.st !== 'leap') m.st = 'flee'; // 目標達成：全部退走
-  m.anim += dt * (0.75 + spd * 5) * (m.kind === 'crawler' || m.kind === 'climber' ? 1.5 : 1);
+  m.anim += dt * (0.75 + spd * 5) * (m.M.quick || 1);
   const steer = r => {
     m.u += clamp(m.tu - m.u, -1, 1) * dt * r;
   };
@@ -2059,7 +2066,7 @@ function aBehave(m, dt) {
         m.st = 'walk';
         return;
       }
-      if (m.t <= 0 && m.kind === 'runner') {
+      if (m.t <= 0 && m.M.move === 'zig') {
         m.cover.occ = null; // 伏擊的衝刺者：從掩體後面直接撲出來
         m.cover = null;
         m.ambush = false;
@@ -2087,7 +2094,7 @@ function aBehave(m, dt) {
       return;
   }
   // walk
-  if (m.kind === 'runner') {
+  if (M.move === 'zig') {
     // 伏擊：有空的掩體就先躲到後面，等一下直接撲出來
     if (m.ambush && !m.cover && !gen && m.z < 0.3) {
       const c = aFreeCover();
@@ -2111,7 +2118,7 @@ function aBehave(m, dt) {
       sfxAtA(m, 'alert');
       return;
     }
-  } else if (m.kind === 'spitter' && !m.mute) {
+  } else if (M.move === 'spit' && !m.mute) {
     steer(0.7);
     if (m.z < M.holdZ) m.z += spd * dt;
     m.spitT -= dt;
@@ -2121,7 +2128,7 @@ function aBehave(m, dt) {
       m.spat = false;
       return;
     }
-  } else if (m.kind === 'brute') {
+  } else if (M.move === 'charge') {
     steer(0.3);
     m.z += spd * dt;
     if (!m.charged && m.z >= M.chargeZ) {
@@ -2131,10 +2138,10 @@ function aBehave(m, dt) {
       sfxAtA(m, 'alert');
       return;
     }
-  } else if (m.kind === 'climber') {
+  } else if (M.move === 'ceil') {
     steer(0.5);
     m.z += spd * dt;
-  } else if (m.kind === 'sniper' && !m.maimed) {
+  } else if (M.move === 'cover' && !m.maimed) {
     if (!m.cover && !m.crippled) {
       const c = aFreeCover();
       if (c && m.burn <= 0.2) {
@@ -2483,8 +2490,8 @@ function aHeavy(m, dt) {
 }
 /* 巨怪在遠處會挖起一塊東西丟過來（可以打下來） */
 function aBruteThrow(m, dt) {
-  const T = AR.monsters.brute.throwEvery;
-  if (m.kind !== 'brute' || m.st !== 'walk' || m.z > 0.4 || !T || m.maimed) return; // 手廢了丟不了
+  const T = m.M.throwEvery; // 有這個欄位的怪才會丟石頭
+  if (m.st !== 'walk' || m.z > 0.4 || !T || m.maimed) return; // 手廢了丟不了
   m.throwT = (m.throwT === undefined ? T * 0.5 : m.throwT) - dt;
   if (m.throwT > 0) return;
   m.throwT = T;
@@ -2918,16 +2925,7 @@ function aExtrasUpdate(dt) {
     if (!E.lull && A.endlessT <= 0 && aFoes().length < (E.cap || aMaxAlive())) {
       const k = E.pool[(Math.random() * E.pool.length) | 0],
         c = ROUTE.waveGen.cost[k] || 1;
-      aSpawn(
-        k,
-        k === 'crawler'
-          ? 'vent'
-          : k === 'climber'
-            ? Math.random() < 0.5
-              ? 'winL'
-              : 'winR'
-            : ['door', 'winL', 'winR'][(Math.random() * 3) | 0],
-      );
+      aSpawn(k, aEntFor(k));
       A.endlessT = (c * E.rate * rand(0.8, 1.2)) / ((A.rules && A.rules.countMul) || 1);
     }
   }

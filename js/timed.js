@@ -39,10 +39,13 @@ function xTimedPool(o) {
     .filter(
       k =>
         d >= W.from[k] &&
-        k !== 'brute' &&
-        k !== 'thief' &&
-        !(k === 'climber' && !aStageHasRole(S, 'win')) &&
-        !(k === 'sniper' && !A.props.some(p => p.P.cover && !p.dead)),
+        !AR.monsters[k].big &&
+        !AR.monsters[k].thief &&
+        aKindFits(
+          k,
+          S,
+          A.props.filter(p => !p.dead).map(p => [p.kind]),
+        ),
     )
     .concat(A.enc.special ? [A.enc.special] : []); // 這個地點的特色怪也會出
 }
@@ -50,7 +53,7 @@ function xTimedSpawn(o) {
   const pool = xTimedPool(o),
     k = aPick(pool.length ? pool : ['shambler']);
   o.left--;
-  return aSpawn(k, k === 'crawler' ? 'vent' : k === 'climber' ? aPick(['winL', 'winR']) : aPick(['door', 'winL', 'winR']));
+  return aSpawn(k, aEntFor(k));
 }
 function xTimedAdd(o, sec, x, y, why) {
   o.t += sec;

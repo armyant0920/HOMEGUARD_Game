@@ -381,7 +381,7 @@ function houseNight() {
 /* 怪挑入口：只考慮牠能走的入口，越弱（耐久越低、已打穿）越容易被選中 */
 function hEntFor(kind, not, room) {
   const M = AR.monsters[kind];
-  let c = hEnts().filter(e => e !== not && (M.vent || kind === 'crawler' ? e.type === 'vent' : e.type !== 'vent'));
+  let c = hEnts().filter(e => e !== not && (M.vent || M.via === 'vent' ? e.type === 'vent' : e.type !== 'vent'));
   if (room != null && c.some(e => e.room === room)) c = c.filter(e => e.room === room); // 指定要走哪個方向
   if (!c.length) return hEnts()[0];
   let tot = 0;
@@ -422,7 +422,7 @@ function hPool(d) {
   const WG = ROUTE.waveGen,
     N = AR_H.nights[HS.night - 1] || {};
   return Object.keys(WG.cost)
-    .filter(k => d >= WG.from[k] && !(k === 'brute' && HS.night < 4))
+    .filter(k => d >= WG.from[k] && !(AR.monsters[k].big && HS.night < 4))
     .concat(N.special || [], N.special || []);
 }
 /* 猛攻：n 隻怪在幾秒內同時抵達各個入口（厚血規則下數量少一些） */

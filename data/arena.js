@@ -124,17 +124,25 @@ HG_DATA.arena={
     screenZ:0.6,screenN:5,blood:2.2,hitSplat:0.45,wallSplat:0.2,corpseStay:9,pool:2.3,maxCorpses:14,green:['spitter','bloater','crawler']},
   molotov:{name:'汽油彈',key:'G',start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
   /* 怪物：hp｜spd 每秒前進的 z｜dmg 攻擊扣幾心｜kb 擊退抗性(1 正常)｜hw/h 判定框(造型像素，半寬/高)｜score */
+  /* 怪物的「基礎模型」——下面這些欄位任何一隻怪都可以用，和牠長什麼樣子無關：
+       基本數值：hp 血｜spd 速度｜dmg 咬一下幾心｜kb 被擊退的倍率｜hw 半寬、h 身高（判定用）｜score｜scrap
+       move 怎麼靠近（沒寫＝直直走過來咬）：'zig' 之字形跑、中距離撲（要 zig、leapZ、leapWind、leapTime；ambush＝先躲掩體的機率）
+            'spit' 停在 holdZ 丟東西（spitEvery 秒一次）｜'charge' 走到 chargeZ 蓄力衝過來｜'ceil' 走天花板（ceilSpd、dropAt）｜'cover' 躲掩體探頭射（holdZ、hide、peek）
+       via 從哪種入口進來：'vent' 通風口｜'win' 窗戶｜沒寫＝門或窗｜quick 走路動畫的倍率｜goGen 護衛關卡裡有機率去打發電機
+       其他通用的：boom 死亡爆炸｜pus 定時鼓起的弱點｜maw 頭打不穿、弱點在嘴｜heavy 會蓄力重擊｜hard 硬目標｜big 大型（不被控場）｜wrecker 拆工事｜howl 嚎叫強化｜throwEvery 丟石頭
+       art＝{like:'某一隻人形怪'}：沒有自己畫法的怪，用那隻的骨架與動作（比例和顏色在編輯器的造型分頁調）
+     自己加的怪寫在最下面的 custom（或從編輯器匯入，存在瀏覽器的 homeguard:monsters）。 */
   monsters:{
-    shambler:{name:'遊蕩者',hp:10,spd:0.09, dmg:1,kb:1,  hw:9, h:52,score:10,scrap:1},
-    runner  :{ambush:0.5,name:'衝刺者',hp:5, spd:0.2,  dmg:1,kb:1.3,hw:7, h:54,score:15,scrap:1,leapZ:0.5,zig:0.5,leapWind:0.45,leapTime:0.6},   // leapWind＝起跳前蹲下蓄力的秒數；leapTime＝滯空秒數
-    crawler :{name:'爬行者',hp:3, spd:0.27, dmg:0.5,kb:1.4,hw:15,h:16,score:8,scrap:0.5},
-    spitter :{name:'吐酸者',hp:9, spd:0.075,dmg:1,kb:1,  hw:9, h:56,score:20,scrap:2,holdZ:0.4,spitEvery:4.2},
+    shambler:{name:'遊蕩者',hp:10,spd:0.09, dmg:1,kb:1,  hw:9, h:52,score:10,scrap:1,goGen:true},
+    runner  :{ambush:0.5,name:'衝刺者',hp:5, spd:0.2,  dmg:1,kb:1.3,hw:7, h:54,score:15,scrap:1,leapZ:0.5,zig:0.5,leapWind:0.45,leapTime:0.6,move:'zig',goGen:true},   // leapWind＝起跳前蹲下蓄力的秒數；leapTime＝滯空秒數
+    crawler :{name:'爬行者',hp:3, spd:0.27, dmg:0.5,kb:1.4,hw:15,h:16,score:8,scrap:0.5,via:'vent',quick:1.5,goGen:true},
+    spitter :{name:'吐酸者',hp:9, spd:0.075,dmg:1,kb:1,  hw:9, h:56,score:20,scrap:2,holdZ:0.4,spitEvery:4.2,move:'spit'},
     bloater :{name:'膨脹者',hp:12,spd:0.06, dmg:2,kb:0.6,hw:17,h:50,score:20,scrap:2,boom:{ru:0.34,rz:0.2,dmg:9,propMul:2,acid:6},pus:{every:[4,6],dur:1.8,z:[0.2,0.8],r:3.5}},   // propMul＝爆炸對工事的傷害倍率｜acid＝炸完留下一灘酸液幾秒｜pus＝背上的膿包每 every 秒鼓起來 dur 秒：這時打中它（半徑 r）直接打死、而且不會爆炸
-    brute   :{hard:true,big:true,heavy:true,throwEvery:10,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,maw:{y:30,hw:15,hh:10}},   // maw＝頭打不穿，弱點是肚子上的嘴（離腳底 y、半寬 hw、半高 hh，都乘上縮放）：只有蓄力／攻擊時張開
+    brute   :{hard:true,big:true,heavy:true,throwEvery:10,name:'巨怪',  hp:56,spd:0.05, dmg:2,kb:0.3,hw:24,h:78,score:60,scrap:5,chargeZ:0.42,chargeSpd:0.75,maw:{y:30,hw:15,hh:10},move:'charge'},   // maw＝頭打不穿，弱點是肚子上的嘴（離腳底 y、半寬 hw、半高 hh，都乘上縮放）：只有蓄力／攻擊時張開
     /* 爬牆者：從窗戶爬上牆、沿天花板倒掛著過來，到頭頂才落下。在天花板上被打中會摔下來。ceilSpd＝天花板上的前進速度；dropAt＝爬到多近才落下 */
-    climber :{name:'爬牆者',hp:7, spd:0.1,  dmg:0.5,kb:1.2,hw:15,h:16,score:25,scrap:2,ceilSpd:0.21,dropAt:0.74},
+    climber :{name:'爬牆者',hp:7, spd:0.1,  dmg:0.5,kb:1.2,hw:15,h:16,score:25,scrap:2,ceilSpd:0.21,dropAt:0.74,move:'ceil',via:'win',quick:1.5},
     /* 掩體射手：躲到掩體後面，探頭射骨刺（很快、很難擊落）。只有探頭時打得到，或用貫穿武器、燒牠、打爛掩體 */
-    sniper  :{name:'掩體射手',hp:8,spd:0.13,dmg:1,kb:1,  hw:8, h:54,score:30,scrap:2,holdZ:0.34,hide:[1.6,2.6],peek:1.5},
+    sniper  :{name:'掩體射手',hp:8,spd:0.13,dmg:1,kb:1,  hw:8, h:54,score:30,scrap:2,holdZ:0.34,hide:[1.6,2.6],peek:1.5,move:'cover'},
     /* 巢母的身體部位：打任何一個都扣共同血條（見 hive） */
     tentacle:{hard:true,ai:'part',name:'觸手',hp:16,spd:0,dmg:1,kb:0,hw:9, h:64,score:30,scrap:0,part:true},
     eye     :{hard:true,ai:'part',name:'巢母的眼',hp:99999,spd:0,dmg:1,kb:0,hw:14,h:20,score:0,scrap:0,part:true},   // 守家最後一夜牆上的中眼（js/house_hive.js）
@@ -449,4 +457,7 @@ HG_DATA.arena={
     turret :{name:'攜帶式砲塔',desc:'C 放在準心指的地上，自己射最近的怪，子彈打完就報廢。'},
     holster:{name:'快拔槍套',desc:'收在身上的槍會自己慢慢裝填。子彈打完就換槍。'},
   },
+  /* 自己加的怪：{代號:{like:'以哪隻怪為底（拿牠的基本數值和骨架）', name:'名字', …要改的基礎模型欄位, spawn:{cost:出怪成本, from:第幾級難度起}}}。
+     只會拿 like 的基本數值和造型，不會拿牠的特殊行為；要什麼行為自己寫（例如 move:'spit'）。spawn 沒寫＝不會自己出現在一般的波次裡。 */
+  custom:{},
 };

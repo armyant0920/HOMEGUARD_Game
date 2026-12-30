@@ -77,7 +77,7 @@
     <h3>身體比例</h3><div id="lookSpec"></div>
   </div>
   <div class="col right"><h3 id="lookName">怪物圖鑑</h3><div id="lookInfo" style="line-height:1.6;margin-bottom:12px"></div><h3>說明</h3><p class="dim">怪物造型是程式依「身體比例」和「調色盤」逐像素畫出來的。改數值會立刻重畫所有動作。存下來後，群戰、撤離路線、守家模式都會用新的造型。</p>
-    <div class="row"><button id="lookExport">匯出造型改動</button><button id="lookImport">匯入</button><button id="lookCopy">複製給其他 AI</button></div></div>
+    <div class="row"><button id="lookExport">匯出造型改動</button><button id="lookImport">匯入</button><button id="lookCopy">複製給其他 AI</button><button id="lookNew">＋以這隻為底新增一隻怪</button><button id="lookDel">刪掉這隻自訂的怪</button></div></div>
 </div>
 <div class="page" id="p-stage">
   <div class="col left"><div id="stgList"></div><div class="row"><button id="stgNew">＋ 複製成新場景</button></div></div>
@@ -203,6 +203,14 @@ $('cntCopy').onclick=()=>{const id=cntCur,cur={};for(const p of cntLeaves(id))cu
 /* ================= 造型 ================= */
 const LOOK_KINDS=[['shambler','遊蕩者'],['runner','衝刺者'],['spitter','吐酸者'],['bloater','膨脹者'],['brute','巨怪'],['sniper','掩體射手'],['wrecker','拆除者'],['thief','竊賊'],['necro','喚屍者'],['howler','嚎叫者'],['oilman','油人'],['riot','防暴警察'],['frozen','凍屍'],['soldier','感染的士兵'],['tanker','油罐'],['conductor','列車長'],['crawler','爬行者'],['climber','爬牆者'],['boss','巨口'],['nest','蟲巢'],['hive','巢母（觸手/尖刺/眼睛）']];
 const SPEC_DESC={leg:'腿長',torso:'軀幹高',hipW:'髖寬',stance:'站距',shW:'肩寬',chest:'胸寬',belly:'腹寬',legR:'腿粗',armR:'手臂粗',hand:'手掌大小',claws:'爪長',head:'頭的大小',headW:'頭的寬度比例',neck:'脖子長',neckR:'脖子粗',hunch:'駝背程度',headX:'頭往前伸',jaw:'嘴張開的幅度'};
+if(window.HG_DEFAULTS)registerCustomMonsters(customMonsters(),HG_DEFAULTS); // 自己加的怪：預設值＝剛登記時的樣子
+for(const id in HG_DATA.arena.monsters)if(HG_DATA.arena.monsters[id].custom)LOOK_KINDS.push([id,HG_DATA.arena.monsters[id].name+'（自訂）']);
+/* 自己加的怪存在瀏覽器裡（homeguard:monsters）。改完重新載入，遊戲和編輯器才會認得 */
+const monLoad=()=>{try{return JSON.parse(localStorage.getItem(MONSTERS_KEY)||'{}')}catch(e){return {}}};
+function lookNew(like,id,name){const L=monLoad();if(!/^[a-z][a-z0-9_]*$/.test(id||''))return '代號只能用小寫英文、數字、底線，而且要英文開頭';if(HG_DATA.arena.monsters[id])return '這個代號已經有了';
+  if(!PX.HUMANOIDS[(HG_DATA.arena.monsters[like].art||{}).like||like])return '只能用人形的怪當底（爬行者、巨口、蟲巢、巢母不行）';
+  L[id]={like,name:name||id,spawn:{cost:HG_DATA.route.waveGen.cost[like]||1.5,from:1}};localStorage.setItem(MONSTERS_KEY,JSON.stringify(L));return '';}
+function lookDel(id){const L=monLoad();delete L[id];localStorage.setItem(MONSTERS_KEY,JSON.stringify(L));delete look.pal[id];delete look.spec[id];localStorage.setItem('homeguard:look',JSON.stringify(look));}
 let lookKind='shambler',look=PX.loadLook()||{pal:{},spec:{}},lookT=0;look.pal=look.pal||{};look.spec=look.spec||{};
 const hexOf=c=>c?'#'+c.map(v=>('0'+v.toString(16)).slice(-2)).join(''):null;
 function lookRebuild(){PX.buildMonsters(look);}
@@ -253,9 +261,12 @@ setInterval(()=>{lookT+=0.05;if($('p-look').classList.contains('on'))lookDraw();
 $('lookAnim').onchange=lookDraw;
 $('lookSave').onclick=()=>{localStorage.setItem('homeguard:look',JSON.stringify(look));$('lookMsg').textContent='已存下來，遊戲會用新的造型。';lookRefresh();};
 $('lookReset').onclick=()=>{delete look.pal[lookKind];delete look.spec[lookKind];lookRebuild();lookRefresh();$('lookMsg').textContent='這隻已恢復預設（還沒存）。';};
-$('lookExport').onclick=()=>download('homeguard_look.json',JSON.stringify(look,null,1));
-$('lookImport').onclick=()=>importFile(j=>{look={pal:j.pal||{},spec:j.spec||{}};lookRebuild();lookRefresh();$('lookMsg').textContent='已匯入（還沒存）。';});
-$('lookCopy').onclick=()=>{const k=lookKind,sp=PX.SPEC[k];copy('這是一隻 2D 像素怪物的造型資料：身體比例（單位是像素）與 16 色調色盤。請依我的要求調整，並**只回傳一個 JSON**：{"pal":{"'+k+'":[16 個色碼，第 0 個填 null]},"spec":{"'+k+'":{要改的欄位:值}}}。\n調色盤索引：1 描邊｜2–4 身體暗/中/亮｜5–7 特色部位｜8 口腔｜9 牙｜10–11 眼｜12 血｜13–15 背光側肢體。\n\n我的要求：（請在這裡描述，例如更瘦長、頭更大、改成偏綠的腐爛色）\n\n欄位說明：'+Object.keys(SPEC_DESC).map(f=>f+'＝'+SPEC_DESC[f]).join('；')+'\n\n目前：\n'+JSON.stringify({pal:{[k]:PX.PAL[k].map(hexOf)},spec:sp?{[k]:JSON.parse(JSON.stringify(sp,(kk,v)=>typeof v==='function'?undefined:v))}:{}},null,1),$('lookMsg'));};
+$('lookExport').onclick=()=>download('homeguard_look.json',JSON.stringify(Object.assign({monsters:monLoad()},look),null,1));
+$('lookNew').onclick=()=>{const id=prompt('新怪物的代號（小寫英文，例如 mutant1）。會以「'+LOOK_KINDS.find(x=>x[0]===lookKind)[1]+'」的骨架和基本數值為底：');if(!id)return;const name=prompt('名字（會顯示在遊戲裡）：',id)||id,err=lookNew(lookKind,id,name);if(err){$('lookMsg').textContent=err;return;}localStorage.setItem('homeguard:look',JSON.stringify(look));location.reload();};
+$('lookDel').onclick=()=>{if(!(HG_DATA.arena.monsters[lookKind]||{}).custom){$('lookMsg').textContent='只能刪自己加的怪。';return;}if(confirm('刪掉「'+lookKind+'」？')){lookDel(lookKind);location.reload();}};
+$('lookImport').onclick=()=>importFile(j=>{look={pal:j.pal||{},spec:j.spec||{}};if(j.monsters&&Object.keys(j.monsters).length){localStorage.setItem(MONSTERS_KEY,JSON.stringify(Object.assign(monLoad(),j.monsters)));localStorage.setItem('homeguard:look',JSON.stringify(look));location.reload();return;} // 帶了新的怪：存下來並重新載入
+  lookRebuild();lookRefresh();$('lookMsg').textContent='已匯入（還沒存）。';});
+$('lookCopy').onclick=()=>{const k=lookKind,sp=PX.SPEC[k];copy('這是一隻 2D 像素怪物的造型資料：身體比例（單位是像素）與 16 色調色盤。請依我的要求調整，並**只回傳一個 JSON**：{"pal":{"'+k+'":[16 個色碼，第 0 個填 null]},"spec":{"'+k+'":{要改的欄位:值}}}。\n調色盤索引：1 描邊｜2–4 身體暗/中/亮｜5–7 特色部位｜8 口腔｜9 牙｜10–11 眼｜12 血｜13–15 背光側肢體。\n\n如果要的是**一隻新的怪**（不是改這一隻），請另外加一段 "monsters":{"新代號":{"like":"'+k+'","name":"名字","hp":血,"spd":速度,"dmg":咬一下幾心,"spawn":{"cost":出怪成本,"from":第幾級難度起}}}，並把 pal 和 spec 的鍵改成那個新代號。新代號用小寫英文。牠會用「'+k+'」的骨架和動作，只會走過來咬人；特殊行為要另外請程式那邊加。\n\n我的要求：（請在這裡描述，例如更瘦長、頭更大、改成偏綠的腐爛色）\n\n欄位說明：'+Object.keys(SPEC_DESC).map(f=>f+'＝'+SPEC_DESC[f]).join('；')+'\n\n目前：\n'+JSON.stringify({pal:{[k]:PX.PAL[k].map(hexOf)},spec:sp?{[k]:JSON.parse(JSON.stringify(sp,(kk,v)=>typeof v==='function'?undefined:v))}:{}},null,1),$('lookMsg'));};
 
 PX.buildMonsters(look);sndRefresh();musRefresh();cntRefresh();lookRefresh();
 

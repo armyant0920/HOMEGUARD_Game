@@ -219,12 +219,7 @@ function genWaves(d, type, stageId) {
     W = ROUTE.waveGen,
     n = type === 'defend' || type === 'elite' ? 3 : 2,
     waves = [];
-  const pool = Object.keys(W.cost).filter(
-    k =>
-      d >= W.from[k] &&
-      !(k === 'climber' && !aStageHasRole(S, 'win')) &&
-      !(k === 'sniper' && !(S.props || []).some(p => AR.props[p[0]].cover)),
-  );
+  const pool = Object.keys(W.cost).filter(k => d >= W.from[k] && aKindFits(k, S));
   if (A.rules && A.rules.countMul < 1) return genForms(d, n, pool, stageId); // 一般難度：怪少，改成一組一組有形狀地來
   for (let w = 0; w < n; w++) {
     let budget = W.budget[0] + W.budget[1] * d + w * W.budget[2];
@@ -236,15 +231,14 @@ function genWaves(d, type, stageId) {
         c = W.cost[k],
         share = budget / (groups - g),
         cnt = clamp(Math.round(share / c), 1, W.max[k] || 10);
-      const at =
-        k === 'crawler'
-          ? 'vent'
-          : k === 'climber'
-            ? Math.random() < 0.5
-              ? 'winL'
-              : 'winR'
-            : ['door', 'winL', 'winR'][(Math.random() * 3) | 0];
-      ev.push({ t, at, k, n: cnt, gap: k === 'crawler' ? 0.4 : k === 'brute' ? 6 : Math.max(0.55, 1.1 - d * 0.07) });
+      const at = aEntFor(k);
+      ev.push({
+        t,
+        at,
+        k,
+        n: cnt,
+        gap: AR.monsters[k].via === 'vent' ? 0.4 : AR.monsters[k].big ? 6 : Math.max(0.55, 1.1 - d * 0.07),
+      });
       budget -= cnt * c;
       t += rand(2.2, 4);
     }
@@ -290,13 +284,7 @@ function routeEnc(nd, d, bossKind) {
     ];
     enc.endless = {
       rate: Math.max(0.6, GL.endlessRate[0] - GL.endlessRate[1] * d),
-      pool: Object.keys(WG.cost).filter(
-        k =>
-          d >= WG.from[k] &&
-          k !== 'brute' &&
-          !(k === 'climber' && !aStageHasRole(S, 'win')) &&
-          !(k === 'sniper' && !(S.props || []).some(p => AR.props[p[0]].cover)),
-      ),
+      pool: Object.keys(WG.cost).filter(k => d >= WG.from[k] && !AR.monsters[k].big && aKindFits(k, S)),
     };
     if (nd.variant === 'survive') enc.time = GL.survive.time[0] + GL.survive.time[1] * d;
     if (nd.variant === 'timed') {

@@ -35,4 +35,32 @@ function applyContentOverrides() {
   for (const p in ov) if (setPath(HG_DATA, p, ov[p])) n++;
   return n;
 }
-if (window.HG_DATA) applyContentOverrides();
+/* 自己加的怪（data/arena.js 的 custom，加上編輯器存在瀏覽器裡的 homeguard:monsters）：登記成一般的怪。
+   只從 like 拿基本數值；行為用基礎模型的欄位自己指定。回傳登記了哪些。 */
+const MONSTERS_KEY = 'homeguard:monsters',
+  MON_BASIC = ['hp', 'spd', 'dmg', 'kb', 'hw', 'h', 'score', 'scrap'];
+function customMonsters() {
+  let ls = {};
+  try {
+    ls = JSON.parse(localStorage.getItem(MONSTERS_KEY) || '{}');
+  } catch (e) {}
+  return Object.assign({}, (HG_DATA.arena && HG_DATA.arena.custom) || {}, ls);
+}
+function registerCustomMonsters(list, root) {
+  const AR0 = (root || HG_DATA).arena,
+    out = [];
+  for (const id in list) {
+    const C = list[id],
+      B = AR0.monsters[C.like];
+    if (!B || !/^[a-z][a-z0-9_]*$/.test(id) || (AR0.monsters[id] && !AR0.monsters[id].custom)) continue; // 底要存在；不能蓋掉內建的怪
+    const M = { name: C.name || id, custom: true, art: { like: (B.art && B.art.like) || C.like } };
+    for (const f of MON_BASIC) M[f] = B[f];
+    for (const f in C) if (f !== 'like' && f !== 'spawn' && f !== 'name') M[f] = C[f];
+    AR0.monsters[id] = M;
+    const W = (root || HG_DATA).route && (root || HG_DATA).route.waveGen;
+    if (W && C.spawn) ((W.cost[id] = C.spawn.cost || 1.5), (W.from[id] = C.spawn.from || 1));
+    out.push(id);
+  }
+  return out;
+}
+if (window.HG_DATA) (registerCustomMonsters(customMonsters()), applyContentOverrides());

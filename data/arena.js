@@ -42,6 +42,8 @@ HG_DATA.arena={
     tough:{name:'厚皮',text:'心的上限 +2',hearts:2},
     superPistol:{name:'改造手槍',text:'手槍傷害 +40%，打硬目標不再減半',dmg:0.4},
     partner:{name:'同伴',text:'一個拿釘槍的幫手永遠跟著你：釘住靠近的怪，有怪貼臉時把牠推開'}},
+  /* 蓄力（裝了蓄力機構的槍）：按住 t 秒蓄滿；放開時依蓄了多少，傷害乘到 dmg 倍、貫穿 +pierce（蓄滿才有）、擊退與硬直乘到 knock／stun 倍。按不到 min 秒＝普通的一槍 */
+  charge:{t:1.1,min:0.18,dmg:2.5,pierce:1,knock:2,stun:2},
   carryMax:4,   // 最多帶幾把槍上場
   /* 腰帶：投擲物與道具最多帶 beltMax 種上場，照順序對應 beltKeys 這幾個鍵（在改裝畫面選要帶哪些）。草藥不佔腰帶，固定按 N */
   beltMax:4,beltKeys:['Z','X','C','V'],
@@ -419,6 +421,7 @@ HG_DATA.arena={
       burst  :{rare:3,name:'三連發',slot:'mech',for:['pistol','magnum'],desc:'按一下連射 3 發',fx:{burst:3}},
       rapid  :{rare:2,name:'輕扳機',slot:'mech',for:['pistol','smg','shotgun','magnum','nailgun','arc','launcher'],desc:'射速 +30%',fx:{rate:0.77}},
       heavy  :{rare:2,name:'重型復進簧',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'硬直力 +50%、擊退 +50%',fx:{poise:1.5,knock:1.5}},
+      charge :{rare:3,name:'蓄力機構',slot:'mech',for:['pistol','magnum','shotgun'],desc:'按住蓄力、放開擊發：蓄滿時傷害 ×2.5、多貫穿 1、擊退與硬直 ×2。不能按住連發',fx:{charge:1}},
       /* 專用插件（只有一把槍能裝）：pin 釘住多幾秒｜chain 電弧多跳幾隻｜blast 爆炸範圍多幾成｜cluster 主彈之後再炸幾顆小的 */
       barbed :{rare:2,name:'倒鉤釘',slot:'barrel',for:['nailgun'],desc:'釘住的時間 +0.8 秒',fx:{pin:0.8}},
       coil   :{rare:2,name:'增幅線圈',slot:'barrel',for:['arc'],desc:'電弧多跳 1 隻',fx:{chain:1}},

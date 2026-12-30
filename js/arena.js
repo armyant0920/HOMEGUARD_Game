@@ -78,6 +78,7 @@ function aWdef(k) {
   for (const slot in M) {
     const fx = M[slot] && AR.mods.parts[M[slot]].fx;
     if (!fx) continue;
+    if (fx.charge) w.charge = true; // 這把槍改成按住蓄力、放開擊發
     if (fx.dmg) w.dmg *= fx.dmg;
     if (fx.mag) w.mag *= fx.mag;
     if (fx.reload) w.reload *= fx.reload;
@@ -96,6 +97,16 @@ function aWdef(k) {
   w.reload *= A.mod.reload;
   w.dmg *= A.mod.dmg;
   w.crit += A.mod.crit;
+  if (w.charge && A.chgK > 0) {
+    // 這一槍是蓄力放出來的
+    const C = AR.charge,
+      c = A.chgK;
+    w.dmg *= lerp(1, C.dmg, c);
+    w.knock = (w.knock || 0) * lerp(1, C.knock, c);
+    w.stun = (w.stun || 0) * lerp(1, C.stun, c);
+    w.poiseMul *= lerp(1, C.stun, c);
+    if (c >= 1) w.pierce += C.pierce;
+  }
   return w;
 }
 
@@ -2297,6 +2308,7 @@ function arenaUpdate(dt) {
     return;
   }
   aUpdReload(dt);
+  if (A.chg) A.grab || A.guard || !aWdef().charge ? (A.chg = null) : (A.chg.t = Math.min(AR.charge.t, A.chg.t + dt)); // 蓄力中；被抓、舉盾、換槍就取消
   if (A.hold) aFire();
   aUpdWaves(dt);
   if (A.hive && !A.hive.manual) aHiveUpdate(dt); // manual＝模式自己安排巢母的行動
@@ -3221,14 +3233,24 @@ function arenaDown(button, mx, my) {
       else if (c && c.t === 'chip' && c.act) c.act();
       return;
     }
-    A.hold = true;
-    aFire();
+    if (A.phase === 'wave' && aWdef().charge && !A.grab && !A.guard)
+      A.chg = { t: 0 }; // 蓄力的槍：按下去開始蓄，放開才擊發
+    else {
+      A.hold = true;
+      aFire();
+    }
   }
 }
 function arenaUp(button) {
   if (A && button === 0 && A.drag) {
     if (G.mouse.y < PANEL_Y) aUseItem(A.drag.k); // 拖到場上放開＝丟在那裡；放回面板上＝取消
     A.drag = null;
+  }
+  if (A && button === 0 && A.chg) {
+    A.chgK = A.chg.t < AR.charge.min ? 0 : clamp(A.chg.t / AR.charge.t, 0, 1);
+    A.chg = null;
+    aFire();
+    A.chgK = 0;
   }
   if (A && button === 0) A.hold = false;
   if (A && button === 2) aGuardEnd();

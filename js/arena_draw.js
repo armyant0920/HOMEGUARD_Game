@@ -1574,6 +1574,21 @@ function aDrawGrab() {
 }
 function aDrawCrosshair() {
   // 準心
+  if (A.phase === 'wave' && A.chg) {
+    // 蓄力：準心外面一圈慢慢繞滿，滿了會閃
+    const k = clamp(A.chg.t / AR.charge.t, 0, 1),
+      full = k >= 1;
+    ctx.strokeStyle = '#0b0a10';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(G.mouse.x, G.mouse.y, 22, 0, 6.29);
+    ctx.stroke();
+    ctx.strokeStyle = full ? (Math.sin(A.t * 30) > 0 ? '#ffffff' : '#ffd24a') : '#ffd24a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(G.mouse.x, G.mouse.y, 22, -1.57, -1.57 + 6.283 * k);
+    ctx.stroke();
+  }
   if (A.phase === 'wave') {
     const x = G.mouse.x,
       y = G.mouse.y,

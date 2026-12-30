@@ -383,6 +383,7 @@ function aBegin(enc) {
     const d = aWdef(w);
     A.ws[w].mag = d.mag;
   }
+  if (A.buddy && A.buddy.fights !== undefined && A.buddy.fights-- <= 0) A.buddy = null; // 臨時的幫手只陪幾場
   bHook('begin');
   state = 'arena';
   aNextWave();
@@ -2403,19 +2404,32 @@ function aUpdWaves(dt) {
     aLevelEvent(A.evt.k);
     A.evt = null;
   }
-  // 同行者：朝最靠近你的怪開槍
+  // 同伴：拿釘槍釘住最靠近你的怪；有怪貼臉時把牠推開
   if (A.buddy && A.phase === 'wave') {
+    const B = AR.buddy;
     A.buddy.t -= dt;
+    A.buddy.cd = Math.max(0, (A.buddy.cd || 0) - dt);
+    const near = aFoes()
+      .filter(x => x.st !== 'enter' && x.st !== 'hide' && !x.away && !x.M.part)
+      .sort((x, y) => y.z - x.z);
+    const face = A.buddy.cd <= 0 && near.find(x => x.z >= B.shove.z && !x.M.big);
+    if (face) {
+      A.buddy.cd = B.shove.cd;
+      face.vz = -B.shove.push;
+      face.st = 'hurt';
+      face.hf = 0;
+      face.t = B.shove.stun;
+      aSay(face, '同伴把牠推開了', '#7fe0c0', true);
+      sfx.melee();
+    }
     if (A.buddy.t <= 0) {
-      const m = aFoes()
-        .filter(x => x.st !== 'enter' && x.st !== 'hide' && !x.away)
-        .sort((x, y) => y.z - x.z)[0];
-      A.buddy.t = m ? AR.buddy.every : 0.3;
+      const m = near.find(x => !(x.rootT > 0)) || near[0];
+      A.buddy.t = m ? B.every : 0.3;
       if (m) {
         const q = aPos(m),
           hy = q.y - m.M.h * q.s * 0.6;
         A.fx.push({ kind: 'tracer', x0: 30, y0: 262, x1: q.x, y1: hy, t: 0, life: 0.09 });
-        aHit(m, AR.buddy.dmg * aThrowMul(), { w: 'buddy', knock: 0.03, stun: 0.15, hx: q.x, hy });
+        aHit(m, B.dmg * aThrowMul(), { w: 'buddy', pin: B.pin, stun: 0.1, hx: q.x, hy });
         SND.vol = 0.5;
         sfx.shot();
         SND.vol = 1;

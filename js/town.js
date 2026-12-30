@@ -154,9 +154,14 @@ function townRoadEvent(id) {
     townAsk('路邊有個受傷的人', '他有一把槍，說可以跟著你、幫你掩護。但他需要先包紮。', [
       {
         label: '給他一份草藥，帶上他',
-        sub: A.herb > 0 ? '草藥 -1 · 之後每場戰鬥他都會朝靠近你的怪開槍' : '你沒有草藥',
+        sub: A.herb > 0 ? '草藥 -1 · 接下來兩場他拿釘槍幫你：釘住靠近的怪、有怪貼臉時推開' : '你沒有草藥',
         off: A.herb <= 0,
-        act: () => (A.herb--, (A.buddy = { t: 2 }), (T.log = '多了一個同行者。'), go()),
+        act: () => (
+          A.herb--,
+          A.buddy && A.buddy.fights === undefined ? 0 : (A.buddy = { t: 2, fights: 2 }),
+          (T.log = '他會陪你打接下來兩場。'),
+          go()
+        ),
       },
       {
         label: '拿走他的子彈',
@@ -391,7 +396,13 @@ function townDraw() {
   ctx.fillStyle = '#ffd24a';
   ctx.fillText('零件 ' + Math.floor(A.scrap), 560, 54);
   ctx.fillStyle = '#8fb';
-  ctx.fillText('槍：' + A.arsenal.map(k => aWbase(k).name).join('、') + (A.buddy ? '　同行者 ✓' : ''), 736, 30);
+  ctx.fillText(
+    '槍：' +
+      A.arsenal.map(k => aWbase(k).name).join('、') +
+      (A.buddy ? '　同伴' + (A.buddy.fights === undefined ? '（永久）' : ' 還陪 ' + Math.max(0, A.buddy.fights) + ' 場') : ''),
+    736,
+    30,
+  );
   ctx.fillStyle = '#9ab';
   ctx.fillText(
     '汽油彈 ' + A.molotov + '　手榴彈 ' + A.grenade + '　閃光 ' + A.flash + '　冰霜 ' + A.frost + '　草藥 ' + A.herb,

@@ -35,13 +35,13 @@ HG_DATA.arena={
     scav:{name:'拾荒',text:'殺怪掉補給的機率',step:0.25,cost:[10,16,24]},
     limb:{name:'解剖',text:'打斷手腳、打爛頭需要的傷害',step:-0.15,cost:[10,16,24]},
     boom:{name:'爆破',text:'投擲物、爆炸、機關的傷害',step:0.15,cost:[12,18,26]}},
-  /* BOSS 才給的能力（買不到）：regen＝wait 秒沒受傷後，每 every 秒回半顆心｜superPistol＝手槍傷害 +dmg，而且打硬目標不減半｜sentry＝每場戰鬥開始自動架一座砲塔在 at */
+  /* BOSS 才給的能力（買不到）：regen＝wait 秒沒受傷後，每 every 秒回半顆心｜superPistol＝手槍傷害 +dmg，而且打硬目標不減半｜partner＝永久的同伴（行為見 buddy） */
   boons:{
     holster:{name:'快拔槍套',text:'收著的槍會自己裝填'},
     regen:{name:'自癒',text:'8 秒沒受傷就慢慢回血',wait:8,every:6},
     tough:{name:'厚皮',text:'心的上限 +2',hearts:2},
     superPistol:{name:'改造手槍',text:'手槍傷害 +40%，打硬目標不再減半',dmg:0.4},
-    sentry:{name:'自動砲台',text:'每場戰鬥開始時自動架好一座砲塔',at:[0.6,0.5]}},
+    partner:{name:'同伴',text:'一個拿釘槍的幫手永遠跟著你：釘住靠近的怪，有怪貼臉時把牠推開'}},
   carryMax:4,   // 最多帶幾把槍上場
   /* 腰帶：投擲物與道具最多帶 beltMax 種上場，照順序對應 beltKeys 這幾個鍵（在改裝畫面選要帶哪些）。草藥不佔腰帶，固定按 N */
   beltMax:4,beltKeys:['Z','X','C','V'],
@@ -189,7 +189,7 @@ HG_DATA.arena={
                         沒打斷就噴 dur 秒、每 every 秒燒你 dmg 心，並點燃牠前方地上的油｜rush＝往前走的速度倍率
                  prelit＝過了第幾個階段之後，護衛的油人一進場就是著火的 */
               tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.05,valveDmg:0.2,trail:0.045,
-                      burn:4,dps:0.022,hurry:1.35,wetWind:0.6,farZ:0.2,nearZ:0.42,rush:4,toss:{first:1.5,gap:2.2,rest:1.2},oiled:{t:9,dmg:2,fireZ:0.5},
+                      burn:4,dps:0.022,hurry:1.35,wetWind:0.6,farZ:0.2,nearZ:0.42,rush:4,toss:{first:1.5,gap:2.2,rest:1.2},volley:{n:5,gap:0.45,dur:3.4,arc:125,spread:150,dmg:1},oiled:{t:9,dmg:2,fireZ:0.5},
                       flame:{wind:2.2,need:0.03,dur:2,cut:0.7,every:1,dmg:1,stagger:3},prelit:1}},
     surgeon :{hard:true,phased:true,ai:'necro',bossWave:'surgeonWave',name:'怪醫',hp:200,spd:0.1,dmg:1,kb:0.3,hw:8,h:66,score:600,scrap:10,necro:true,empower:6,art:{like:'necro',tint:{5:'#8a9aa0',6:'#c8d4d8',7:'#f0f4f6'}}},   // 醫院的 BOSS：喚屍者的白袍版；empower＝被牠叫起來的怪發狂幾秒（變快、出手變密）｜art.tint＝借用的造型改哪幾個顏色
     necro   :{hard:true,phased:true,ai:'necro',name:'喚屍者',hp:120,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
@@ -248,7 +248,9 @@ HG_DATA.arena={
            spiders:{name:'天花板上有東西！',sub:'一大群掉下來了',n:6,kind:'crawler',z:[0.3,0.55],stun:1.3},
            flank:{name:'兩邊同時衝進來！',sub:'左右都有 — 牠們還在踉蹌，先打',n:4,z:[0.34,0.5],daze:1.6,kinds:['runner','shambler','shambler']}}},   // flank＝左右兩側貼近的位置同時冒出一批   // z＝落在多遠的地方（離你有一段距離）｜stun＝落地後暈幾秒才開始爬
   /* 同行者（逃離小鎮路上救的人）：每 every 秒朝最靠近你的怪開一槍，傷害 dmg（跟著怪的血量成長） */
-  buddy:{every:2.2,dmg:3},
+  /* 同伴（幫手）：拿釘槍在旁邊幫忙——每 every 秒釘住最靠近你的怪 pin 秒（傷害很低，不搶擊殺）；
+     shove＝有怪貼到你面前時把牠推開（往後 push、暈 stun 秒），cd 秒一次 */
+  buddy:{every:2.4,dmg:1,pin:1.6,shove:{cd:12,z:0.8,push:1.3,stun:1.2}},
   arenaScenes:1,
   /* 關卡中的補給來源。
      bird：不時飛過畫面的烏鴉（中立），射中會掉東西。every＝間隔秒數範圍；speed＝橫越速度(px/s)
@@ -316,12 +318,12 @@ HG_DATA.arena={
   /* 蟲巢（BOSS）：本體不會動，躲在一群飛蟲後面。飛蟲會擋單發子彈（還會往你的準心聚過來），要用貫穿、散彈或爆炸才打得到本體。
      size 體型倍率｜z 牠待的位置｜keep＝維持幾隻飛蟲 [滿血時, 快死時]｜hatch 每幾秒補一隻｜dive＝每幾秒派一隻俯衝 [滿血時, 快死時]
      diveDur 俯衝飛幾秒｜bugDmg 被咬扣幾心｜guard＝準心離本體多近（畫面像素）飛蟲就聚過來擋 */
-  /* 蟲巢：keep＝牠自己維持的飛蟲數 [滿血, 殘血]（其他的要靠卵孵出來，最多 max 隻）｜dive 多久俯衝一隻｜guard 準心離本體多近時飛蟲會擠過來擋
+  /* 蟲巢：keep＝牠自己維持的飛蟲數 [滿血, 殘血]（其他的要靠卵孵出來，最多 max 隻）｜dive 多久俯衝一串（string：一串 n 隻、每隻隔 gap 秒、落點左右排開 sweep；每隻一槍就掉，飛 diveDur 秒）｜guardPart＝會擠到準心前擋子彈的飛蟲比例｜guard 準心離本體多近時飛蟲會擠過來擋
      egg＝每 every 秒在地上產一顆卵（最多 max 顆），hatch 秒後孵出 bugs 隻飛蟲；卵可以打破、燒掉、炸掉｜階段發狂時一次產 burst 顆（不另外叫小怪）
      scatter＝被強光照到（閃光彈、配電箱）飛蟲散開幾秒，本體露出來
      spore＝每 every 秒噴一團孢子雲慢慢飄過來（可以打散）：碰到你扣 hurt 心，畫面被綠霧遮住 fog 秒
      lance＝飛蟲 ≥ need 隻時，每 every 秒集結 wind 秒後整群撞過來（一顆很大的飛行物，飛蟲越多越難打掉），撞到扣 dmg 心；集結時把飛蟲打到剩不到一半就會散掉 */
-  nest:{size:0.8,z:0.2,keep:[3,5],max:14,hatch:0.5,dive:[2.2,0.9],diveDur:1.3,bugDmg:0.5,guard:70,
+  nest:{size:0.8,z:0.2,keep:[4,6],max:14,hatch:0.5,dive:[5,3.2],diveDur:2.4,bugDmg:0.5,guard:70,guardPart:0.35,string:{n:[3,5],gap:0.32,sweep:34},
         egg:{every:5,first:3,max:4,hatch:6,bugs:3,burst:3},scatter:3,spore:{every:11,first:7,hurt:0.5,fog:4},lance:{need:8,every:13,first:9,wind:1.8,dmg:2}},
   /* 喚屍者（獵殺目標）：站在遠處（holdZ）不靠近。每 every 秒舉手施法 cast 秒，把最多 raise 具屍體叫起來（血量 hpFrac）；
      沒有屍體就叫 summon。施法時打掉牠 breakDmg 的血可以打斷。牠叫起來的只要還有活著的，牠受到的傷害 ×guardMul。每損失 fleeAt 比例的血就逃出去，過 back 秒從門回來。 */

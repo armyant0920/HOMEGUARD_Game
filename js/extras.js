@@ -526,6 +526,24 @@ function xTanker(m, dt) {
     sfxAtA(m, 'alert');
     return;
   }
+  if (m.vol > 0) {
+    // 火雨：一顆接一顆往空中吐，慢慢落下來、越近越大；每顆一槍就掉
+    m.volT -= dt;
+    if (m.volT <= 0) {
+      const V = T.volley;
+      aLaunch(m, 'ember');
+      const pr = A.projs[A.projs.length - 1];
+      pr.dur = V.dur;
+      pr.arc = V.arc;
+      pr.hp = 1;
+      pr.dmg = V.dmg;
+      pr.x1 = 240 + rand(-V.spread, V.spread);
+      if (xWetAt(m.u)) pr.dud = true;
+      m.vol--;
+      m.volT = V.gap;
+    }
+    return;
+  }
   m.actT = (m.actT === undefined ? T.toss.first : m.actT) - dt * rate;
   if (m.actT > 0) return;
   m.step = m.step || 0;
@@ -543,10 +561,10 @@ function xTanker(m, dt) {
     }
     m.actT = T.toss.gap;
   } else if (m.step === 1) {
-    aLaunch(m, 'ember');
-    if (xWetAt(m.u)) ((A.projs[A.projs.length - 1].dud = true), say('甩火 — 但被水澆濕了', '#9ad8ff'));
-    else say('甩火 — 打下來！', '#ff8070');
-    m.actT = T.toss.rest;
+    m.vol = T.volley.n;
+    m.volT = 0;
+    say(xWetAt(m.u) ? '火雨 — 但被水澆濕了，只是砸下來' : '火雨 — 一顆一顆打下來！', xWetAt(m.u) ? '#9ad8ff' : '#ff8070');
+    m.actT = T.toss.rest + T.volley.n * T.volley.gap;
   } else m.goal = 'near';
   m.step++;
 }

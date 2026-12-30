@@ -10,14 +10,7 @@ const B_BOON = {
       if (w.hardMul < 1) ((w.dmg *= 1 + AR.boons.superPistol.dmg), (w.hardMul = 1)); // 只影響「打硬目標會打折」的那把槍
     },
   },
-  sentry: {
-    begin() {
-      const p = aMkProp('turret', AR.boons.sentry.at[0], AR.boons.sentry.at[1]);
-      p.ammo = p.ammo0 = AR.deploy.ammo;
-      p.fireT = 1;
-      A.props.push(p);
-    },
-  },
+  partner: { give: () => (A.buddy = { t: 2 }) }, // 永久的同伴（沒有場數限制）
   regen: {
     update(dt) {
       if (A.phase !== 'wave' || A.hearts >= A.maxHearts) return;

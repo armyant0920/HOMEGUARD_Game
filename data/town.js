@@ -17,7 +17,7 @@
 window.HG_DATA = window.HG_DATA || {};
 window.HG_DATA.town = {
   turns:10,depth:[2,1.8],turnDepth:0.15,
-  train:{bossHp:0.5,max:3},   // 列車每一站：那個地點的 BOSS 上車，把牠打下車才會開車；bossHp＝牠在車上的血量倍率｜max＝最多停幾站
+  train:{bossHp:1,max:3},   // 列車每一站：那個地點的 BOSS 上車，把牠打下車才會開車；bossHp＝牠在車上的血量倍率（v102 試過一半：三隻各十幾秒就倒）｜max＝最多停幾站
   haven:{herb:6,maxHp:14,maxHpGrow:8},
   events:{chance:0.3},
   places:{
@@ -38,7 +38,7 @@ window.HG_DATA.town = {
     truck   :{name:'軍用卡車',x:356,y:336,kind:'fight',stage:'warehouse',special:'soldier',levels:[
       {enc:'search',reward:{scrap:16,ammo:2,mine:1}},
       {enc:'defend',variant:'rush',reward:{scrap:26,ammo:3,frost:1,part:1}},
-      {enc:'boss',boss:'hive',boon:'sentry',reward:{scrap:30,part:1,frost:2}}]},
+      {enc:'boss',boss:'hive',boon:'partner',reward:{scrap:30,part:1,frost:2}}]},
     hospital:{name:'醫院',    x:570,y:104,kind:'fight',stage:'hospital',special:'frozen',levels:[
       {enc:'defend',variant:'timed',reward:{scrap:18,ammo:2,herb:1}},
       {enc:'elite',reward:{scrap:26,part:1,herb:2}},

@@ -518,7 +518,7 @@ function aNestBug(m, q, cx, cy) {
   A.projs.push({
     kind: 'bug',
     orbit: true,
-    guard: Math.random() < 0.8,
+    guard: Math.random() < N.guardPart,
     x: cx,
     y: cy,
     a: rand(0, 6),
@@ -566,17 +566,31 @@ function aNest(m, dt) {
     m.bugT = N.hatch;
     aNestBug(m, q, cx, cy);
   }
-  m.diveT -= dt;
-  if (m.diveT <= 0 && orb.length) {
-    m.diveT = lerp(N.dive[0], N.dive[1], k);
-    const b = aPick(orb);
+  // 俯衝：一次放一串，一隻接一隻、落點左右排開、飛得慢——每隻一槍就掉，考的是把整串打下來
+  const dive = (b, x1) => {
     b.orbit = false;
     b.x0 = b.x;
     b.y0 = b.y;
-    b.x1 = 240 + rand(-50, 50);
+    b.x1 = x1;
     b.y1 = 232;
-    b.arc = rand(-24, 30);
+    b.arc = rand(10, 46);
     b.t = 0;
     sfxAtA(m, 'spit');
+  };
+  if (m.str && m.str.n > 0) {
+    m.str.t -= dt;
+    if (m.str.t <= 0 && orb.length) {
+      dive(aPick(orb), 240 + (m.str.i - (m.str.n0 - 1) / 2) * N.string.sweep * m.str.dir);
+      m.str.i++;
+      m.str.n--;
+      m.str.t = N.string.gap;
+    }
+    return;
+  }
+  m.diveT -= dt;
+  if (m.diveT <= 0 && orb.length >= N.string.n[0]) {
+    m.diveT = lerp(N.dive[0], N.dive[1], k);
+    const n = Math.min(orb.length, Math.round(rand(N.string.n[0], N.string.n[1])));
+    m.str = { n, n0: n, i: 0, t: 0, dir: Math.random() < 0.5 ? 1 : -1 };
   }
 }

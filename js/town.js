@@ -27,7 +27,7 @@ registerMode({
   lines: [
     '十個回合，每回合去小鎮上任何一個地點。商店街、訓練中心、診所不用打，可以一去再去。',
     '戰鬥地點每去一次升一級，第三次是那裡的 BOSS：打倒牠會拿到一個買不到的能力，那裡也清空了。',
-    '最後搭火車離開：BOSS 還沒打倒的地點各是一站，要撐到關門；最後一站是列車長。',
+    '最後搭火車離開：BOSS 還沒打倒的地點各是一站，牠會上車，要撐到關門；最後一站是列車長。',
   ],
   start: () => townStart(),
   best: () => '逃出小鎮 ' + (META.townWins || 0) + ' 次',
@@ -115,7 +115,7 @@ function townGo(id, sure) {
             townStations()
               .map(k => TOWN.places[k].name)
               .join('、') +
-            '）：每一站車門打開，那裡的怪會衝上來，撐到關門。'
+            '）：每一站那裡的 BOSS 會上車，撐到關門或把牠打倒。'
           : '每個地點的 BOSS 你都打倒了：中途不停。') +
         '最後一站是列車長。' +
         (T.turns > 0 ? '你還有 ' + T.turns + ' 個回合可以準備' + (guns < 2 ? '，而且身上只有手槍。' : '。') : ''),
@@ -321,15 +321,19 @@ function townTrain(stations, i) {
     return;
   }
   const P = TOWN.places[stations[i]],
+    boss = P.levels.find(L => L.boss).boss,
     enc = routeEnc({ type: 'defend', variant: 'survive', loc: stage, dark: false, done: false, tier: 4 }, AR.depthCap - 1, null);
-  routeSpecial(enc, P.special, 'trainL', 4); // 這一站上車的是那個地點的怪
+  enc.waves = [aBossWave(boss) || AR.waves[AR.waves.length - 1]]; // 這一站上車的是那個地點的 BOSS
+  enc.endless = null;
   enc.time = TOWN.train.time;
+  enc.sweep = true; // 時間到：關門開車，牠被留在月台上
+  enc.bossHpMul = TOWN.train.bossHp;
   enc.final = false;
   enc.onClear = () => townTrain(stations, i + 1);
   TL.ev('station', { k: stations[i], i: i + 1, of: stations.length });
   aBegin(enc);
   A.banner = '第 ' + (i + 1) + '／' + stations.length + ' 站：' + P.name;
-  A.bannerSub = '車門開了 — 撐 ' + TOWN.train.time + ' 秒到關門（你沒打倒這裡的 BOSS）';
+  A.bannerSub = TOWN_BOSS[boss] + '上車了 — 撐 ' + TOWN.train.time + ' 秒到關門，或把牠打倒';
   A.bannerT = 3;
 }
 /* 打贏一個戰鬥地點：升一級、拿獎勵、回地圖 */

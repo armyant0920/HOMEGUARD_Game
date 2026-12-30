@@ -86,6 +86,7 @@ function xTankerHit(m, o) {
 }
 /* 被打到時的傷害倍率（回傳 0＝這一下完全沒用） */
 function xHitMul(m, o) {
+  if (m.prep && AR.weapons[o.w]) m.prep.got += o.dmg0; // 蓄力時被槍打中：累積打斷的進度
   const fire = X_FIRE.indexOf(o.w) >= 0;
   if ((m.M.oil || m.M.tanker) && fire) {
     xIgnite(m);
@@ -93,6 +94,10 @@ function xHitMul(m, o) {
   }
   if (m.M.tanker) return xTankerHit(m, o);
   if (m.rolling && !o.raw) return m.M.roll.block; // 滾動中的油人：很難打傷
+  if (m.M.conductor && !m.prep && m.st !== 'hurt' && !o.raw) {
+    if (A.t > (m.coverT || 0)) ((m.coverT = A.t + 2), aSay(m, '躲在車門後 — 等牠探出來', '#9aa4b4'));
+    return m.M.conductor.cover;
+  }
   if (o.plated && A.t > (m.plateT || 0)) {
     m.plateT = A.t + 1.6; // 巨怪：平常打頭沒用，提醒要等牠張嘴
     aSay(m, '頭打不穿 — 等牠蓄力時打肚子上的嘴', '#ffd24a');
@@ -152,25 +157,7 @@ function xPre(m, dt) {
     for (const o of A.oils) if (xNear(o, m, 0.2, 0.1)) o.lit = true; // 踩過的油也點著
     if (m.hp <= 0) aKill(m, { w: 'fire' });
   }
-  if (m.M.conductor && m.st !== 'enter') {
-    const C = m.M.conductor;
-    m.whT = (m.whT === undefined ? 3 : m.whT) - dt;
-    m.shT = (m.shT === undefined ? 2 : m.shT) - dt;
-    if (m.whT <= 0) {
-      m.whT = C.whistle;
-      const q = aPos(m);
-      for (let i = 0; i < C.pack.n; i++)
-        A.queue.push({ t: A.waveT + 0.5 + i * 0.25, at: i % 2 ? 'trainL' : 'trainR', k: aPick(C.pack.kinds) });
-      A.queue.sort((a, b) => a.t - b.t);
-      A.fx.push({ kind: 'pop', x: q.x, y: q.y - m.M.h * q.s * 0.85, r: 70, t: 0, life: 0.5, c: '#ffe060' });
-      aText(q.x, q.y - m.M.h * q.s - 16, '吹哨：下一節車廂進站', '#ffe060', true);
-      sfxAtA(m, 'alert');
-    }
-    if (m.shT <= 0 && m.st === 'walk') {
-      m.shT = C.shoot;
-      aLaunch(m, 'punch'); // 丟剪票鉗：直直飛過來（可以打下來）
-    }
-  }
+  if (m.M.conductor && m.st !== 'enter' && m.st !== 'dead') xConductor(m, dt);
   if (m.buffT > 0) {
     m.buffT -= dt; // 被嚎叫者強化：跑得快、出手密
     m.spdMul *= AR.monsters.howler.howl.spd;
@@ -202,9 +189,11 @@ function xPre(m, dt) {
 function xPrep(m, dt, done) {
   if (!m.prep) return false;
   const q = aPos(m);
-  if (m.st === 'hurt' || m.frozen > 0 || (m.prep.k === 'howl' ? m.mute : m.maimed)) {
+  if (m.st === 'hurt' || m.frozen > 0 || (m.prep.k === 'howl' ? m.mute : m.maimed) || m.prep.got >= m.prep.need) {
+    if (m.prep.fail) m.prep.fail();
     m.prep = null;
     m.prepT = 2.5;
+    if (!m.M.big && m.st !== 'hurt') ((m.st = 'hurt'), (m.hf = 0), (m.t = 0.6));
     aText(q.x, q.y - m.M.h * q.s - 14, '打斷！', '#7fe0c0', true);
     return true;
   }
@@ -221,12 +210,19 @@ const xDeprived = () => !!(A.rootT > 0 || A.grab || A.stunT > 0 || A.blindT > 0 
 /* 「蓄力」有哪幾種：on＝這隻怪現在是不是在蓄這一種｜off＝怎麼打斷（沒寫＝強光打不斷）。
    要加新的蓄力招式：在這裡加一行，「不疊加規則」和配電箱的強光就會自動認得它 */
 const X_WIND = [
-  { on: m => !!m.hv, off: m => (m.hv = null) }, // 蓄力重擊
-  { on: m => !!m.prep, off: m => (m.prep = null) }, // 瞄準、丟東西、嚎叫
+  { on: m => !!m.hv, off: m => (m.hv = null) }, // 蓄力重擊（要害上有自己的圈和進度）
+  { on: m => !!m.prep, off: m => (m.prep = null), frac: m => m.prep.got / m.prep.need }, // 瞄準、丟東西、嚎叫、吹哨
   { on: m => !!m.lance, off: m => (m.lance = null) }, // 蟲群集結
-  { on: m => !!m.M.tanker && m.st === 'windup' }, // 油罐蓄力噴火
+  { on: m => !!m.M.tanker && m.st === 'windup' }, // 油罐蓄力噴火（噴嘴上有自己的進度）
+  { on: m => m.st === 'b_wind', frac: m => m.poise / 0.5 }, // 巨口蓄力重砸
+  { on: m => m.st === 'c_wind', frac: m => m.poise / 0.2 }, // 巨怪蓄力衝鋒
 ];
 const xWinding = m => m.st !== 'dead' && X_WIND.some(w => w.on(m));
+/* 這隻怪現在的打斷進度（0–1）；沒有在蓄力、或那種蓄力有自己的畫法＝null */
+const xBreakFrac = m => {
+  const w = m.st !== 'dead' && X_WIND.find(w => w.frac && w.on(m));
+  return w ? clamp(w.frac(m), 0, 1) : null;
+};
 const xCancelWind = m => X_WIND.forEach(w => w.off && w.on(m) && w.off(m));
 /* 有沒有怪正在蓄力、要你在時限內回應 */
 const xChecking = () => A.mons.some(xWinding);
@@ -235,7 +231,7 @@ const xSoft = () => (xChecking() ? AR.fair.softMul : 1);
 function xPrepStart(m, k, wind, text) {
   if (xDeprived()) return void (m.prepT = 1); // 你現在沒辦法回應：晚一點再來
   const q = aPos(m);
-  m.prep = { k, t: wind, t0: wind };
+  m.prep = { k, t: wind, t0: wind, got: 0, need: m.maxHp * AR.fair.prepBreak }; // got／need＝打斷的進度（蓄力時受到的傷害）
   aText(q.x, q.y - m.M.h * q.s - 14, text, '#ffd24a', true);
   sfxAtA(m, 'alert');
 }
@@ -297,6 +293,50 @@ function xBloat(m, dt) {
     m.pus = P.dur;
     m.pusT = rand(P.every[0], P.every[1]);
     if (!A.pusSaid) ((A.pusSaid = true), aText(xPus(m).x, xPus(m).y - 16, '膿包鼓起來了 — 打它就不會爆炸', '#d8e060', true));
+  }
+}
+/* 列車長：平常躲在車門後；探出來吹哨（叫下一節車廂）或拉緊急煞車時才打得痛，也可以打斷 */
+function xConductor(m, dt) {
+  const C = m.M.conductor,
+    say = (s, c) => aSay(m, s, c || '#ffe060', true);
+  if (
+    xPrep(m, dt, k => {
+      const q = aPos(m);
+      if (k === 'whistle') {
+        for (let i = 0; i < C.pack.n; i++)
+          A.queue.push({ t: A.waveT + 0.5 + i * 0.25, at: i % 2 ? 'trainL' : 'trainR', k: aPick(C.pack.kinds), batched: true });
+        A.queue.sort((a, b) => a.t - b.t);
+        A.fx.push({ kind: 'pop', x: q.x, y: q.y - m.M.h * q.s * 0.85, r: 70, t: 0, life: 0.5, c: '#ffe060' });
+        say('吹哨：下一節車廂進站');
+        sfxAtA(m, 'alert');
+      } else {
+        // 緊急煞車：全場往前甩
+        for (const o of aAlive()) if (o !== m && !o.M.part && !o.M.big) o.z = Math.min(AR.atkZ - 0.02, o.z + C.brake.lurch);
+        A.shake = Math.max(A.shake, 2);
+        A.stunT = Math.max(A.stunT || 0, C.brake.stun * xSoft());
+        A.fireCd = Math.max(A.fireCd, C.brake.stun * xSoft());
+        aPlayerHurt(C.brake.dmg, 'brake');
+        say('緊急煞車！', '#ff8070');
+        sfx.boom();
+      }
+    })
+  )
+    return;
+  if (m.st !== 'walk') return;
+  m.whT = (m.whT === undefined ? 3 : m.whT) - dt;
+  m.brT = (m.brT === undefined ? C.brake.first : m.brT) - dt;
+  m.shT = (m.shT === undefined ? 2 : m.shT) - dt;
+  if (m.brT <= 0) {
+    m.brT = C.brake.every;
+    xPrepStart(m, 'brake', C.brake.wind, '牠要拉緊急煞車 — 打斷牠（或舉起來擋）');
+    if (m.prep) m.prep.fail = () => say('煞車被你打斷了', '#7fe0c0');
+  } else if (m.whT <= 0) {
+    m.whT = C.whistle;
+    xPrepStart(m, 'whistle', C.wind, '牠探出來吹哨 — 現在打得痛，打斷就少一節車廂');
+    if (m.prep) m.prep.fail = () => say('哨子沒吹成：那一節不來了', '#7fe0c0');
+  } else if (m.shT <= 0) {
+    m.shT = C.shoot;
+    aLaunch(m, 'punch'); // 丟剪票鉗：直直飛過來（可以打下來）
   }
 }
 function xHowler(m, dt) {
@@ -704,7 +744,7 @@ function xBossNote(m) {
             : '身體打不穿：瞄準肚子上發亮的閥門')
     );
   }
-  return m.M.name + ' — 牠倒了其他的也跟著倒；丟過來的東西可以打下來';
+  return m.M.name + (m.prep ? ' — 探出來了：現在打得痛，打夠就打斷' : ' — 躲在車門後：等牠探出來吹哨或拉煞車再打');
 }
 /* 怪走完這一步之後：被夾住／釘住的不能前進；誘餌把還沒走過它的怪留在它旁邊 */
 function xMoved(m, z0, u0, dt) {
@@ -1205,6 +1245,20 @@ function xDrawDevices() {
 /* 畫在怪身上的標記（等級、蓄力、盔甲、膿包、冰殼…）。每一項是一個函式，自己判斷要不要畫。
    要加新的標記：在這個清單加一個函式就好，不用動別的地方。q＝牠在畫面上的位置、s＝縮放、hw／hh＝半寬與身高（畫面上的） */
 const X_MARKS = [
+  (m, q, s, hw, hh) => {
+    // 打斷條：所有「打夠就能打斷」的蓄力都用同一條——頭上一條綠的，滿了就斷
+    const k = xBreakFrac(m);
+    if (k === null) return;
+    const y = Math.max(40, q.y - hh - 16 * s - 8); // 貼著頭上；太高的怪就固定在畫面上緣下面
+    ar(ax, q.x - 15, y - 1, 30, 5, '#0b0a10');
+    ar(ax, q.x - 14, y, 28, 3, '#2a3a30');
+    ar(ax, q.x - 14, y, 28 * k, 3, Math.sin(A.t * 20) > 0 ? '#7fe0c0' : '#c8ffe8');
+    ax.fillStyle = '#7fe0c0';
+    ax.font = '7px monospace';
+    ax.textAlign = 'center';
+    ax.fillText('打斷', q.x, y - 3);
+    ax.textAlign = 'left';
+  },
   (m, q, s, hw, hh) => {
     if (m.M.tanker) {
       // 肚子正中的噴嘴（母火）：蓄力時變大；噴火時一道火柱朝你噴過來

@@ -597,6 +597,7 @@ function aSpawn(kind, at) {
   if (aStageEnt(A.stage, at).type === 'window') aShatter(at);
   const m = aMkMon(kind, at);
   A.mons.push(m);
+  if (A.enc.bossHpMul && m.M.phased) m.hp = m.maxHp = m.maxHp * A.enc.bossHpMul; // 這一場的 BOSS 血量另外打折（列車上的）
   if (m.elite) aText(aPos(m).x, 60, '菁英：' + AR.elite.affixes[m.elite], '#ffd24a', true);
   TL.ev('spawn', { k: kind, at });
   sfxAtA(m, 'alert');
@@ -2891,6 +2892,13 @@ function aGoalDone(msg) {
   A.bannerT = 1.8;
   sfx.wave();
   TL.ev('goal', { k: o.kind, dur: +A.waveT.toFixed(1) });
+  if (A.enc.sweep) {
+    // 時間到就整場清空（例如列車關門開走）：還在場上的不算擊殺
+    for (const m of A.mons) if (m.st !== 'dead') ((m.st = 'dead'), (m.t = 9), (m.gone = true));
+    A.projs = [];
+    if (A.hive) A.hive = null;
+    return;
+  }
   for (const m of A.mons)
     if (m.st !== 'dead' && !m.M.part) {
       if (m.st === 'ceil' || m.st === 'wallup') {

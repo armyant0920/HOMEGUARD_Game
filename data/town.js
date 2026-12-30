@@ -8,7 +8,7 @@
        boon＝打倒這一級的 BOSS 拿到的能力（data/arena.js 的 boons，買不到）
        special＝這個地點的特色怪
      最終地點（kind:'final'）：隨時可以去。搭上列車，一站一站過：
-       每個「BOSS 還沒打倒」的戰鬥地點是一站——車門打開，那個地點的怪衝上來，撐 train.time 秒到關門開車。打倒過 BOSS 的地點直接通過。
+       每個「BOSS 還沒打倒」的戰鬥地點是一站——車門打開，那個地點的 BOSS 上車，撐 train.time 秒到關門開車（或提早把牠打倒）。打倒過 BOSS 的地點直接通過。
        最後一站是列車長。
    depth＝戰鬥地點第 1 級的難度、每升一級加多少（上限是 data/arena.js 的 depthCap，關底也是那個難度）｜turnDepth＝每過一個回合全鎮再加多少
    clinic：一進去就回滿血（免費）｜herb＝一份草藥幾個零件（可以一直買）｜maxHp＝心的上限 +1 的價錢，每買一次貴 maxHpGrow；每次去只能買一次
@@ -17,7 +17,7 @@
 window.HG_DATA = window.HG_DATA || {};
 window.HG_DATA.town = {
   turns:10,depth:[2,1.8],turnDepth:0.15,
-  train:{time:32},   // 列車每一站要撐幾秒
+  train:{time:45,bossHp:0.6},   // 列車每一站：那個地點的 BOSS 上車，撐 time 秒到關門（或提早把牠打倒）；bossHp＝牠在車上的血量倍率
   clinic:{herb:6,maxHp:14,maxHpGrow:8},
   events:{chance:0.3},
   places:{

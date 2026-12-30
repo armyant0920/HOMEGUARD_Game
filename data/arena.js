@@ -71,11 +71,12 @@ HG_DATA.arena={
   hurtGrace:0.7,   // 被打到之後有幾秒不會再受傷
   scaling:{waveHp:0.1},
   /* 受傷來源顯示的名字（沒列的用怪物自己的名字） */
-  hurtNames:{heavy:'蓄力重擊',smoke:'濃煙',acid:'地上的酸液',grenade:'爆炸',barrel:'油桶的爆炸',molotov:'自己的火',gas:'瓦斯爆炸',back:'背後的怪',flame:'油罐的噴火',ember:'油罐甩的火',burn:'身上的油燒起來',spore:'孢子雲',bug:'飛蟲',swarm:'蟲群衝撞',spike:'尖刺',tentacle:'觸手',eye:'牆上的眼睛',boss:'巨口',grabber:'被抓住',web:'蛛網',rock:'丟過來的石頭',soul:'靈魂彈',fire:'火'},
+  hurtNames:{brake:'緊急煞車',heavy:'蓄力重擊',smoke:'濃煙',acid:'地上的酸液',grenade:'爆炸',barrel:'油桶的爆炸',molotov:'自己的火',gas:'瓦斯爆炸',back:'背後的怪',flame:'油罐的噴火',ember:'油罐甩的火',burn:'身上的油燒起來',spore:'孢子雲',bug:'飛蟲',swarm:'蟲群衝撞',spike:'尖刺',tentacle:'觸手',eye:'牆上的眼睛',boss:'巨口',grabber:'被抓住',web:'蛛網',rock:'丟過來的石頭',soul:'靈魂彈',fire:'火'},
   /* 蓄力重擊：weak＝蓄力時要害被打掉這個比例以上（但沒破招），重擊的傷害減半 */
   heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3,weak:0.5},
   /* 不疊加規則：玩家被剝奪操作時（黏住、被抓、手麻、閃白、孢子霧）怪不會開始新的蓄力；有怪在蓄力時，新來的剝奪效果只剩 softMul 倍的時間 */
-  fair:{softMul:0.3},
+  /* prepBreak＝怪在蓄力（瞄準、丟東西、嚎叫、吹哨…）時，被打掉血量上限的這個比例就會被打斷；頭上的綠條就是這個進度 */
+  fair:{softMul:0.3,prepBreak:0.1},
   /* 飛過來可以打下來的東西。dur＝飛行秒數｜r＝判定半徑｜size＝飛到臉上時至少多大｜grow＝至少放大幾倍｜spread＝落點左右偏多少（畫面像素）
      acid 吐酸者的酸液｜spike 掩體射手的骨刺｜rock 巨口與巨怪丟的石塊（要打 hp 下） */
   /* web 蛛網：爬牆者在天花板上吐的。黏到你 webTime 秒內不能換方向（守家）、不能換槍（其他模式）；可以打下來 */
@@ -170,7 +171,8 @@ HG_DATA.arena={
     frozen  :{name:'凍屍',  hp:13,spd:0.035,dmg:1,kb:0.7,hw:9,h:52,score:30,scrap:2,ice:{t:7,block:0.3,spd:6,shatter:{ru:0.4,rz:0.3,t:4}},
               tiers:[{},{block:0.2},{thaw:5,hpMul:1.3},{mend:true}]},   // 2 級：冰殼更硬｜3 級：解凍更快、更硬｜4 級：解凍的時候血回滿（所以要在凍著的時候殺掉）   // shatter＝還凍著的時候被殺：冰殼碎裂，範圍內的怪結冰 t 秒
     /* 列車長（火車站的關底）：停在 holdZ 不靠近；每 whistle 秒吹一次哨，從車門叫來 pack 這一批；每 shoot 秒丟一次東西（可以打下來）。牠死了其他的怪也跟著倒 */
-    conductor:{hard:true,big:true,phased:true,bossWave:'conductorWave',name:'列車長',hp:110,spd:0.08,dmg:1,kb:0.2,hw:10,h:70,score:800,scrap:10,conductor:{holdZ:0.34,whistle:8,shoot:4.5,pack:{n:3,kinds:['runner','shambler','crawler','riot','soldier']}}},
+    conductor:{hard:true,big:true,phased:true,bossWave:'conductorWave',name:'列車長',hp:110,spd:0.08,dmg:1,kb:0.2,hw:10,h:70,score:800,scrap:10,conductor:{holdZ:0.34,whistle:9,shoot:4.5,cover:0.35,wind:1.8,brake:{every:14,first:8,wind:1.5,lurch:0.2,stun:0.8,dmg:1},pack:{n:3,kinds:['runner','shambler','crawler','riot','soldier']}}}   /* 列車長：平常躲在車門後（傷害 ×cover），只有探出來吹哨或拉煞車（蓄力 wind 秒）時才打得痛，這時打夠傷害可以打斷。
+       吹哨成功＝下一節車廂進站倒出 pack；被打斷＝那一節不來。brake＝緊急煞車：全場的怪往你這邊滑 lurch、你被甩得手麻 stun 秒並扣 dmg 心（防禦擋得住） */,
     soldier :{name:'感染的士兵',hp:18,spd:0.09,dmg:1,kb:1,hw:9,h:54,score:40,scrap:3,pin:{fuse:2.4},
               /* 帶的武器有數量：子彈 shots 發、手榴彈 nades 顆，用完就走過來打人。在遠處（z < aimZ）丟手榴彈（可以打下來），走近了舉槍瞄準 aimWind 秒後開一槍扣 aimDmg 心（擋不掉）。
                  準備的時候把牠打出硬直、或把手打廢，就會中斷。armor＝穿盔甲後，頭、手、腳受到的傷害倍率（要打身體） */

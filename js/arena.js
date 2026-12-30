@@ -24,6 +24,13 @@ function aThrowMul() {
     Math.pow(hp, AR.throwables.throwPow) * (A.enc.hpMul || 1) * (1 + Math.max(0, A.wave) * (A.enc.waveHp || 0)) * aSkill('boom')
   );
 }
+/* 爆炸與火對「這一隻」的倍率。一般的怪用上面那個（跟著四倍血一起長）；
+   BOSS 和牠們的部位沒有長到四倍，只照牠們自己的血量倍率算——不然一發榴彈等於打掉 BOSS 一成多的血 */
+function aThrowMulFor(m) {
+  if (!(m.M.phased || m.kind === 'boss' || m.M.part)) return aThrowMul();
+  const H = (A.rules && A.rules.hp) || {};
+  return (H[m.M.part ? 'hive' : m.kind] || 1) * aSkill('boom');
+}
 /* 投擲物的範圍倍率：丟得越近（z 越大）範圍越大 */
 const aThrowR = z => lerp(AR.throwables.near[0], AR.throwables.near[1], clamp(z, 0, 1));
 const aMaxAlive = () => (A.rules && A.rules.maxAlive) || AR.maxAlive;
@@ -978,7 +985,7 @@ function aBoomAt(u, z, B, by, src) {
   sfx.boom();
   for (const o of A.mons)
     if (o !== src && o.st !== 'dead' && Math.abs(o.u - u) <= B.ru && Math.abs(o.z - z) <= B.rz)
-      aHit(o, B.dmg * aThrowMul(), { w: by, knock: 0.16, stun: 0.6, gib: true, raw: true }); // 所有爆炸（手榴彈、油桶、吊燈、膨脹者）對怪的傷害都跟著怪的血量成長
+      aHit(o, B.dmg * aThrowMulFor(o), { w: by, knock: 0.16, stun: 0.6, gib: true, raw: true }); // 所有爆炸（手榴彈、油桶、吊燈、膨脹者）對怪的傷害都跟著怪的血量成長
   for (const q of A.props)
     if (!q.dead && q !== src && Math.abs(q.u - u) <= B.ru && Math.abs(q.z - z) <= B.rz) aHitProp(q, B.dmg * (B.propMul || 1), by);
   if (B.fire) A.fires.push({ u, z, t: B.fire });
@@ -2599,7 +2606,7 @@ function aUpdFires(dt) {
     const R = f.rm || aThrowR(f.z),
       ru = AR.molotov.ru * R,
       rz = AR.molotov.rz * R,
-      dps = (f.acid ? AR.acid.dps : AR.molotov.dps) * aThrowMul();
+      dps0 = f.acid ? AR.acid.dps : AR.molotov.dps;
     if (f.acid) {
       // 酸液離你太近：你也會被腐蝕
       f.hurtT -= dt;
@@ -2615,7 +2622,7 @@ function aUpdFires(dt) {
     }
     for (const m of aAlive())
       if (m.st !== 'ceil' && m.kind !== 'core' && Math.abs(m.u - f.u) <= ru && Math.abs(m.z - f.z) <= rz) {
-        m.burn += dps * dt;
+        m.burn += dps0 * aThrowMulFor(m) * dt;
         if (m.burn >= 1) {
           m.burn -= 1;
           aHit(m, 1, { w: f.acid ? 'acid' : 'molotov', raw: true }); // 火和酸不會造成硬直（不然站在火上的怪會被定在原地燒到死）

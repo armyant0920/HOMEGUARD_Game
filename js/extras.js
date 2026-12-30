@@ -944,7 +944,7 @@ const X_DEV = {
   steam(p, D, q) {
     for (const m of aAlive())
       if (!m.M.part && !m.away && m.st !== 'ceil' && Math.abs(m.u - p.u) <= D.ru) {
-        aHit(m, D.dmg * aThrowMul(), { w: 'steam', raw: true, stun: D.stun });
+        aHit(m, D.dmg * aThrowMulFor(m), { w: 'steam', raw: true, stun: D.stun });
         if (m.st !== 'dead' && !m.M.big) ((m.vz = -D.push), (m.tu = clamp(m.tu - Math.sign(p.u) * D.shove, -0.7, 0.7))); // 往後推，也往房間中間推
       }
     for (let i = 0; i < 40; i++)
@@ -1049,7 +1049,7 @@ function xFixtures(dt) {
   A.hurtFlash = 0.6;
   sfx.boom();
   for (const m of aAlive())
-    if (!m.away && m.kind !== 'core') aHit(m, G.dmg * aThrowMul(), { w: 'gas', knock: 0.2, stun: 0.8, gib: true, raw: true });
+    if (!m.away && m.kind !== 'core') aHit(m, G.dmg * aThrowMulFor(m), { w: 'gas', knock: 0.2, stun: 0.8, gib: true, raw: true });
   for (const u of [-0.6, 0, 0.6]) {
     const q = aProj(u, 0.45);
     A.fx.push({ kind: 'boom', x: q.x, y: q.y - 30, r: 110, t: 0, life: 0.45 });

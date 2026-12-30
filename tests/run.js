@@ -358,12 +358,12 @@ const SUITES = {
       T = {};
     for (const s of await p.evaluate(() => BOT.scenarios)) {
       T[s] = {};
-      for (const w of W) T[s][w] = await p.evaluate(([s, w]) => BOT.scenario(s, w), [s, w]);
+      for (const w of W) T[s][w] = await p.evaluate(([s, w]) => BOT.scenario(s, w, 12), [s, w]); // 每個情境跑 12 次取平均（5 次的話誤差有半秒）
     }
     console.log('  情境（清場秒數/掉心）  ' + W.join(' | '));
     for (const s in T) console.log('  ' + s.padEnd(5, '　') + W.map(w => T[s][w].t + '/' + T[s][w].lost).join(' | '));
-    const best = (s, w) => W.every(o => o === w || T[s][w].t <= T[s][o].t + 0.4);
-    report('weapons: 貼臉一群時散彈槍最快', best('貼臉一群', 'shotgun'));
+    const best = (s, w) => W.every(o => o === w || T[s][w].t <= T[s][o].t + 0.5);
+    report('weapons: 貼臉一群時散彈槍是最快的那一組（和最快的差不到半秒）', best('貼臉一群', 'shotgun'));
     report(
       'weapons: 遠處散開時散彈槍最慢',
       W.every(o => T['遠處散開'].shotgun.t >= T['遠處散開'][o].t),

@@ -13,7 +13,11 @@ const TOWN_HOOKS = Object.assign({}, ROUTE_HOOKS, {
     }
   },
   summary: () => '逃離小鎮 · 剩 ' + G.town.turns + ' 回合 · 分數 ' + A.score,
-  ui: Object.assign({}, ROUTE_HOOKS.ui, { winTitle: '逃出小鎮', best: () => '逃出小鎮 ' + (META.townWins || 0) + ' 次' }),
+  ui: Object.assign({}, ROUTE_HOOKS.ui, {
+    shopHide: ['herb'], // 草藥只在診所買
+    winTitle: '逃出小鎮',
+    best: () => '逃出小鎮 ' + (META.townWins || 0) + ' 次',
+  }),
 });
 registerMode({
   id: 'town',
@@ -21,9 +25,9 @@ registerMode({
   label: '逃離小鎮 · 十回合',
   rulesToggle: true,
   lines: [
-    '十個回合，每回合去小鎮上任何一個地點。商店、槍械行、診所可以一去再去。',
-    '戰鬥地點每去一次升一級：怪更強，獎勵也更好，高等級會遇到那個地方的 BOSS。開局帶手槍，再自選一把；其他的槍要用零件買。',
-    '準備好了就去火車站打關底 BOSS（隨時可以去；回合用完也只能去那裡）。',
+    '十個回合，每回合去小鎮上任何一個地點。商店街、訓練中心、診所不用打，可以一去再去。',
+    '戰鬥地點每去一次升一級，第三次是那裡的 BOSS：打倒牠會拿到一個買不到的能力，那裡也清空了。',
+    '最後搭火車離開：BOSS 還沒打倒的地點各是一站，要撐到關門；最後一站是列車長。',
   ],
   start: () => townStart(),
   best: () => '逃出小鎮 ' + (META.townWins || 0) + ' 次',

@@ -820,6 +820,8 @@ function aPlayerHurt(n, by) {
   A.combo = 0;
   sfx.hurt();
   TL.ev('hurt', { n, by });
+  if (!A.guard && AR.guard.unblock.indexOf(by) < 0 && (A.guardTip = (A.guardTip || 0) + 1) <= 2)
+    aText(240, 190, '右鍵按住可以擋（抓準時機＝完全擋下）', '#9ab', true); // 一局提醒兩次
   (A.hurtLog = A.hurtLog || []).push({ by, n, t: A.t }); // 受傷紀錄：畫面上顯示是什麼打的，死的時候列出最後幾次
   if (A.hurtLog.length > 6) A.hurtLog.shift();
   xOnHurt(by);

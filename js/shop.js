@@ -29,7 +29,7 @@ function shopPick(ids, weight, n) {
 function shopRoll(guns) {
   const S = AR.shop,
     P = AR.mods.parts,
-    items = Object.keys(S.items).filter(k => !(k === 'turret' && A.ui.noKits));
+    items = Object.keys(S.items).filter(k => !(k === 'turret' && A.ui.noKits) && (A.ui.shopHide || []).indexOf(k) < 0); // shopHide＝這個模式的商店不賣的東西
   A.shop = {
     parts: shopPick(Object.keys(P), id => S.weights[P[id].rare - 1], 3).map(id => ({ id, sold: false })),
     items: shopPick(items, k => S.weights[S.items[k].rare - 1], 3).map(k => ({ k, left: S.items[k].stock || 2 })),

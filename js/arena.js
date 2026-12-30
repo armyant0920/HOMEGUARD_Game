@@ -483,10 +483,12 @@ function aNextWave() {
   A.darkTarget = Math.max(A.stage.dark || 0, W.fx === 'dark' || A.twist === 'blackout' ? 1 : 0);
   aReturnStolen(); // 上一波被搶走沒拿回來的槍：還你
   // 這一波會不會有突發事件
+  const evKinds = Object.keys(AR.events.kinds).filter(k => !(A.enc.evSeen || {})[k]); // 同一場戰鬥每種突發事件最多一次
   A.evt =
-    !W.boss && Math.random() < (A.enc.events || 0)
-      ? { k: aPick(Object.keys(AR.events.kinds)), t: rand(AR.events.at[0], AR.events.at[1]) }
+    !W.boss && evKinds.length && Math.random() < (A.enc.events || 0)
+      ? { k: aPick(evKinds), t: rand(AR.events.at[0], AR.events.at[1]) }
       : null;
+  if (A.evt) (A.enc.evSeen = A.enc.evSeen || {})[A.evt.k] = true;
   A.phase = 'wave';
   if (W.fx === 'shatter') A.shatterT = 1.2;
   if (W.hive) aHiveStart();
@@ -695,7 +697,7 @@ function aMkMon(kind, at, stage) {
   if (RU && !M.part && !big) {
     // 慢節奏規則：怪更硬更慢；部分怪種是潛伏者
     m.hp = m.maxHp = m.hp * ((RU.hp && RU.hp[kind]) || RU.hpMul || 1);
-  }
+  } else if (RU && big && RU.hp && RU.hp[kind]) m.hp = m.maxHp = m.hp * RU.hp[kind]; // 巨口、蟲巢：只吃表上寫給牠的倍率（原本完全沒有跟著一般難度變硬）
   if (!M.part && !big) {
     m.hp = m.maxHp = m.hp * (A.enc.hpMul || 1) * (1 + Math.max(0, A.wave) * (A.enc.waveHp || 0)); // 隨進度變硬
     m.hvT = rand(AR.heavyHit.every[0], AR.heavyHit.every[1]) * 0.6; // 多久後第一次蓄力重擊（巨怪與菁英才會）

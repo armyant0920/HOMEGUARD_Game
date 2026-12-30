@@ -359,7 +359,7 @@ HG_DATA.arena={
      lurk＝潛伏者（這些怪種）：先躲到掩體後面再撲出來；被打到剩 lurkFlee 血以下而且硬直過，就逃出去，lurkBack 秒後從別的入口回來，最多逃 lurkRetreats 次 */
   heavy:{
     scale:[1.05,3.6],maxAlive:5,hpMul:4,dropChance:0.16,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
-    hp:{nest:1.6,necro:2.2,wrecker:2.5,thief:3,runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
+    hp:{boss:2.2,hive:1.8,tanker:2.4,conductor:4,surgeon:2.2,nest:1.6,necro:2.2,wrecker:2.5,thief:3,runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
     refill:0.1,lootAmmo:0.2,
     // 手槍子彈無限（但最弱）；其他槍的子彈很少，要省著用、或花零件買
     startWeapons:['pistol','shotgun'],

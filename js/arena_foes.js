@@ -140,7 +140,8 @@ function aBoss(m, dt) {
 function aHiveStart() {
   const H = AR.hive;
   const door = A.stage.ents.find(e => e.type === 'door'); // 巢母的眼睛長在這扇門裡
-  A.hive = { hp: H.hp, maxHp: H.hp, stun: 0, tk: 0, tT: 1.5, sT: 5, aT: 7, x: door.x };
+  const hp0 = H.hp * ((A.rules && A.rules.hp && A.rules.hp.hive) || 1); // 一般難度：巢母也跟著變硬
+  A.hive = { hp: hp0, maxHp: hp0, stun: 0, tk: 0, tT: 1.5, sT: 5, aT: 7, x: door.x };
   A.ent[door.id].open = 1;
   aSpawnPart('core', aEntPos(door).u, 0);
   sfx.boss();

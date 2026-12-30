@@ -99,17 +99,17 @@ HG_DATA.arena={
   /* 撤離路線與逃離小鎮的開局：四把基礎槍都帶著；手槍以外的備彈只有平常的 reserve 倍（子彈要省著用）。其他三把是特殊槍，在商店買 */
   startGuns:{list:['pistol','shotgun','smg','magnum'],reserve:0.5},
   itemOrder:['molotov','grenade','flash','frost','herb','decoy','mine','trap','turret'],
-  deploy:{name:'攜帶式砲塔',key:'C',start:1,max:3,ammo:36,rate:0.55,dmg:3},
+  deploy:{name:'攜帶式砲塔',key:'C',start:0,max:3,ammo:36,rate:0.55,dmg:3},
   /* 手榴彈（V）：丟到準心的位置，fuse 秒後爆炸。離自己太近也會被炸到 */
   /* 閃光彈（F／右鍵）：全場的怪暈 t 秒，並把場景照亮 light 秒｜冰霜彈（B）：丟到準心，範圍內結冰 t 秒｜草藥（N）：回 heal 心 */
-  flash:{name:'閃光彈',key:'F',start:2,max:4,t:3,light:5},
+  flash:{name:'閃光彈',key:'F',start:1,max:4,t:3,light:5},
   frost:{name:'冰霜彈',key:'B',start:0,max:3,ru:0.36,rz:0.28,t:3.5},
   herb:{name:'草藥',key:'N',start:1,max:3,heal:2,auto:1},   // auto＝倒下時自動吃只回這麼多
   grenade:{name:'手榴彈',key:'V',start:1,max:4,fuse:0.9,boom:{ru:0.36,rz:0.28,dmg:24}},
   /* 放在地上的道具（丟在準心指的地上）。decoy 誘餌：t 響幾秒，還沒走過它的怪都會圍過去（BOSS、巨怪、竊賊不理）
      mine 絆線地雷：arm 放下後幾秒才有作用，第一隻踩到的引爆｜trap 捕獸夾：hold 夾住幾秒（bigMul＝對巨怪與 BOSS 的倍率）、dmg 傷害、limp 之後瘸腿的速度倍率 */
-  decoy:{name:'誘餌',key:'X',start:1,max:3,t:7},
-  mine:{name:'絆線地雷',key:'Y',start:1,max:4,arm:0.6,boom:{ru:0.3,rz:0.22,dmg:20}},
+  decoy:{name:'誘餌',key:'X',start:0,max:3,t:7},
+  mine:{name:'絆線地雷',key:'Y',start:0,max:4,arm:0.6,boom:{ru:0.3,rz:0.22,dmg:20}},
   trap:{name:'捕獸夾',key:'U',start:0,max:4,hold:5,bigMul:0.5,dmg:4,limp:0.5},
   oilLife:60,oilFire:6,rainFire:2,   // rainFire＝下雨時火熄得快幾倍   // 地上的油留多久｜油燒起來燒幾秒
   /* BOSS 階段（巨口、蟲巢、油罐、單一房間的巢母）：血掉到 at 的比例時發狂——叫來 pack 這一批怪、速度 ×rage */
@@ -123,7 +123,7 @@ HG_DATA.arena={
   /* blood＝每次命中噴幾倍的血｜hitSplat＝每次命中在地上留下一小灘血的機率｜wallSplat＝命中時噴到後牆上的機率 */
   gore:{tintA:0.62,tint:{hit:'#d01020',molotov:'#ff8a2a',barrel:'#ff8a2a',lamp:'#ff8a2a',fire:'#ff8a2a',gas:'#ff8a2a',acid:'#9cff7a',arc:'#bfe8ff',steam:'#ffffff',flash:'#ffffff'},   // 受傷時整隻染上的顏色（依傷害來源；hit＝一般）與濃度
     screenZ:0.6,screenN:5,blood:2.2,hitSplat:0.45,wallSplat:0.2,corpseStay:9,pool:2.3,maxCorpses:14,green:['spitter','bloater','crawler']},
-  molotov:{name:'汽油彈',key:'G',start:2,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
+  molotov:{name:'汽油彈',key:'G',start:1,max:6,dur:5,ru:0.3,rz:0.16,dps:3.2},
   /* 怪物：hp｜spd 每秒前進的 z｜dmg 攻擊扣幾心｜kb 擊退抗性(1 正常)｜hw/h 判定框(造型像素，半寬/高)｜score */
   /* 怪物的「基礎模型」——下面這些欄位任何一隻怪都可以用，和牠長什麼樣子無關：
        基本數值：hp 血｜spd 速度｜dmg 咬一下幾心｜kb 被擊退的倍率｜hw 半寬、h 身高（判定用）｜score｜scrap

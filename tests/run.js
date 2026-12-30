@@ -330,6 +330,18 @@ const SUITES = {
       o.builtin = !!(ASPR.spitter.spit && ASPR.runner.leap && AR.monsters.brute.maw && AR.monsters.climber.via === 'win');
       return o;
     });
+    const belt = await p.evaluate(() => {
+      newGame('route');
+      const b0 = aBelt().slice();
+      aBeltToggle(b0[0]); // 拿下第一樣
+      const off = aBelt().indexOf(b0[0]) < 0 && aBelt().length === b0.length - 1;
+      A.frost = 1; // 拿到別種：補進空位
+      const fill = aBelt().indexOf('frost') >= 0 && aBelt().indexOf(b0[0]) < 0;
+      aBeltToggle('frost');
+      aBeltToggle(b0[0]); // 再掛回來
+      return off && fill && aBelt().indexOf(b0[0]) >= 0 && aBelt().indexOf('frost') < 0 && b0.length <= 3;
+    });
+    report('custom: 道具腰帶——拿下來的不會自己掛回去、可以換成別種；開局留一格空位', belt);
     report('custom: 自訂的怪有完整的動畫（借用人形骨架）', r.sprites);
     report('custom: 只拿底的基本數值，不會拿到牠的特殊行為；不能蓋掉內建的怪', r.own);
     report('custom: 基礎模型——走過來咬人、可以被打死', r.bites && r.dies);

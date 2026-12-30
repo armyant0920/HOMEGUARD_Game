@@ -207,15 +207,17 @@ const aItems = () => AR.itemOrder.filter(k => !(k === 'turret' && A.ui.noKits));
 /* 腰帶：帶上場的那幾種（A.belt）。身上有、腰帶還有空位的會自動掛上去 */
 function aBelt() {
   A.belt = A.belt || [];
-  for (const k of aItems()) if (k !== 'herb' && A[k] > 0 && A.belt.indexOf(k) < 0 && A.belt.length < AR.beltMax) A.belt.push(k);
+  A.beltOff = A.beltOff || {}; // 玩家自己拿下來的：不會再自動掛回去
+  for (const k of aItems())
+    if (k !== 'herb' && A[k] > 0 && !A.beltOff[k] && A.belt.indexOf(k) < 0 && A.belt.length < AR.beltMax) A.belt.push(k);
   return A.belt;
 }
 /* 掛上／拿下腰帶。回傳有沒有成功 */
 function aBeltToggle(k) {
   const B = aBelt(),
     i = B.indexOf(k);
-  if (i >= 0) B.splice(i, 1);
-  else if (B.length < AR.beltMax) B.push(k);
+  if (i >= 0) (B.splice(i, 1), (A.beltOff[k] = true));
+  else if (B.length < AR.beltMax) (B.push(k), delete A.beltOff[k]);
   else return false;
   return true;
 }

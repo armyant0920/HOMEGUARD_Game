@@ -285,6 +285,51 @@ function runRoute(noise, react) {
     S: TL.summary(),
   };
 }
+/* 逃離小鎮：隨便挑還沒清空的戰鬥地點去打，血少就去診所，回合用完就去火車站。won＝打贏了幾場 */
+function runTown(noise, react) {
+  META.heavy = true;
+  newGame('town');
+  if (G.kit) (G.kit.opts[0].act(), (G.kit = null));
+  const st = { t: 0, rt: 0 },
+    T = G.town;
+  let steps = 0,
+    won = 0,
+    fought = false;
+  while (steps < 600000) {
+    steps++;
+    if (state === 'town') {
+      if (fought) (won++, (fought = false));
+      if (T.modal) {
+        // 對話框：診所按離開，其他選第一個能選的
+        const m = T.modal,
+          o =
+            m.title === TOWN.places.clinic.name
+              ? m.opts[m.opts.length - 1]
+              : m.opts.find(x => !x.off) || m.opts[m.opts.length - 1];
+        T.modal = null;
+        o.act();
+        continue;
+      }
+      const fights = Object.keys(TOWN.places).filter(id => TOWN.places[id].kind === 'fight' && !townCleared(id));
+      if (T.turns <= 0 || !fights.length) townGo('final', true);
+      else if (A.hearts <= 2) townGo('clinic');
+      else townGo(fights[(Math.random() * fights.length) | 0]);
+      continue;
+    }
+    if (state !== 'arena') break;
+    fought = true;
+    if (!step('smart', noise, react, st)) break;
+  }
+  return {
+    t: +st.t.toFixed(0),
+    phase: A.phase,
+    cleared: won,
+    hearts: A.hearts,
+    kills: A.kills,
+    stuck: steps >= 600000,
+    S: TL.summary(),
+  };
+}
 function runHouse(noise, react, easy) {
   META.heavy = !easy; // 一般＝怪少而硬；簡單＝成群雜魚
   newGame('house');
@@ -511,6 +556,19 @@ window.BOT = {
       t: r.t,
       kills: r.kills,
       boss: r.boss,
+      maxOn: r.S.maxOnScreen,
+      hurt: r.S.hurtBy,
+    };
+  },
+  town() {
+    const r = runTown(7, 0.2);
+    return {
+      win: r.phase === 'win',
+      stuck: r.stuck,
+      cleared: r.cleared,
+      hearts: r.hearts,
+      t: r.t,
+      kills: r.kills,
       maxOn: r.S.maxOnScreen,
       hurt: r.S.hurtBy,
     };

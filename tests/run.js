@@ -295,20 +295,37 @@ const SUITES = {
   async play(b) {
     const { p, errors } = await page(b, 'triggore_prototype.html');
     await p.addScriptTag({ path: path.join(__dirname, 'bot.js') });
+    // 開局的規則（看資料，不靠模擬）：自動玩家瞄得比人準，第一場太難它不一定會死，所以直接檢查設定
+    const open = await p.evaluate(() => {
+      const bad = [];
+      for (const id in TOWN.places) {
+        const L = TOWN.places[id].levels;
+        if (L && (L[0].boss || L[0].enc === 'elite' || (L[0].variant && L[0].variant !== 'timed')))
+          bad.push(TOWN.places[id].name + '第一次去是' + (L[0].variant || L[0].enc));
+      }
+      if (TOWN.depth[0] > 2) bad.push('小鎮起始難度 ' + TOWN.depth[0]);
+      if (AR.goals.hunt.necro.from < 4) bad.push('獵殺從難度 ' + AR.goals.hunt.necro.from + ' 就可能是喚屍者');
+      if (routeDepth(0) > 1 || routeDepth(1) > 2) bad.push('撤離路線前兩站的難度 ' + routeDepth(0) + '、' + routeDepth(1));
+      return bad;
+    });
+    report('play: 開局是暖身（第一次去的地點是單純的玩法、難度低）', open.length === 0, open.join('；'));
     for (const [name, fn, n] of [
       ['arena', 'arena', 4],
       ['arena（一般）', 'arenaHeavy', 3],
       ['route', 'route', 6],
+      ['town', 'town', 6],
       ['house', 'house', 4],
       ['house（簡單）', 'houseEasy', 4],
     ]) {
       let wins = 0,
-        stuck = 0;
+        stuck = 0,
+        opener = 0; // 第一場就死了幾局
       const notes = [];
       for (let i = 0; i < n; i++) {
         const r = await p.evaluate(f => BOT[f](), fn);
         if (r.win) wins++;
         if (r.stuck) stuck++;
+        if (!r.win && r.cleared === 0) opener++;
         notes.push(
           (r.win ? '勝' : '敗') +
             (r.wave ? '@波' + r.wave : r.night ? '@夜' + r.night : '@節點' + r.cleared) +
@@ -320,6 +337,9 @@ const SUITES = {
       }
       console.log('  ' + name + '：' + notes.join('｜'));
       report('play: ' + name + ' 跑 ' + n + ' 局沒有卡住', stuck === 0, '自動玩家勝 ' + wins + '/' + n + '（僅供版本間比較）');
+      // 第一場是暖身：自動玩家如果常常第一場就死，代表開局的難度出了問題（v93 的小鎮就是這樣）
+      if (name === 'route' || name === 'town')
+        report('play: ' + name + ' 第一場不該常常就死', opener * 2 <= n, '第一場就死 ' + opener + '/' + n + ' 局');
     }
     report('play: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();

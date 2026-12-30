@@ -291,14 +291,19 @@ function routeEnc(nd, d, bossKind) {
     if (nd.variant === 'rush') {
       enc.need = Math.round((GL.rush.need[0] + GL.rush.need[1] * d) * ((A.rules && A.rules.countMul) || 1));
       enc.endless.rate *= GL.rush.rate;
-      enc.endless.cap = Math.min(GL.rush.cap, Math.round(aMaxAlive() * GL.rush.capMul)); // 場上的數量上限比平常高很多
+      const cm = lerp(
+        GL.rush.capMul[0],
+        GL.rush.capMul[1],
+        clamp((d - GL.rush.capDepth[0]) / (GL.rush.capDepth[1] - GL.rush.capDepth[0]), 0, 1),
+      );
+      enc.endless.cap = Math.min(GL.rush.cap, Math.round(aMaxAlive() * cm)); // 場上的數量上限比平常高（越深越高）
     }
   }
   const SP = AR.stages[nd.loc] || {};
   if (SP.special && nd.type !== 'boss') routeSpecial(enc, SP.special, SP.specialAt, nd.tier || clamp(Math.ceil(d / 2), 1, 4)); // 這個地點的特色怪
   enc.hpMul = 1 + (d - 1) * 0.08; // 越深的節點怪越硬
   enc.twists = d >= 4 && nd.type !== 'boss' ? AR.twists.chance.route : 0;
-  enc.events = d >= 2 && nd.type !== 'boss' ? AR.events.chance.route : 0; // 關卡中途的突發事件
+  enc.events = d >= 3 && nd.type !== 'boss' ? AR.events.chance.route : 0; // 關卡中途的突發事件（最淺的兩級沒有）
   return enc;
 }
 function enterNode(nd) {

@@ -1263,6 +1263,29 @@ function xDrawDevices() {
 /* 畫在怪身上的標記（等級、蓄力、盔甲、膿包、冰殼…）。每一項是一個函式，自己判斷要不要畫。
    要加新的標記：在這個清單加一個函式就好，不用動別的地方。q＝牠在畫面上的位置、s＝縮放、hw／hh＝半寬與身高（畫面上的） */
 const X_MARKS = [
+  m => {
+    // 蓄力重擊：要害上一個收縮的圈、頭上是破招進度。畫在最上層，被前面的怪擋住也看得到
+    if (!m.hv) return;
+    const q = aPos(m),
+      topY = Math.max(44, q.y - m.M.h * q.s - 8),
+      k = m.hv.t / AR.heavyHit.wind;
+    for (const c of aHvSpots(m)) {
+      ax.strokeStyle = '#0b0a10';
+      ax.lineWidth = 4;
+      ax.beginPath();
+      ax.arc(c.x, c.y, c.r, 0, 6.28);
+      ax.stroke();
+      ax.strokeStyle = Math.sin(A.t * 26) > 0 ? '#fff' : '#ffd24a';
+      ax.lineWidth = 2;
+      ax.beginPath();
+      ax.arc(c.x, c.y, c.r, 0, 6.28);
+      ax.stroke();
+      ar(ax, c.x - 1, c.y - 1, 3, 3, '#ffd24a');
+    }
+    ar(ax, q.x - 16, topY - 20, 32, 3, '#300');
+    ar(ax, q.x - 16, topY - 20, 32 * clamp(m.hv.got / m.hv.need, 0, 1), 3, '#7fe0c0');
+    ar(ax, q.x - 16, topY - 24, 32 * k, 2, '#ff5040');
+  },
   (m, q, s, hw, hh) => {
     // 打斷條：所有「打夠就能打斷」的蓄力都用同一條——頭上一條綠的，滿了就斷
     const k = xBreakFrac(m);
@@ -1518,6 +1541,27 @@ const X_MARKS = [
 ];
 /* 蓋在整個畫面上的效果（身上有油、手麻、孢子霧、閃白、瓦斯、濺到鏡頭的血）。要加新的：加一個函式 */
 const X_SCREEN = [
+  () => {
+    // 有怪在蓄力重擊：畫面上方一行警告加倒數，怪堆再擠也不會漏看
+    const m = A.mons.find(o => o.hv && o.st !== 'dead');
+    if (!m) return;
+    const k = m.hv.t / AR.heavyHit.wind,
+      c = aHvSpots(m)[0];
+    ax.fillStyle = 'rgba(20,6,6,0.8)';
+    ax.fillRect(150, 44, 180, 15);
+    ax.fillStyle = Math.sin(A.t * 16) > 0 ? '#ffd24a' : '#ff8060';
+    ax.font = 'bold 9px monospace';
+    ax.textAlign = 'center';
+    ax.fillText('⚠ ' + m.M.name + '蓄力重擊 — 打黃圈（子彈不會被擋）', 240, 54);
+    ax.textAlign = 'left';
+    ar(ax, 150, 59, 180 * k, 2, '#ff5040');
+    ax.strokeStyle = 'rgba(255,210,74,0.5)'; // 一條線指到要害
+    ax.lineWidth = 1;
+    ax.beginPath();
+    ax.moveTo(240, 61);
+    ax.lineTo(c.x, c.y - c.r);
+    ax.stroke();
+  },
   () => {
     if (A.oiled > 0) {
       // 身上有油：畫面四周往下流的黑油

@@ -388,11 +388,32 @@ const SUITES = {
           bad.push(TOWN.places[id].name + '第一次去是' + (L[0].variant || L[0].enc));
       }
       if (TOWN.depth[0] > 2) bad.push('小鎮起始難度 ' + TOWN.depth[0]);
+      // 每一種玩法在起始難度的內容：不能有突發事件、菁英、首領、巨怪，湧入同時在場的數量不能比平常多太多
+      META.heavy = true;
+      newGame('route');
+      for (const [type, variant] of [
+        ['defend', null],
+        ['defend', 'rush'],
+        ['defend', 'survive'],
+        ['defend', 'timed'],
+        ['search', null],
+        ['repair', null],
+      ])
+        for (let i = 0; i < 20; i++) {
+          const e = routeEnc({ type, variant, loc: 'church', dark: false, done: false }, TOWN.depth[0], null),
+            ks = [].concat(...e.waves.map(w => w.events.map(x => x.k)), (e.endless && e.endless.pool) || []),
+            tag = (variant || type) + '：';
+          if (e.events) bad.push(tag + '有突發事件');
+          if (e.elite) bad.push(tag + '是菁英關');
+          if (ks.some(k => AR.monsters[k].big || AR.monsters[k].necro)) bad.push(tag + '有巨怪或首領');
+          if (e.endless && e.endless.cap > aMaxAlive() * 1.5) bad.push(tag + '同時在場上限 ' + e.endless.cap);
+        }
+      if (AR.elite.fromDepth <= TOWN.depth[0]) bad.push('起始難度就可能出菁英');
       if (AR.goals.timed.bossFrom[0] <= TOWN.depth[0] || AR.goals.timed.eliteFrom <= TOWN.depth[0])
         bad.push('限時玩法在起始難度就會出首領或指定菁英');
       if (AR.goals.hunt.necro.from < 4) bad.push('獵殺從難度 ' + AR.goals.hunt.necro.from + ' 就可能是喚屍者');
       if (routeDepth(0) > 1 || routeDepth(1) > 2) bad.push('撤離路線前兩站的難度 ' + routeDepth(0) + '、' + routeDepth(1));
-      return bad;
+      return [...new Set(bad)];
     });
     report('play: 開局是暖身（第一次去的地點是單純的玩法、難度低）', open.length === 0, open.join('；'));
     for (const [name, fn, n] of [

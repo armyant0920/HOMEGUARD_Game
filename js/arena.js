@@ -32,6 +32,18 @@ function aUp(k, u) {
   const W = aWbase(k);
   return Object.assign({}, AR.mods.upgrades[u], u === 'sig' ? W.sig : null, (W.up || {})[u]);
 }
+/* 蓄力重擊時亮出來的要害在畫面上的位置：[{x, y, r}]（手是左右兩個）。畫圈和「準心在不在圈裡」都用它 */
+function aHvSpots(m) {
+  const q = aPos(m),
+    s = q.s,
+    Z = m.hv.zone,
+    zy = Z === 'maw' ? m.M.maw.y / m.M.h : Z === 'head' ? 0.88 : Z === 'leg' ? 0.16 : 0.58,
+    zx = Z === 'arm' ? m.M.hw * s * 0.8 : 0,
+    r = 5 + (m.hv.t / AR.heavyHit.wind) * 12;
+  return (zx ? [-zx, zx] : [0]).map(dx => ({ x: q.x + dx, y: q.y - m.M.h * s * zy, r }));
+}
+/* 準心是不是指著某隻怪亮出來的要害 */
+const aHvAimed = (m, px, py) => !!m.hv && aHvSpots(m).some(c => Math.hypot(px - c.x, py - c.y) <= Math.max(9, c.r));
 /* 開局帶基礎槍（撤離路線、逃離小鎮）：手槍以外的備彈只有一部分 */
 function aStartGuns() {
   const SG = AR.startGuns;
@@ -681,7 +693,11 @@ function aMkMon(kind, at, stage) {
     spdMul: 1,
   };
   // 菁英：菁英節點機率高；其他場合從第 3 波起偶爾出現
-  const eliteChance = A.enc.elite ? AR.elite.chance : A.wave >= 2 || A.enc.eliteBase ? AR.elite.base : 0; // eliteBase：沒有波次的模式（守家）用它開啟
+  const eliteChance = A.enc.elite
+    ? AR.elite.chance
+    : (A.wave >= 2 && (A.enc.depth || 9) >= AR.elite.fromDepth) || A.enc.eliteBase
+      ? AR.elite.base
+      : 0; // eliteBase：沒有波次的模式（守家）用它開啟
   if (!M.part && !big && (A.forceElite || Math.random() < eliteChance)) {
     A.forceElite = false; // 限時：殺到一定數量，下一隻指定是菁英
     const ks = Object.keys(AR.elite.affixes).filter(k => k !== 'shade' || A.ui.lights); // 暗影只在有燈光系統的模式出現
@@ -1687,7 +1703,8 @@ function aFire(burstShot) {
     // 單點：由近到遠，打到第一個為止；有貫穿的話再多穿 w.pierce 個
     let pierced = 0;
     const list = [];
-    for (const m of aAlive()) list.push({ z: m.st === 'ceil' ? m.c * 0.9 : m.z, m });
+    // 指著亮出來的要害：那一槍不會被前面的怪擋住（不然牠躲在怪堆後面蓄力就沒辦法破招）
+    for (const m of aAlive()) list.push({ z: aHvAimed(m, px, py) ? 9 : m.st === 'ceil' ? m.c * 0.9 : m.z, m });
     for (const p of A.props) if (!p.dead && p.kind !== 'gen') list.push({ z: p.z, p });
     list.sort((a, b) => b.z - a.z);
     for (const e of list) {

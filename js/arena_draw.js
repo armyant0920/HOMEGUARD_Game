@@ -1240,7 +1240,7 @@ function aDrawBossBars() {
       58,
       nec.hp / nec.maxHp,
       nec.away ? '#555' : '#6fae50',
-      nec.away ? '喚屍者 — 躲起來了，馬上回來' : '喚屍者 — 舉手時集火打斷；牠叫起來的還活著時幾乎打不動；燒掉屍體',
+      nec.away ? nec.M.name + ' — 躲起來了，馬上回來' : nec.M.name + ' — 舉手時集火打斷；牠叫起來的還活著時幾乎打不動；燒掉屍體',
     );
   if (nest) aBossBar(58, nest.hp / nest.maxHp, '#b08a3a', '蟲巢 — 飛蟲會擋子彈：用貫穿（麥格農）、散彈或爆炸');
   if (other) aBossBar(58, other.hp / other.maxHp, '#c87a30', xBossNote(other));

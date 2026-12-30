@@ -25,21 +25,19 @@ registerMode({
   label: '逃離小鎮 · 十回合',
   rulesToggle: true,
   lines: [
-    '十個回合，每回合去小鎮上任何一個地點。商店街、訓練中心、診所不用打，可以一去再去。',
+    '十個回合，每回合去小鎮上任何一個地點。開局四把基礎槍都有；商店街賣特殊槍，避難所回血、訓練能力。',
     '戰鬥地點每去一次升一級，第三次是那裡的 BOSS：打倒牠會拿到一個買不到的能力，那裡也清空了。',
-    '最後搭火車離開：BOSS 還沒打倒的地點各是一站，牠會上車，要撐到關門；最後一站是列車長。',
+    '最後搭火車離開：BOSS 還沒打倒的地點各是一站，要把牠打下車才會開車；最後一站是列車長。',
   ],
   start: () => townStart(),
   best: () => '逃出小鎮 ' + (META.townWins || 0) + ' 次',
 });
 SCREENS.town = { draw: () => townDraw(), click: (x, y) => townClick(x, y), music: 'map' };
 const TOWN_BENCH = [W - 324, H - 52, 300];
-const TOWN_BOSS = { maw: '巨口', hive: '巢母', nest: '蟲巢', tanker: '油罐', conductor: '列車長' };
+const TOWN_BOSS = { maw: '巨口', hive: '巢母', nest: '蟲巢', tanker: '油罐', conductor: '列車長', surgeon: '怪醫' };
 function townStart() {
   aNewRun('town', Object.assign({}, TOWN_HOOKS, { rules: META.heavy === false ? null : AR.heavy }));
-  A.owned = ['pistol']; // 槍要自己買
-  A.arsenal = ['pistol'];
-  A.weapon = 'pistol';
+  aStartGuns(); // 四把基礎槍都帶著；特殊槍在商店街買
   G.town = {
     turns: TOWN.turns,
     lv: {},
@@ -48,7 +46,6 @@ function townStart() {
     at: null, // 現在在哪個地點（null＝剛進鎮）
     log: '每回合去一個地點。打倒各地點的 BOSS 會拿到能力，而且火車會少停一站。準備好了再去火車站。',
   };
-  kitAsk();
   TL.start('town', {});
   state = 'town';
 }
@@ -62,6 +59,8 @@ const townLevel = id => {
 /* 下一次去的難度（遭遇的深度） */
 const townDepth = id =>
   Math.min(AR.depthCap - 1, Math.round(TOWN.depth[0] + townLv(id) * TOWN.depth[1] + townUsed() * TOWN.turnDepth));
+/* 火車實際會停的站（最多 train.max 站） */
+const townStops = () => townStations().slice(0, TOWN.train.max);
 /* 這個地點的 BOSS 已經打倒了（不能再去） */
 const townCleared = id => {
   const L = TOWN.places[id].levels,
@@ -108,14 +107,14 @@ function townGo(id, sure) {
     return townAsk(
       '前往' + P.name + '？',
       '搭上列車就不能回來了。' +
-        (townStations().length
+        (townStops().length
           ? '中途要停 ' +
-            townStations().length +
+            townStops().length +
             ' 站（' +
-            townStations()
+            townStops()
               .map(k => TOWN.places[k].name)
               .join('、') +
-            '）：每一站那裡的 BOSS 會上車，撐到關門或把牠打倒。'
+            '）：每一站那裡的 BOSS 會上車（只有一半的血），把牠打下車才會開車，打下去就拿到牠的能力。'
           : '每個地點的 BOSS 你都打倒了：中途不停。') +
         '最後一站是列車長。' +
         (T.turns > 0 ? '你還有 ' + T.turns + ' 個回合可以準備' + (guns < 2 ? '，而且身上只有手槍。' : '。') : ''),
@@ -220,13 +219,12 @@ function townArrive(id) {
     shopOpen();
     return;
   }
-  if (P.kind === 'skills') return townSkills();
-  if (P.kind === 'clinic') {
-    if (A.hearts < A.maxHearts) ((A.hearts = A.maxHearts), sfx.pickup(), (T.log = '診所：包紮好了，血回滿。'));
-    T.clinicUsed = false; // 這次來還沒打過強心針
-    return townClinic();
+  if (P.kind === 'haven') {
+    if (A.hearts < A.maxHearts) ((A.hearts = A.maxHearts), sfx.pickup(), (T.log = P.name + '：包紮好了，血回滿。'));
+    T.jabbed = false; // 這次來還沒打過強心針
+    return townHaven();
   }
-  if (P.kind === 'final') return townTrain(townStations(), 0);
+  if (P.kind === 'final') return townTrain(townStops(), 0);
   const L = townLevel(id),
     nd = {
       type: L.enc === 'boss' ? 'boss' : L.enc,
@@ -241,72 +239,54 @@ function townArrive(id) {
   enc.onClear = () => townFinish(id, A.obj && A.obj.failed);
   aBegin(enc);
 }
-/* 訓練中心的選單：買完會回到選單，可以繼續買，按離開才走 */
-function townSkills() {
+/* 避難所的選單：草藥、強心針、三種能力。買完會回到選單，按離開才走 */
+function townHaven() {
   const T = G.town,
-    P = TOWN.places[T.at];
-  const sc = Math.floor(A.scrap),
-    pct = v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
-  townAsk(
-    P.name,
-    '這裡賣的不是槍的升級，是你自己的。零件夠的話可以一直買。',
-    Object.keys(AR.skills)
-      .map(k => {
-        const S = AR.skills[k],
-          lv = A.skill[k] || 0,
-          c = S.cost[lv];
-        return {
-          label: S.name + ' ' + lv + '/' + S.cost.length,
-          sub:
-            c === undefined
-              ? '已經滿了（' + S.text + ' ' + pct(lv * S.step) + '）'
-              : c + ' 零件 · ' + S.text + ' ' + pct((lv + 1) * S.step),
-          off: c === undefined || sc < c,
-          act: () => (
-            (A.scrap -= c),
-            (A.skill[k] = lv + 1),
-            sfx.build(),
-            TL.ev('skill', { k, lv: lv + 1 }),
-            (T.log = S.name + '升到第 ' + (lv + 1) + ' 級。'),
-            townSkills()
-          ),
-        };
-      })
-      .concat([{ label: '離開', sub: '', act: () => {} }]),
-  );
-}
-/* 診所的選單：買完一樣會再回到選單，按離開才走 */
-function townClinic() {
-  const T = G.town,
-    C = TOWN.clinic,
+    HV = TOWN.haven,
     sc = Math.floor(A.scrap),
-    price = C.maxHp + (T.clinicHp || 0) * C.maxHpGrow;
-  townAsk(TOWN.places.clinic.name, '血已經回滿了（' + A.hearts + '/' + A.maxHearts + '）。還需要什麼？', [
-    {
-      label: '買草藥',
+    jab = HV.maxHp + (T.jabs || 0) * HV.maxHpGrow,
+    pct = v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%',
+    opts = [
+      {
+        label: '買草藥',
+        sub:
+          A.herb >= AR.herb.max
+            ? '帶不下了（' + A.herb + '/' + AR.herb.max + '）'
+            : HV.herb + ' 零件 · 現在有 ' + A.herb + '/' + AR.herb.max,
+        off: sc < HV.herb || A.herb >= AR.herb.max,
+        act: () => ((A.scrap -= HV.herb), A.herb++, sfx.pickup(), townHaven()),
+      },
+      {
+        label: '強心針',
+        sub: T.jabbed ? '這次已經打過了，下次來再打' : jab + ' 零件 · 心的上限 +1（每打一次貴 ' + HV.maxHpGrow + '）',
+        off: T.jabbed || sc < jab,
+        act: () => (
+          (A.scrap -= jab),
+          A.maxHearts++,
+          A.hearts++,
+          (T.jabs = (T.jabs || 0) + 1),
+          (T.jabbed = true),
+          sfx.pickup(),
+          townHaven()
+        ),
+      },
+    ];
+  for (const k in AR.skills) {
+    const S = AR.skills[k],
+      lv = A.skill[k] || 0,
+      c = S.cost[lv];
+    opts.push({
+      label: '訓練：' + S.name + ' ' + lv + '/' + S.cost.length,
       sub:
-        A.herb >= AR.herb.max
-          ? '帶不下了（' + A.herb + '/' + AR.herb.max + '）'
-          : C.herb + ' 零件 · 現在有 ' + A.herb + '/' + AR.herb.max,
-      off: sc < C.herb || A.herb >= AR.herb.max,
-      act: () => ((A.scrap -= C.herb), A.herb++, sfx.pickup(), townClinic()),
-    },
-    {
-      label: '強心針',
-      sub: T.clinicUsed ? '這次已經打過了，下次來再打' : price + ' 零件 · 心的上限 +1（每打一次貴 ' + C.maxHpGrow + '）',
-      off: T.clinicUsed || sc < price,
-      act: () => (
-        (A.scrap -= price),
-        A.maxHearts++,
-        A.hearts++,
-        (T.clinicHp = (T.clinicHp || 0) + 1),
-        (T.clinicUsed = true),
-        sfx.pickup(),
-        townClinic()
-      ),
-    },
-    { label: '離開', sub: '', act: () => {} },
-  ]);
+        c === undefined
+          ? '已經滿了（' + S.text + ' ' + pct(lv * S.step) + '）'
+          : c + ' 零件 · ' + S.text + ' ' + pct((lv + 1) * S.step),
+      off: c === undefined || sc < c,
+      act: () => ((A.scrap -= c), (A.skill[k] = lv + 1), sfx.build(), TL.ev('skill', { k, lv: lv + 1 }), townHaven()),
+    });
+  }
+  opts.push({ label: '離開', sub: '', act: () => {} });
+  townAsk(TOWN.places.shop.name, '血已經回滿了（' + A.hearts + '/' + A.maxHearts + '）。零件 ' + sc + '。', opts);
 }
 /* 關底：搭上列車。stations＝還要停的站（地點的 id），i＝現在第幾站；全部過完是列車長 */
 function townTrain(stations, i) {
@@ -324,20 +304,27 @@ function townTrain(stations, i) {
     return;
   }
   const P = TOWN.places[stations[i]],
-    boss = P.levels.find(L => L.boss).boss,
-    enc = routeEnc({ type: 'defend', variant: 'survive', loc: stage, dark: false, done: false, tier: 4 }, AR.depthCap - 1, null);
-  enc.waves = [aBossWave(boss) || AR.waves[AR.waves.length - 1]]; // 這一站上車的是那個地點的 BOSS
-  enc.endless = null;
-  enc.time = TOWN.train.time;
-  enc.sweep = true; // 時間到：關門開車，牠被留在月台上
+    L = P.levels.find(x => x.boss),
+    boss = L.boss,
+    enc = routeEnc({ type: 'defend', variant: null, loc: stage, dark: false, done: false, tier: 4 }, AR.depthCap - 1, null);
+  enc.waves = [aBossWave(boss) || AR.waves[AR.waves.length - 1]]; // 這一站上車的是那個地點的 BOSS；把牠打下車才會開車
   enc.bossHpMul = TOWN.train.bossHp;
   enc.final = false;
-  enc.onClear = () => townTrain(stations, i + 1);
-  TL.ev('station', { k: stations[i], i: i + 1, of: stations.length });
+  enc.onClear = () => {
+    if (L.boon && !A.boon[L.boon]) (bGive(L.boon), (G.town.trainBoon = AR.boons[L.boon].name + '：' + AR.boons[L.boon].text)); // 在鎮上沒拿的能力，這裡補拿
+    townTrain(stations, i + 1);
+    if (G.town.trainBoon) ((A.bannerSub = '拿到能力「' + G.town.trainBoon + '」'), (G.town.trainBoon = null));
+  };
+  TL.ev('station', { k: stations[i], i: i + 1, of: stations.length, boss });
   aBegin(enc);
+  if (boss === 'tanker') {
+    // 油罐離開加油站就少了牠要的東西：把灑水口和兩處火一起帶上車
+    A.props.push(aMkProp('sprinkler', -0.5, 0.06));
+    for (const u of [-0.75, 0.75]) A.fires.push({ u, z: 0.14, t: 99999 });
+  }
   A.banner = '第 ' + (i + 1) + '／' + stations.length + ' 站：' + P.name;
-  A.bannerSub = TOWN_BOSS[boss] + '上車了 — 撐 ' + TOWN.train.time + ' 秒到關門，或把牠打倒';
-  A.bannerT = 3;
+  A.bannerSub = TOWN_BOSS[boss] + '上車了 — 把牠打下車才會開車（牠只有一半的血），打下去就拿到牠的能力';
+  A.bannerT = 3.4;
 }
 /* 打贏一個戰鬥地點：升一級、拿獎勵、回地圖 */
 function townFinish(id, failed) {
@@ -396,7 +383,7 @@ function townDraw() {
   for (let i = 0; i < TOWN.turns; i++)
     rect(190 + i * 20, 36, 16, 14, i < T.turns ? (T.turns <= 3 ? '#ff5040' : '#ffd24a') : '#2a2e3a');
   ctx.fillStyle = '#ff8090';
-  ctx.fillText('列車還要停 ' + townStations().length + ' 站', 410, 48);
+  ctx.fillText('列車還要停 ' + townStops().length + ' 站', 410, 48);
   for (let k = 0; k < A.maxHearts; k++) {
     ctx.fillStyle = k + 1 <= A.hearts ? '#ff2d3d' : k + 0.5 <= A.hearts ? '#a8202c' : '#3a0d12';
     heart(560 + k * 20, 30, 7);
@@ -412,7 +399,7 @@ function townDraw() {
     54,
   );
   // 地圖：底圖＋每個地點的名牌
-  const KC = { shop: '#5ad0a0', guns: '#5ad0a0', clinic: '#6ab0ff', fight: '#ffb040', final: '#ff4050' },
+  const KC = { haven: '#6ab0ff', guns: '#5ad0a0', fight: '#ffb040', final: '#ff4050' },
     at = T.at ? TOWN.places[T.at] : { x: 40, y: 270 }, // 你現在在哪（開局在鎮的西邊）
     me = { x: at.x - (T.at ? 58 : 0), y: at.y + 22 };
   ctx.imageSmoothingEnabled = false;

@@ -136,10 +136,7 @@ SCREENS.map = { draw: () => drawMap(), click: (x, y) => mapClick(x, y), music: '
 SCREENS.menu = { draw: () => drawMenu(), click: (x, y) => menuClick(x, y), music: 'map' };
 function routeStart() {
   aNewRun('route', Object.assign({}, ROUTE_HOOKS, { rules: META.heavy === false ? null : AR.heavy }));
-  A.owned = ['pistol']; // 另一把槍開局自己選
-  A.arsenal = ['pistol'];
-  A.weapon = 'pistol';
-  kitAsk();
+  aStartGuns(); // 四把基礎槍都帶著
   G.map = { step: 0, cur: null, opts: null, path: [] };
   G.menu = null;
   TL.start('route', {});

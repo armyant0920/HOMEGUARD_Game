@@ -303,16 +303,14 @@ function runTown(noise, react) {
         // 對話框：診所按離開，其他選第一個能選的
         const m = T.modal,
           o =
-            m.title === TOWN.places.clinic.name
-              ? m.opts[m.opts.length - 1]
-              : m.opts.find(x => !x.off) || m.opts[m.opts.length - 1];
+            m.title === TOWN.places.shop.name ? m.opts[m.opts.length - 1] : m.opts.find(x => !x.off) || m.opts[m.opts.length - 1];
         T.modal = null;
         o.act();
         continue;
       }
       const fights = Object.keys(TOWN.places).filter(id => TOWN.places[id].kind === 'fight' && !townCleared(id));
       if (T.turns <= 0 || !fights.length) townGo('final', true);
-      else if (A.hearts <= 2) townGo('clinic');
+      else if (A.hearts <= 2) townGo('shop');
       else townGo(fights[(Math.random() * fights.length) | 0]);
       continue;
     }

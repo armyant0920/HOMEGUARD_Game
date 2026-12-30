@@ -4,6 +4,7 @@
    要加新的能力：資料加一筆、這裡加一筆，戰鬥核心不用動。 */
 const B_BOON = {
   holster: { give: () => (A.mod.holster = true) }, // 收著的槍自己裝填（和撤離路線的同名強化是同一個效果）
+  tough: { give: () => ((A.maxHearts += AR.boons.tough.hearts), (A.hearts += AR.boons.tough.hearts)) }, // 心的上限
   superPistol: {
     wdef(w) {
       if (w.hardMul < 1) ((w.dmg *= 1 + AR.boons.superPistol.dmg), (w.hardMul = 1)); // 只影響「打硬目標會打折」的那把槍

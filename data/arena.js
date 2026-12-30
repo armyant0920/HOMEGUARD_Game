@@ -13,7 +13,7 @@ HG_DATA.arena={
     magnum :{name:'麥格農',pierce:3,dmg:13,  rate:0.5,  mag:6, reload:1.5, reserve:18, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
        knock:0.15,stun:0.4, crit:2.0,kick:1.25,sig:{name:'致命',stat:'crit',step:0.3,text:'爆頭倍率 +0.3'}},
     /* 釘槍：傷害低，但打中的怪被釘在原地 pin 秒（巨怪與 BOSS 只有三成）。extra＝不是一開始就有的槍，要買或撿 */
-    nailgun:{name:'釘槍',  dmg:1.5,rate:0.15, mag:24,reload:1.2, reserve:72, knock:0,stun:0.1,crit:1.5,kick:0.3,pin:1.3,extra:true,sig:{name:'釘牢',stat:'pin',step:0.3,text:'釘住 +0.3 秒'}},
+    nailgun:{name:'釘槍',  dmg:2.2,rate:0.15, mag:24,reload:1.2, reserve:72, knock:0,stun:0.1,crit:1.5,kick:0.3,pin:2,extra:true,sig:{name:'釘牢',stat:'pin',step:0.3,text:'釘住 +0.3 秒'}},
     /* 榴彈發射器（遠距離版的散彈槍）：瞄準地板上的落點，榴彈飛 fly 秒後爆炸。dmg＝爆炸傷害、boom＝範圍；far＝範圍倍率 [落在最近, 落在最遠]（越遠越大）
        拿著它的時候用汽油彈、手榴彈、冰霜彈，會改成從發射器打出去：範圍 ×itemBoost，而且不會因為落點遠而變小 */
     launcher:{name:'榴彈槍',special:'launcher',dmg:18,rate:0.9,mag:1,reload:1.5,reserve:8,knock:0,stun:0,crit:1,kick:1.7,fly:0.35,boom:{ru:0.26,rz:0.2},far:[0.85,1.5],itemBoost:1.5,extra:true,up:{mag:{add:1,max:2}},   // up＝這把槍自己的升級規則：彈匣一級多 1 發，最多 2 級
@@ -38,7 +38,8 @@ HG_DATA.arena={
   /* BOSS 才給的能力（買不到）：regen＝wait 秒沒受傷後，每 every 秒回半顆心｜superPistol＝手槍傷害 +dmg，而且打硬目標不減半｜sentry＝每場戰鬥開始自動架一座砲塔在 at */
   boons:{
     holster:{name:'快拔槍套',text:'收著的槍會自己裝填'},
-    regen:{name:'硬撐',text:'8 秒沒受傷就慢慢回血',wait:8,every:6},
+    regen:{name:'自癒',text:'8 秒沒受傷就慢慢回血',wait:8,every:6},
+    tough:{name:'厚皮',text:'心的上限 +2',hearts:2},
     superPistol:{name:'改造手槍',text:'手槍傷害 +40%，打硬目標不再減半',dmg:0.4},
     sentry:{name:'自動砲台',text:'每場戰鬥開始時自動架好一座砲塔',at:[0.6,0.5]}},
   carryMax:4,   // 最多帶幾把槍上場
@@ -95,9 +96,8 @@ HG_DATA.arena={
   /* 攜帶式砲塔（C）：放在準心指的地上，自己射最近的怪。ammo 發打完就報廢；也會被怪打壞。start＝開局帶幾座 */
   /* 物品欄的道具：itemOrder＝在面板上的順序。每一種的資料在自己的那一行（砲塔在 deploy）：
      name 名稱｜key 快捷鍵｜start 開局帶幾個｜max 最多帶幾個；其他欄位是各自的效果 */
-  /* 開局選一把槍（撤離路線、逃離小鎮）：每把附帶不同的東西，讓選擇不只看槍本身。items＝多帶的道具 */
-  startKits:{shotgun:{desc:'貼臉爆發、把怪轟飛。沒有附帶別的',items:{}},smg:{desc:'射速高、每發緩速。附閃光彈 ×1、冰霜彈 ×1',items:{flash:1,frost:1}},
-             magnum:{desc:'單發高傷害、貫穿、打硬目標。附手榴彈 ×1、草藥 ×1',items:{grenade:1,herb:1}},nailgun:{desc:'把怪釘在原地，被釘住的怪受到的傷害 +50%。附捕獸夾 ×2、地雷 ×1、誘餌 ×1',items:{trap:2,mine:1,decoy:1}}},
+  /* 撤離路線與逃離小鎮的開局：四把基礎槍都帶著；手槍以外的備彈只有平常的 reserve 倍（子彈要省著用）。其他三把是特殊槍，在商店買 */
+  startGuns:{list:['pistol','shotgun','smg','magnum'],reserve:0.5},
   itemOrder:['molotov','grenade','flash','frost','herb','decoy','mine','trap','turret'],
   deploy:{name:'攜帶式砲塔',key:'C',start:1,max:3,ammo:36,rate:0.55,dmg:3},
   /* 手榴彈（V）：丟到準心的位置，fuse 秒後爆炸。離自己太近也會被炸到 */
@@ -191,6 +191,7 @@ HG_DATA.arena={
               tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.05,valveDmg:0.2,trail:0.045,
                       burn:4,dps:0.022,hurry:1.35,wetWind:0.6,farZ:0.2,nearZ:0.42,rush:4,toss:{first:1.5,gap:2.2,rest:1.2},oiled:{t:9,dmg:2,fireZ:0.5},
                       flame:{wind:2.2,need:0.03,dur:2,cut:0.7,every:1,dmg:1,stagger:3},prelit:1}},
+    surgeon :{hard:true,phased:true,ai:'necro',bossWave:'surgeonWave',name:'怪醫',hp:200,spd:0.1,dmg:1,kb:0.3,hw:8,h:66,score:600,scrap:10,necro:true,empower:6,art:{like:'necro',tint:{5:'#8a9aa0',6:'#c8d4d8',7:'#f0f4f6'}}},   // 醫院的 BOSS：喚屍者的白袍版；empower＝被牠叫起來的怪發狂幾秒（變快、出手變密）｜art.tint＝借用的造型改哪幾個顏色
     necro   :{hard:true,phased:true,ai:'necro',name:'喚屍者',hp:120,spd:0.1, dmg:1,kb:0.3,hw:8, h:66,score:300,scrap:8,necro:true},   // 行為見下面的 necro
     nest    :{hard:true,big:true,phased:true,ai:'nest',bossWave:'nestWave',name:'蟲巢',  hp:690,spd:0,dmg:0,kb:0,hw:40,h:96,score:600,scrap:10,nest:true},   // 專屬造型在 js/sprites_arena.js 的 buildNest；行為見下面的 nest
     boss    :{hard:true,big:true,phased:true,ai:'maw',name:'巨口',  hp:345,spd:0.07,dmg:1,dmg2:2,kb:0,  hw:46,h:128,score:500,holdZ:0.5,bodyMul:0.6,weakMul:2.2},
@@ -303,14 +304,14 @@ HG_DATA.arena={
     h_bed    :{name:'臥室',reserved:true,wall:['#1c1626','#221a2e','#281f36','#30263f','#3e3050'],wains:['#2a2230','#4a3c52','#221c28'],floor:['#241c22','#2c2229','#342930','#3d3038'],rug:['#2a1a3a','#3a2650'],curtain:'#3a2a5a',wallStyle:'paper',floorStyle:'wood',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'vent',type:'vent',x:297}],decor:[['shelf',16],['shelf',318],['cabinet',396],['picture',160],['frame',274]],props:[]},
     h_kitchen:{name:'廚房',reserved:true,wall:['#141c1a','#19231f','#1e2a25','#24322c','#2e4038'],wains:['#222a26','#3c4a42','#1c2420'],floor:['#1c2220','#232a27','#2a322e','#313a35'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'vent',type:'vent',x:297}],decor:[['shelf',96],['cabinet',396],['picture',160],['clock',377]],props:[['barrel',0.55,0.5]]},
     house    :{name:'民宅',wall:['#171b2a','#1c2134','#20263a','#252c44','#2c3550'],wains:['#2a2430','#4a4050','#241f2a'],floor:['#2a1f1c','#33261f','#3b2c23','#443227'],rug:['#3a1620','#4e1e2a'],curtain:'#4a1c26',wallStyle:'paper',floorStyle:'wood',ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'vent',type:'vent',x:297}],decor:[['shelf',16],['cabinet',396],['picture',160],['frame',274],['clock',377]],props:[['cover',-0.5,0.36],['barrel',0.62,0.5],['lamp',0.2,0.42]]},
-    store    :{name:'便利商店',special:'frozen',specialAt:'fridge',wall:['#1a1e1c','#20261f','#262d25','#2c352b','#38442f'],wains:['#2c2c26','#4a4a40','#24241e'],floor:['#22241f','#2a2c26','#32342c','#3a3c33'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'fridge',type:'fridge',x:112},{id:'door',type:'door',x:232},{id:'shutter',type:'shutter',x:345},{id:'vent',type:'vent',x:180},{id:'sideR',type:'side',side:1,z:0.42}],decor:[['fridge',14],['fridge',72],['magrack',136],['poster',274],['counter',410]],props:[['sprinkler',-0.22,0.06],['alarm',-0.86,0.5],['rack',-0.5,0.36],['rack',0.05,0.44],['rack',0.52,0.36],['ext',0.8,0.3],['lamp',-0.2,0.52]]},
+    store    :{name:'便利商店',special:'climber',specialAt:'winL',wall:['#1a1e1c','#20261f','#262d25','#2c352b','#38442f'],wains:['#2c2c26','#4a4a40','#24241e'],floor:['#22241f','#2a2c26','#32342c','#3a3c33'],rug:null,curtain:'#2a4a3a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'fridge',type:'fridge',x:112},{id:'door',type:'door',x:232},{id:'shutter',type:'shutter',x:345},{id:'vent',type:'vent',x:180},{id:'sideR',type:'side',side:1,z:0.42}],decor:[['fridge',14],['fridge',72],['magrack',136],['poster',274],['counter',410]],props:[['sprinkler',-0.22,0.06],['alarm',-0.86,0.5],['rack',-0.5,0.36],['rack',0.05,0.44],['rack',0.52,0.36],['ext',0.8,0.3],['lamp',-0.2,0.52]]},
     gas      :{name:'加油站',special:'oilman',fires:[[-0.82,0.1],[0.8,0.16]],smoke:{at:5,max:10,every:[7,3],hurt:0.5,relight:20},   // smoke＝這個場景的火堆達到 at 處，你每隔一陣子被嗆掉 hurt 心（火越多越快，every＝[剛好 at 處時, max 處以上時] 的間隔秒數）；relight＝原本就在燒的火被澆熄後幾秒復燃
       wall:['#201a16','#2a2019','#33271d','#3c2e22','#4a3828'],wains:['#2a2622','#4a443c','#221e1a'],floor:['#1e1e20','#252528','#2d2d31','#35353a'],rug:null,curtain:'#5a3a1a',wallStyle:'brick',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'winR',type:'window',x:349},{id:'hatch',type:'hatch',u:-0.42,z:0.44},{id:'crash',type:'crash',x:110}],decor:[['locker',16],['tires',150],['poster',274],['vending',400]],props:[['sprinklerZ',-0.62,0.06],['sprinklerZ',0.18,0.06],['sprinklerZ',0.68,0.06],['power',-0.9,0.3],['barrel',-0.55,0.4],['barrel',-0.4,0.5],['barrel',0.6,0.56],['cover',0.3,0.36],['ext',0.85,0.34]]},
     church   :{name:'教堂',wall:['#19151c','#201a22','#271f29','#2e2531','#3c3040'],wains:['#2a2228','#4a3c44','#221c20'],floor:['#231c1c','#2b2222','#332929','#3c3030'],rug:['#3a1014','#521820'],curtain:'#3a1a3a',wallStyle:'paper',floorStyle:'wood',windowStyle:'stained',dark:0.55,ents:[{id:'door',type:'door',x:232},{id:'winL',type:'window',x:123},{id:'winR',type:'window',x:349},{id:'hole',type:'hole',u:0.3,z:0.4}],decor:[['candles',36],['candles',70],['statue',166],['cross',278],['altar',396]],props:[['pew',-0.45,0.3],['pew',0.45,0.3],['pew',-0.5,0.48],['pew',0.5,0.48],['lamp',-0.3,0.45],['lamp',0.0,0.3]]},
     basement :{name:'地下室',special:'riot',wall:['#121416','#17191c','#1c1f22','#22262a','#2a3036'],wains:['#1c1e20','#34383c','#16181a'],floor:['#18191b','#1e2022','#242629','#2a2d30'],rug:null,curtain:'#22262a',wallStyle:'brick',floorStyle:'concrete',dark:0.85,ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'vent2',type:'vent',x:140},{id:'hatch',type:'hatch',u:0.35,z:0.5}],decor:[['pipes',20],['boiler',160],['crates',330],['locker',400]],props:[['steam',-0.9,0.5],['steam',0.9,0.56],['power',0.86,0.3],['barrel',0.5,0.45],['cover',-0.4,0.4],['sandbag',0.0,0.52],['ext',-0.8,0.32],['lamp',-0.5,0.5]]},
     warehouse:{name:'倉庫',special:'soldier',wall:['#15171a','#1b1e22','#21252a','#282d33','#343a42'],wains:['#22262a','#3c424a','#1a1d20'],floor:['#1a1b1d','#202224','#27292c','#2e3134'],rug:null,curtain:'#2a3038',wallStyle:'concrete',floorStyle:'concrete',ents:[{id:'door',type:'door',x:232},{id:'vent',type:'vent',x:297},{id:'sideL',type:'side',side:-1,z:0.38},{id:'sideR',type:'side',side:1,z:0.5},{id:'hole',type:'hole',u:-0.3,z:0.36}],decor:[['crates',40],['locker',110],['pipes',300],['crates',400]],props:[['steam',0.9,0.52],['steam',-0.9,0.4],['alarm',-0.84,0.52],['rack',-0.5,0.4],['cover',0.45,0.34],['sandbag',0.0,0.5],['barrel',0.3,0.42],['barrel',-0.2,0.6],['ext',0.85,0.4],['lamp',0.4,0.5]]},
     subway   :{name:'地鐵站',wall:['#16201f','#1b2827','#21302f','#283a38','#35504c'],wains:['#20302e','#3a5450','#182422'],floor:['#191c1c','#202424','#282d2d','#303636'],rug:null,curtain:'#2a4440',wallStyle:'tile',floorStyle:'tile',dark:0.3,ents:[{id:'door',type:'door',x:240},{id:'trainL',type:'train',x:100},{id:'trainR',type:'train',x:380},{id:'hatch',type:'hatch',u:0.0,z:0.4},{id:'hatch2',type:'hatch',u:-0.6,z:0.3}],decor:[['mapboard',280],['clock',196]],props:[['power',-0.26,0.07],['alarm',0.86,0.56],['pew',0.5,0.36],['pew',-0.5,0.5],['barrel',-0.2,0.6],['ext',0.85,0.3],['lamp',0.3,0.5]]},
-    hospital :{name:'醫院',wall:['#1c2226','#232b30','#2a343a','#323e45','#42525a'],wains:['#283238','#46565e','#1e262a'],floor:['#20262a','#283036','#303a40','#3a454c'],rug:null,curtain:'#3a5a6a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'sideL',type:'side',side:-1,z:0.45},{id:'hole',type:'hole',u:0.45,z:0.42},{id:'vent',type:'vent',x:290},{id:'lift',type:'elevator',x:120}],decor:[['medcab',20],['clock',170],['poster',274],['vending',410]],props:[['sprinkler',0.2,0.06],['alarm',-0.86,0.5],['cover',-0.3,0.36],['sandbag',0.5,0.5],['ext',-0.85,0.34],['lamp',-0.1,0.5]]},
+    hospital :{name:'醫院',special:'frozen',wall:['#1c2226','#232b30','#2a343a','#323e45','#42525a'],wains:['#283238','#46565e','#1e262a'],floor:['#20262a','#283036','#303a40','#3a454c'],rug:null,curtain:'#3a5a6a',wallStyle:'tile',floorStyle:'tile',ents:[{id:'door',type:'door',x:232},{id:'winR',type:'window',x:349},{id:'sideL',type:'side',side:-1,z:0.45},{id:'hole',type:'hole',u:0.45,z:0.42},{id:'vent',type:'vent',x:290},{id:'lift',type:'elevator',x:120}],decor:[['medcab',20],['clock',170],['poster',274],['vending',410]],props:[['sprinkler',0.2,0.06],['alarm',-0.86,0.5],['cover',-0.3,0.36],['sandbag',0.5,0.5],['ext',-0.85,0.34],['lamp',-0.1,0.5]]},
   },
   /* 蟲巢（BOSS）：本體不會動，躲在一群飛蟲後面。飛蟲會擋單發子彈（還會往你的準心聚過來），要用貫穿、散彈或爆炸才打得到本體。
      size 體型倍率｜z 牠待的位置｜keep＝維持幾隻飛蟲 [滿血時, 快死時]｜hatch 每幾秒補一隻｜dive＝每幾秒派一隻俯衝 [滿血時, 快死時]
@@ -338,6 +339,7 @@ HG_DATA.arena={
      roar 咆哮：露出核心、叫小怪，並且把燈震滅 dark 秒（守家：那個方向的燈被關掉，要自己再打開）
      limb＝腿／手累積多少傷害（血量比例）會瘸／廢｜move＝血量掉到這些比例時撞破牆換到隔壁的方向（守家；腿瘸了就換不了） */
   maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33]},
+  surgeonWave:{name:'BOSS · 怪醫',boss:true,events:[{t:1,at:'door',k:'surgeon',n:1,gap:1},{t:2,at:'door',k:'frozen',n:2,gap:1.5}]},   // 牠帶兩具冰櫃裡的屍體進來
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1}]},   // 只有牠自己：卵和飛蟲就是牠的小怪
   tankerWave:{name:'BOSS · 油罐',boss:true,events:[{t:1,at:'door',k:'tanker',n:1,gap:1},{t:10,at:'winR',k:'oilman',n:5,gap:13},{t:22,at:'vent',k:'crawler',n:4,gap:11}]},
   /* 列車長的關卡：車廂一節一節進站（車門同時打開倒出一批），列車長在最後一節 */

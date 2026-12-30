@@ -2000,8 +2000,10 @@ const ASPR = {};
       FACE[k] = FACE[like];
       SP[k] = Object.assign({}, SP[like]);
       PAL[k] = PAL[like].slice();
+      const tint = AR.monsters[k].art.tint || {}; // 借來的造型改幾個顏色
+      for (const i in tint) PAL[k][i] = PX.hexs(PAL[like].map((c, j) => (j === +i ? tint[i] : null)).map(c => c || '#000000'))[i];
       PX.SPEC0[k] = Object.assign({}, PX.SPEC0[like]);
-      PX.PAL0[k] = JSON.parse(JSON.stringify(PX.PAL0[like]));
+      PX.PAL0[k] = JSON.parse(JSON.stringify(PAL[k]));
     }
   }
   PX.buildMonsters = function (look) {

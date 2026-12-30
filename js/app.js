@@ -46,7 +46,9 @@ function hitBtn(mx, my, b) {
 /* 逐字換行（中文沒有空白可斷） */
 /* 共用的選擇框（小鎮的路上事件、守家的訪客）：M＝{ title, text, opts:[{label, sub, off, act}] }。
    modalDraw 畫在目前的畫面上；modalClick 回傳被點到的選項（off 的不算），由呼叫的人決定之後要做什麼。 */
-const modalRects = M => M.opts.map((o, i) => ({ x: 230, y: 252 + i * 62, w: 500, h: 54, o }));
+/* 對話框的上緣：選項多的時候往上移，整個框才放得進畫面 */
+const modalTop = M => clamp(Math.round((H - (112 + M.opts.length * 62)) / 2), 14, 150);
+const modalRects = M => M.opts.map((o, i) => ({ x: 230, y: modalTop(M) + 102 + i * 62, w: 500, h: 54, o }));
 function modalClick(M, mx, my) {
   const r = modalRects(M).find(r => inBox(mx, my, r));
   if (r && r.o.off) sfx.empty();
@@ -56,17 +58,18 @@ function modalDraw(M) {
   const m = G.mouse,
     h = 112 + M.opts.length * 62;
   rect(0, 0, W, H, 'rgba(0,0,8,0.78)');
-  rect(200, 150, 560, h, '#141a28');
+  const y0 = modalTop(M);
+  rect(200, y0, 560, h, '#141a28');
   ctx.strokeStyle = '#ffd24a';
   ctx.lineWidth = 2;
-  ctx.strokeRect(200, 150, 560, h);
+  ctx.strokeRect(200, y0, 560, h);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffd24a';
   ctx.font = 'bold 20px monospace';
-  ctx.fillText(M.title, 222, 184);
+  ctx.fillText(M.title, 222, y0 + 34);
   ctx.fillStyle = '#cde';
   ctx.font = '13px monospace';
-  wrapText(M.text, 222, 210, 516, 18);
+  wrapText(M.text, 222, y0 + 60, 516, 18);
   for (const r of modalRects(M)) {
     const hov = inBox(m.x, m.y, r) && !r.o.off;
     rect(r.x, r.y, r.w, r.h, hov ? '#222c44' : '#181e2c');
@@ -153,7 +156,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v101', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v102', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';

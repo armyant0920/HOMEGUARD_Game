@@ -32,6 +32,14 @@ function aUp(k, u) {
   const W = aWbase(k);
   return Object.assign({}, AR.mods.upgrades[u], u === 'sig' ? W.sig : null, (W.up || {})[u]);
 }
+/* 開局帶基礎槍（撤離路線、逃離小鎮）：手槍以外的備彈只有一部分 */
+function aStartGuns() {
+  const SG = AR.startGuns;
+  A.arsenal = SG.list.slice();
+  A.owned = SG.list.slice(0, AR.carryMax);
+  A.weapon = SG.list[0];
+  for (const k of SG.list) if (aWbase(k).reserve > 0) A.ws[k].reserve = Math.round(aWbase(k).reserve * SG.reserve);
+}
 /* 這種怪從哪種入口進來（資料的 via；沒寫＝門或窗隨機） */
 const aEntFor = k => {
   const v = AR.monsters[k].via;

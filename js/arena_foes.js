@@ -481,6 +481,7 @@ function aNecro(m, dt) {
       const near = A.corpses.slice().sort((x, y) => Math.abs(x.u - m.u) + x.z - (Math.abs(y.u - m.u) + y.z));
       let n = 0;
       for (const c of near.slice(0, N.raise)) if (aRevive(c, N.hpFrac, n++ ? '' : '屍體站起來了', m.id)) sfxAtA(m, 'alert');
+      if (m.M.empower) for (const o of A.mons) if (o.raisedBy === m.id && o.st !== 'dead') o.buffT = m.M.empower; // 怪醫：叫起來的會發狂一陣子
       if (!n) {
         // 沒有屍體可以叫（你把屍體燒掉了）：牠只能扯自己的肉下來做，叫得少、而且自己扣血
         for (let i = 0; i < N.summon.n; i++) aSpawn(N.summon.kind, 'door').raisedBy = m.id;

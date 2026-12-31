@@ -348,6 +348,59 @@ const SUITES = {
     report('custom: 行為可以組合（別的骨架也能吐、死了會爆炸）', r.mix);
     report('custom: 行為可以組合（別的骨架也能之字形撲擊）', r.zig);
     report('custom: 內建的怪沒有受影響', r.builtin);
+    // 組合：遊蕩者的外表 + 衝刺者的突襲 + 膨脹者的自爆；寫錯的欄位要被擋掉；部位破壞要有；紀錄會自動保存
+    const c = await p.evaluate(async () => {
+      const o = {},
+        R = AR.monsters.runner;
+      registerCustomMonsters({
+        t_combo: {
+          like: 'shambler',
+          name: '測試：組合',
+          move: 'zig',
+          zig: R.zig,
+          leapZ: R.leapZ,
+          leapWind: R.leapWind,
+          leapTime: R.leapTime,
+          ambush: R.ambush,
+          boom: AR.monsters.bloater.boom,
+        },
+        t_bad: { like: 'shambler', spd: [1, 2], hp: 'many', nope: 1, onload: 'x' },
+      });
+      PX.buildMonsters();
+      const B = AR.monsters.t_bad;
+      o.bad =
+        B.spd === AR.monsters.shambler.spd && B.hp === AR.monsters.shambler.hp && B.nope === undefined && B.onload === undefined;
+      META.heavy = true;
+      newGame('route');
+      aBegin(routeEnc({ type: 'defend', variant: null, loc: 'church', dark: false, done: false }, 3, null));
+      A.queue = [];
+      A.mons = [];
+      A.maxHearts = A.hearts = 50;
+      const m = aSpawn('t_combo', 'door'),
+        seen = new Set();
+      m.elite = null;
+      for (let i = 0; i < 30 * 25 && m.st !== 'dead'; i++) (arenaUpdate(1 / 30), seen.add(m.st));
+      o.leap = seen.has('leap');
+      const n = aSpawn('t_combo', 'door');
+      n.elite = null;
+      n.st = 'walk';
+      n.z = 0.4;
+      n.hp = n.maxHp = 400;
+      for (let i = 0; i < 80; i++) (aHit(n, 3, { w: 'pistol', zone: 'leg' }), aHit(n, 3, { w: 'pistol', zone: 'arm' }));
+      o.limbs = TL.log.events.filter(e => e.e === 'limb' && e.k === 't_combo').length === 2;
+      const f0 = A.fires.length;
+      aHit(n, 9999, { w: 'pistol' });
+      for (let i = 0; i < 40; i++) arenaUpdate(1 / 30);
+      o.boom = A.fires.length > f0;
+      TL.autosave();
+      await new Promise(z => setTimeout(z, 400));
+      o.saved = await new Promise(z => TL.count(z));
+      return o;
+    });
+    report('custom: 遊蕩者的外表可以配上突襲和自爆（三樣來自三隻不同的怪）', c.leap && c.boom, JSON.stringify(c));
+    report('custom: 自訂的怪有部位破壞（斷腿、廢手）', c.limbs);
+    report('custom: 寫錯或沒見過的欄位會被丟掉，不會讓怪壞掉', c.bad);
+    report('custom: 遊玩紀錄自動存進瀏覽器', c.saved >= 1, 'saved=' + c.saved);
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

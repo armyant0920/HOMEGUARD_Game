@@ -833,6 +833,7 @@ function houseUpdate(dt) {
     HS.rooms.every(r => r.i === HS.cur || !r.store.mons.some(m => m.st !== 'dead'))
   ) {
     TL.ev('enc', { night: HS.night, clear: 1, hp: A.hearts, ents: hEnts().map(e => (e.open ? 'X' : Math.round(e.hp))) });
+    TL.autosave();
     if (HS.night >= AR_H.nights.length) {
       A.phase = 'clear';
       A.endT = 0;

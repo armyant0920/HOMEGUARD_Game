@@ -46,6 +46,18 @@ function customMonsters() {
   } catch (e) {}
   return Object.assign({}, (HG_DATA.arena && HG_DATA.arena.custom) || {}, ls);
 }
+/* 自訂的怪能用哪些欄位：只收「內建的怪身上出現過」的欄位，而且型別要一樣（數字要是真的數字）。
+   沒見過的欄位、型別不對的值一律丟掉——寫錯的資料不會讓怪壞掉（例如速度填成陣列，牠會站著不動），
+   以後開放別人投稿時，這裡也是第一道檢查。 */
+function monFieldOk(AR0, f, v) {
+  const kind = x => (Array.isArray(x) ? 'array' : typeof x);
+  if (kind(v) === 'number' && !isFinite(v)) return false;
+  for (const k in AR0.monsters) {
+    const B = AR0.monsters[k];
+    if (!B.custom && B[f] !== undefined && kind(B[f]) === kind(v)) return true;
+  }
+  return false;
+}
 function registerCustomMonsters(list, root) {
   const AR0 = (root || HG_DATA).arena,
     out = [];
@@ -55,7 +67,8 @@ function registerCustomMonsters(list, root) {
     if (!B || !/^[a-z][a-z0-9_]*$/.test(id) || (AR0.monsters[id] && !AR0.monsters[id].custom)) continue; // 底要存在；不能蓋掉內建的怪
     const M = { name: C.name || id, custom: true, art: { like: (B.art && B.art.like) || C.like } };
     for (const f of MON_BASIC) M[f] = B[f];
-    for (const f in C) if (f !== 'like' && f !== 'spawn' && f !== 'name') M[f] = C[f];
+    for (const f in C)
+      if (f !== 'like' && f !== 'spawn' && f !== 'name' && (f === 'art' || monFieldOk(AR0, f, C[f]))) M[f] = C[f];
     AR0.monsters[id] = M;
     const W = (root || HG_DATA).route && (root || HG_DATA).route.waveGen;
     if (W && C.spawn) ((W.cost[id] = C.spawn.cost || 1.5), (W.from[id] = C.spawn.from || 1));

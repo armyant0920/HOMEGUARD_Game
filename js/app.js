@@ -143,9 +143,15 @@ function titleClick(mx, my) {
     window.open('editor.html', '_blank');
     return true;
   }
+  if (hitBtn(mx, my, TITLE_LOGS)) {
+    if (TL.saved) (TL.exportAll(), sfx.toggle());
+    else sfx.empty();
+    return true;
+  }
   return my >= 290 && my <= 464; // 選項列的空隙不算「開始」，避免誤觸
 }
 const TITLE_EDITOR = [W / 2 - 110, 430, 220, 30];
+const TITLE_LOGS = [W - 250, 12, 236, 24]; // 右上角：匯出自動存下來的遊玩紀錄
 const TITLE_RULES = [W / 2 - 230, 388, 460, 32]; // 群戰與撤離路線可以切換怪的類型
 function drawTitle() {
   rect(0, 0, W, H, '#05060a');
@@ -156,7 +162,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v112', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v113', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -188,6 +194,8 @@ function drawTitle() {
       META.heavy !== false,
     );
   btn(TITLE_EDITOR, '開啟編輯器', false);
+  if (TL.saved === undefined) ((TL.saved = 0), TL.count(() => {})); // 第一次畫標題時問一次存了幾局
+  btn(TITLE_LOGS, TL.saved ? '匯出遊玩紀錄（' + TL.saved + ' 局）' : '遊玩紀錄會自動保存', false);
   ctx.textAlign = 'center';
   ctx.fillStyle = Math.sin(Date.now() / 300) > 0 ? '#ffd24a' : '#996';
   ctx.font = 'bold 26px monospace';

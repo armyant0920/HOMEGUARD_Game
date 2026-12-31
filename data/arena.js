@@ -368,6 +368,8 @@ HG_DATA.arena={
       /* 每種怪打壞哪個部位會怎樣。leg：'crawl' 斷腿改用爬的、'limp' 瘸著走｜arm：手廢了（傷害減半，另外各有後果）｜head：頭部的能力廢掉。
          各怪的額外後果寫在程式裡：衝刺者斷腿不再飛撲｜吐酸者頭爛了吐不出酸｜掩體射手手廢了射不出骨刺、腿斷了躲不回掩體
          ｜巨怪腿瘸了不能衝鋒、手廢了丟不了石塊｜拆除者手廢了拆東西只剩一半力氣｜喚屍者手廢了施法變慢 */
+      /* base＝基礎模型的部位破壞（自訂的怪用這一套）：斷腿改用爬的、手廢了傷害減半；baseHead＝會吐或會叫的再加上「喉嚨爛了」 */
+      base:{leg:'crawl',legText:'腿斷了 — 只能用爬的',arm:1,armText:'手廢了 — 傷害減半'},baseHead:{head:1,headText:'喉嚨爛了 — 吐不出來'},
       kinds:{
         shambler:{leg:'crawl',legText:'腿斷了 — 牠只能用爬的',arm:1,armText:'手廢了 — 傷害減半'},
         runner  :{leg:'crawl',legText:'腿斷了 — 不會再飛撲',arm:1,armText:'手廢了 — 傷害減半'},

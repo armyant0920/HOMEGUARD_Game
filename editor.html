@@ -74,6 +74,7 @@
     <div class="row">動作 <select id="lookAnim"></select> 放大 <input type="range" id="lookZoom" min="1" max="5" step="1" value="3"> <button id="lookSave" class="go">存下來</button><button id="lookReset">這隻恢復預設</button></div>
     <div class="msg" id="lookMsg"></div>
     <h3>調色盤 <small>（1 描邊｜2–4 身體暗/中/亮｜5–7 特色部位｜8 口腔｜9 牙｜10–11 眼｜12 血｜13–15 背光側肢體）</small></h3><div id="lookPal" class="row"></div>
+    <div id="lookBehave"></div>
     <h3>身體比例</h3><div id="lookSpec"></div>
   </div>
   <div class="col right"><h3 id="lookName">怪物圖鑑</h3><div id="lookInfo" style="line-height:1.6;margin-bottom:12px"></div><h3>說明</h3><p class="dim">怪物造型是程式依「身體比例」和「調色盤」逐像素畫出來的。改數值會立刻重畫所有動作。存下來後，群戰、撤離路線、守家模式都會用新的造型。</p>
@@ -242,7 +243,17 @@ const LOOK_NOTES={
 function lookInfo(){const k=lookKind,M=HG_DATA.arena.monsters[k==='hive'?'core':k]||{},N=LOOK_NOTES[k]||['','',''];
   $('lookName').textContent='怪物圖鑑 · '+LOOK_KINDS.find(x=>x[0]===k)[1];
   $('lookInfo').innerHTML='<b style="color:#ffd24a">'+N[0]+'</b><br>'+(k==='hive'?'':'血 '+M.hp+'　速度 '+M.spd+'　傷害 '+M.dmg+' 心<br>')+'<span style="color:#cde">'+N[1]+'</span><br><span style="color:#9cff7a">對付：'+N[2]+'</span><br><small class="dim">數值在「數值」分頁的「群戰 · 怪物」可以改；一般難度另有倍率。</small>';}
-function lookRefresh(){lookInfo();
+/* 自訂的怪可以選的行為（基礎模型）：每一種的參數從那個行為的代表怪抄過來 */
+const MOVES={'':['走過來咬',null,[]],zig:['之字形跑、中距離撲過來','runner',['zig','leapZ','leapWind','leapTime','ambush']],spit:['停在遠處丟東西','spitter',['holdZ','spitEvery']],cover:['躲在掩體後探頭射擊','sniper',['holdZ','hide','peek']],charge:['走到中距離蓄力衝過來','brute',['chargeZ','chargeSpd']]};
+const EXTRAS={boom:['死掉會爆炸、留下酸液','bloater'],heavy:['會在遠處蓄力重擊（亮出要害，可以打斷）',null],hard:['硬皮（手槍打折、麥格農加成）',null]};
+function lookBehave(){const el=$('lookBehave'),M=HG_DATA.arena.monsters[lookKind];if(!M||!M.custom){el.innerHTML='';return;}
+  const L=monLoad(),C=L[lookKind]||{},DM=HG_DEFAULTS.arena.monsters;
+  el.innerHTML='<h3>行為 <small>（基礎模型：和長相無關，改完會重新載入）</small></h3><div class="row">怎麼靠近 <select id="bhMove">'+Object.keys(MOVES).map(k=>'<option value="'+k+'"'+((C.move||'')===k?' selected':'')+'>'+MOVES[k][0]+'</option>').join('')+'</select></div><div class="row">'+Object.keys(EXTRAS).map(k=>'<label><input type="checkbox" data-x="'+k+'"'+(C[k]?' checked':'')+'> '+EXTRAS[k][0]+'</label>').join('　')+'</div><small>部位破壞（斷腿改用爬的、手廢了傷害減半）自訂的怪都有。更特別的行為要請程式那邊加。</small>';
+  const save=()=>{const mv=$('bhMove').value;for(const k in MOVES)for(const f of MOVES[k][2])delete C[f];delete C.move;if(mv){C.move=mv;for(const f of MOVES[mv][2])if(DM[MOVES[mv][1]][f]!==undefined)C[f]=JSON.parse(JSON.stringify(DM[MOVES[mv][1]][f]));}
+    el.querySelectorAll('input[data-x]').forEach(i=>{const k=i.dataset.x;if(i.checked)C[k]=EXTRAS[k][1]?JSON.parse(JSON.stringify(DM[EXTRAS[k][1]][k])):true;else delete C[k];});
+    L[lookKind]=C;localStorage.setItem(MONSTERS_KEY,JSON.stringify(L));localStorage.setItem('homeguard:look',JSON.stringify(look));location.reload();};
+  $('bhMove').onchange=save;el.querySelectorAll('input[data-x]').forEach(i=>i.onchange=save);}
+function lookRefresh(){lookInfo();lookBehave();
   listOf($('lookList'),{'怪物':LOOK_KINDS.map(k=>({id:k[0],name:k[1],sub:k[0]}))},lookKind,id=>!!(look.pal[id]||look.spec[id]),id=>{lookKind=id;lookRefresh();});
   $('lookTitle').textContent=LOOK_KINDS.find(k=>k[0]===lookKind)[1]+(look.pal[lookKind]||look.spec[lookKind]?' ● 已修改':'');
   const S=ASPR[lookKind==='hive'?'tentacle':lookKind],sel=$('lookAnim'),was=sel.value;sel.innerHTML=Object.keys(S).map(a=>'<option>'+a+'</option>').join('');if(S[was])sel.value=was;

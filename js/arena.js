@@ -887,6 +887,7 @@ function aPlayerHurt(n, by) {
     A.phase = 'dead';
     A.endT = 0;
     TL.ev('end', { result: 'dead', wave: A.wave, score: A.score, cleared: A.cleared });
+    TL.autosave();
     sfx.lose();
     aHook('onEnd', false);
     saveMeta();
@@ -1020,7 +1021,9 @@ function aBoom(m) {
 /* 慢節奏規則下，一槍打在某個部位的效果：累積硬直值、打腳變慢、打手打斷 */
 function aLimbHit(m, dmg, o, LB, hx, hy) {
   const W = LB.poise[o.w] || {},
-    KD = (LB.kinds && LB.kinds[m.kind]) || {},
+    KD =
+      (LB.kinds && LB.kinds[m.kind]) ||
+      (m.M.custom ? Object.assign({}, LB.base, m.M.move === 'spit' || m.M.howl ? LB.baseHead : null) : {}), // 自訂的怪：用基礎模型的斷腿、廢手（會吐會叫的再加爛喉嚨）
     zone = o.zone || 'torso';
   let add = W.near != null ? lerp(W.far, W.near, o.near || 0) : W[zone] != null ? W[zone] : W.torso || 0;
   if (zone === 'leg') {
@@ -2886,7 +2889,8 @@ function aUpdClear(dt) {
         A.queue.push({ t: A.waveT + i * 0.7, at: 'door', k: Math.random() < 0.5 ? 'shambler' : 'runner' });
     }
   } else if (empty && A.phase === 'wave') {
-    TL.ev('enc', { wave: A.wave, clear: 1, dur: +A.waveT.toFixed(1), hp: A.hearts }); // dur＝這一波打了幾秒（不要叫 t：會蓋掉事件的時間）
+    TL.ev('enc', { wave: A.wave, clear: 1, dur: +A.waveT.toFixed(1), hp: A.hearts });
+    TL.autosave(); // 每打完一波就存一次：中途關掉分頁也留得住 // dur＝這一波打了幾秒（不要叫 t：會蓋掉事件的時間）
     if (!last) {
       if (A.hearts < A.maxHearts && A.enc.perksBetween) A.hearts = Math.min(A.maxHearts, A.hearts + AR.waveHeal);
       if (A.enc.perksBetween) aOfferPerks();
@@ -3061,6 +3065,7 @@ function aAfterClear() {
     A.endT = 0;
     A.score += A.hearts * 200;
     TL.ev('end', { result: 'win', score: A.score, mode: A.mode });
+    TL.autosave();
     aHook('onEnd', true);
     saveMeta();
     sfx.win();

@@ -11,8 +11,18 @@ function benchOpen() {
 const benchParts = () => AR.mods.parts;
 /* 這把槍的某一項再升一級要多少零件；已經滿級回傳 null */
 function benchCost(k, u) {
-  const lv = A.wup[k][u];
-  return lv >= aUp(k, u).max ? null : Math.round(AR.mods.cost[0] * Math.pow(AR.mods.cost[1], lv));
+  const lv = A.wup[k][u],
+    U = aUp(k, u);
+  return lv >= U.max ? null : U.cost ? U.cost[lv] : Math.round(AR.mods.cost[0] * Math.pow(AR.mods.cost[1], lv));
+}
+/* 這一項的下一級還差幾級「其他升級」才能買（有 need 的才有前置條件；0＝可以買） */
+function benchLack(k, u) {
+  const U = aUp(k, u),
+    need = U.need && U.need[A.wup[k][u]];
+  if (!need) return 0;
+  let have = 0;
+  for (const o in A.wup[k]) if (o !== u) have += A.wup[k][o];
+  return Math.max(0, need - have);
 }
 /* 背包裡裝得上目前這把槍的插件（附上它在背包裡的位置） */
 function benchRects() {
@@ -59,7 +69,7 @@ function benchClick(mx, my) {
   for (const r of R.ups)
     if (inBox(mx, my, r)) {
       const c = benchCost(BENCH.weapon, r.u);
-      if (c === null || A.scrap < c) return;
+      if (c === null || A.scrap < c || benchLack(BENCH.weapon, r.u)) return;
       A.scrap -= c;
       A.wup[BENCH.weapon][r.u]++;
       sfx.build();
@@ -246,7 +256,8 @@ function benchDraw() {
     const U = aUp(k, r.u), // 共用的設定加上這把槍自己的（特性的名稱與說明、彈匣一級加幾發）
       lv = A.wup[k][r.u],
       c = benchCost(k, r.u),
-      ok = c !== null && A.scrap >= c;
+      lack = benchLack(k, r.u),
+      ok = c !== null && A.scrap >= c && !lack;
     rect(r.x, r.y, r.w, r.h, ok ? '#1c2840' : '#12161f');
     ctx.strokeStyle = ok ? '#ffd24a' : '#334';
     ctx.strokeRect(r.x, r.y, r.w, r.h);
@@ -258,7 +269,9 @@ function benchDraw() {
     ctx.fillText(
       c === null
         ? '已滿'
-        : (U.text ? '' : U.add ? '+' + U.add + '發 ' : (U.step > 0 ? '+' : '') + Math.round(U.step * 100) + '% ') + c + '零件',
+        : lack
+          ? '還差 ' + lack + ' 級'
+          : (U.text ? '' : U.add ? '+' + U.add + '發 ' : (U.step > 0 ? '+' : '') + Math.round(U.step * 100) + '% ') + c + '零件',
       r.x + 6,
       r.y + 36,
     );
@@ -267,7 +280,15 @@ function benchDraw() {
       rect(250, 456, 452, 22, '#101522');
       ctx.fillStyle = '#8fb';
       ctx.font = '12px monospace';
-      ctx.fillText('特性「' + U.name + '」：每級 ' + U.text + (c === null ? '（已滿）' : ''), 256, 471);
+      ctx.fillText(
+        '特性「' +
+          U.name +
+          '」：每級 ' +
+          U.text +
+          (c === null ? '（已滿）' : lack ? ' · 這把槍的其他升級再買 ' + lack + ' 級才能升' : ' · ' + c + ' 零件'),
+        256,
+        471,
+      );
     }
   }
   {

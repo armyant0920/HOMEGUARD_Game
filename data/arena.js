@@ -6,27 +6,27 @@ HG_DATA.arena={
      knock 擊退（z 單位）｜stun 硬直秒數｜crit 爆頭倍率｜radius 範圍（畫面像素，散彈）｜near 貼臉加成：傷害與擊退從 [遠,近] 內插
      pierce 貫穿｜slow 每發緩速｜heat 連射擴散上限(px) */
   weapons:{
-    pistol :{name:'手槍',  dmg:2.3,rate:0.16, mag:12,reload:0.9, reserve:-1, knock:0.035,stun:0.14,crit:2.2,kick:0.5,hardMul:0.5,sig:{name:'穿甲',stat:'hardMul',step:0.1,text:'對硬目標 +10%'}},
+    pistol :{name:'手槍',  dmg:2.3,rate:0.16, mag:12,reload:0.9, reserve:-1, knock:0.035,stun:0.14,crit:2.2,kick:0.5,hardMul:0.5,sig:{name:'穿甲',stat:'hardMul',step:0.25,text:'對硬目標 +25%（兩級後不再打折）'}},
     shotgun:{name:'散彈槍',pellets:8,dmg:3,  rate:0.55, mag:6, reload:0.3, shell:true,reserve:18,knock:0.06,stun:0.5, crit:1.3,radius:56,near:[1,4.4],nearKnock:[1,4.6],nearZ:[0.32,0.78],rangeZ:[0.05,0.24],pelletMul:2,pelletPierce:2,pelletKeep:0.7,   // 每顆彈丸各自判定（圈內隨機的一點，沒打在身上就落空）｜nearZ＝近距離加成從哪個 z 開始、到哪個 z 加滿｜rangeZ＝射程：比 [0] 還遠完全打不到，到 [1] 才有全力｜pelletMul＝八顆全中是 dmg 的幾倍｜pelletPierce＝每顆彈丸打中一隻後還能再穿幾隻，力道剩 pelletKeep
-      kick:1.6,gib:true,sig:{name:'轟退',stat:'knock',step:0.012,text:'擊退 +20%'}},
-    smg    :{name:'衝鋒槍',dmg:2.1,rate:0.085,mag:36,reload:0.95, reserve:108,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28,sig:{name:'緩速',stat:'slow',step:0.06,text:'每發多緩 6%'}},
+      kick:1.6,gib:true,sig:{name:'轟退',stat:'knock',step:0.03,text:'擊退 +50%'}},
+    smg    :{name:'衝鋒槍',dmg:2.1,rate:0.085,mag:36,reload:0.95, reserve:108,knock:0.01,stun:0.05,crit:1.6,slow:0.22,heat:13,kick:0.28,sig:{name:'緩速',stat:'slow',step:0.15,text:'每發多緩 15%'}},
     magnum :{name:'麥格農',pierce:3,dmg:13,  rate:0.5,  mag:6, reload:1.5, reserve:18, heavyMul:1.8,   // heavyMul＝對巨怪、菁英、BOSS 與巢母部位的傷害倍率
-       knock:0.15,stun:0.4, crit:2.0,kick:1.25,sig:{name:'致命',stat:'crit',step:0.3,text:'爆頭倍率 +0.3'}},
+       knock:0.15,stun:0.4, crit:2.0,kick:1.25,sig:{name:'致命',stat:'crit',step:0.75,text:'爆頭倍率 +0.75'}},
     /* 釘槍：傷害低，但打中的怪被釘在原地 pin 秒（巨怪與 BOSS 只有三成）。extra＝不是一開始就有的槍，要買或撿 */
-    nailgun:{name:'釘槍',  dmg:2.2,rate:0.15, mag:24,reload:1.2, reserve:72, knock:0,stun:0.1,crit:1.5,kick:0.3,pin:2,extra:true,sig:{name:'釘牢',stat:'pin',step:0.3,text:'釘住 +0.3 秒'}},
+    nailgun:{name:'釘槍',  dmg:2.2,rate:0.15, mag:24,reload:1.2, reserve:72, knock:0,stun:0.1,crit:1.5,kick:0.3,pin:2,extra:true,sig:{name:'釘牢',stat:'pin',step:0.75,text:'釘住 +0.75 秒'}},
     /* 榴彈發射器（遠距離版的散彈槍）：瞄準地板上的落點，榴彈飛 fly 秒後爆炸。dmg＝爆炸傷害、boom＝範圍；far＝範圍倍率 [落在最近, 落在最遠]（越遠越大）
        拿著它的時候用汽油彈、手榴彈、冰霜彈，會改成從發射器打出去：範圍 ×itemBoost，而且不會因為落點遠而變小 */
     launcher:{name:'榴彈槍',special:'launcher',dmg:18,rate:0.9,mag:1,reload:1.5,reserve:8,knock:0,stun:0,crit:1,kick:1.7,fly:0.35,boom:{ru:0.26,rz:0.2},far:[0.85,1.5],itemBoost:1.5,extra:true,up:{mag:{add:1,max:2}},   // up＝這把槍自己的升級規則：彈匣一級多 1 發，最多 2 級
              
-              sig:{name:'爆裂',stat:'blast',step:0.08,text:'爆炸範圍 +8%'}},
+              sig:{name:'爆裂',stat:'blast',step:0.2,text:'爆炸範圍 +20%'}},
     /* 電弧槍：打中一隻，電流跳到旁邊 chain 隻（每跳一次傷害 ×fall；能跳的距離 chainR [橫向, 遠近]）。
        導電的目標（淋濕、結冰、被釘住或夾住、站在酸液或油裡）：多跳 wetChain 隻，而且這條電路上的怪都麻痺 shock 秒 */
     /* 電弧槍：每發的電量是 dmg。只電到一隻：牠全吃。旁邊（chainR 內）有別的怪：最多再跳 chain 隻，總電量變成 dmg×(1+share×多電到的隻數)，大家平分。
        不分部位（沒有爆頭、不會打斷手腳），也不受盔甲、盾、硬皮、指揮官的減傷。BOSS、油罐、觸手照牠們自己的規則算。淋濕／結冰／被釘住的怪：多跳 wetChain 隻並麻痺 shock 秒 */
     arc:{name:'電弧槍',special:'arc',dmg:2.6,rate:0.12,mag:40,reload:1.5,reserve:160,knock:0,stun:0.05,crit:1,kick:0.12,chain:3,chainR:[0.6,0.4],share:0.35,wetChain:3,shock:0.6,extra:true,
-         sig:{name:'導電',stat:'chain',step:0.5,text:'每兩級多跳 1 隻'}},
+         sig:{name:'導電',stat:'chain',step:1,text:'多跳 1 隻'}},
   },
-  /* 每把槍自己的「特性」升級（sig）：name 名稱｜stat 加強哪一個數值｜step 每級加多少｜text 畫面上的說明。等級上限在 mods.upgrades.sig。
+  /* 每把槍自己的「特性」升級（sig）：name 名稱｜stat 加強哪一個數值｜step 每級加多少｜text 畫面上的說明。等級上限、價錢和前置條件在 mods.upgrades.sig（只有兩級：每一級都是一大步）。
      hardMul＝這把槍打硬目標（巨怪、菁英、BOSS）的傷害倍率（手槍 0.5，可以用特性升級補回來）
      pinVuln＝被釘住或被捕獸夾夾住的怪，受到「釘槍以外」的傷害倍率 */
   depthCap:8,   // 全遊戲的難度天花板：撤離路線與小鎮的關底都是這個難度，其他關卡往回推
@@ -407,7 +407,8 @@ HG_DATA.arena={
   mods:{
     slots:{barrel:'槍管',mag:'彈匣',mech:'機構'},
     /* 每把槍各自花零件升級（在改裝畫面）。step＝每級的變化（reload 是負的＝變快）｜max 最高幾級｜cost＝[第一級的價錢, 每級乘多少]，每把槍每一項分開算 */
-    upgrades:{dmg:{name:'傷害',step:0.15,max:5},mag:{name:'彈匣',step:0.25,max:4},reload:{name:'裝填',step:-0.12,max:4},carry:{name:'攜彈',step:0.35,max:4},sig:{name:'特性',step:0,max:5}},   // carry＝這把槍最多能帶幾發備彈
+    upgrades:{dmg:{name:'傷害',step:0.15,max:5},mag:{name:'彈匣',step:0.25,max:4},reload:{name:'裝填',step:-0.12,max:4},carry:{name:'攜彈',step:0.35,max:4},sig:{name:'特性',step:0,max:2,cost:[18,32],need:[2,5]}},   // 特性只有兩級、很貴，而且這把槍的其他升級要先買到 need 級（合計）才能買
+    //   // carry＝這把槍最多能帶幾發備彈
     cost:[5,1.6],
     drop:0.25,price:10,sell:4,
     /* 買子彈：[一次買幾發, 幾個零件]。手槍不用買 */

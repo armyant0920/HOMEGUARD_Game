@@ -182,7 +182,7 @@ function buyUps(keep) {
     for (const k of A.owned)
       for (const u in AR.mods.upgrades) {
         const c = benchCost(k, u);
-        if (c !== null && (!best || c < best.c)) best = { k, u, c };
+        if (c !== null && !benchLack(k, u) && !(u === 'sig' && !aWbase(k).sig) && (!best || c < best.c)) best = { k, u, c };
       }
     if (!best || A.scrap - best.c < keep) return;
     A.scrap -= best.c;

@@ -16,7 +16,7 @@
    白天的行動點＝day.apBase＋還活著的倖存者人數
    turretHp：非 0＝砲塔是好的（壞了白天花 day.turretFix 零件修，或讓電工修）。砲塔是房間裡的實體（AR.props.turret），會被怪打壞
    devices：要電的設備，夜裡可以個別開關。drain＝開著時每秒耗電
-     sensor 動態感應器（Z）：開著才看得到沒面對的方向——小地圖上各入口的耐久、門外有幾隻和最難纏的是哪一種、屋內有幾隻，以及背後的怪有多近；關掉就只知道那個方向存在
+     （感應器已經拿掉：要知道沒面對的方向的狀況，今晚要帶小孩——他會盯著別的方向並喊出來）
      fence 通電鐵網（J）：通了電的入口，打它的怪每秒受 dps 傷害、打入口的力道 ×breakMul（每個方向各自開關；drain 是每一張、開著才算）
    back：沒看著的方向。怪走到身邊後依序打：那個方向的砲塔 → 倖存者 → 你。slow＝怪走到你身邊要幾倍時間（越小越快）｜firstHit＝走到之後多久打第一下｜hitEvery＝之後每幾秒打一下
    day：白天行動點與各項價格（零件）。升級類的價格逐級倍增；perkGrow＝工坊的強化每買一個，之後的價格乘上這個倍率 */
@@ -66,14 +66,14 @@ hiveX:{hp:650,easyHp:0.6,
             kid.fitsLocker 躲得進躲藏櫃、lightR 手電筒照亮的半徑
      tall＝身高（畫血量與圖示的位置用）。外觀在 js/sprites_arena.js 的 SURVIVOR_LOOKS */
   survivors:{team:['fixer','electric','kid'],travel:1.6,speed:[0.55,0.28],home:[0.7,0.72],coverDmg:6,hunters:{crawler:0.6,runner:0.5,shambler:0.25,climber:0.4},
-    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:14,bags:1,bagTime:8},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,ammoEvery:12,lightR:46}},
+    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:14,bags:1,bagTime:8},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,ammoEvery:12,lightR:46,watch:true}},
   },
   /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */
   /* 工事可以擺在地上任何位置（白天「到房間裡佈置工事」）。max＝每個方向各種最多幾個｜gap＝兩個工事之間至少隔多遠 [橫向, 遠近]
      area＝可以擺的範圍 [u 最小, u 最大, z 最小, z 最大]｜sandbagLanes / sandbagZ＝維修工自己堆沙包時用的預設位置｜turretAt＝砲塔的預設位置 */
-  forts:{max:{sandbag:5,barrel:4,locker:1,gastank:1},gap:[0.2,0.07],area:[-0.85,0.85,0.2,0.8],sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
+  forts:{max:{sandbag:5,barrel:4,gastank:1},gap:[0.2,0.07],area:[-0.85,0.85,0.2,0.8],sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
   turretHp:4,
-  devices:{sensor:{name:'感應器',key:'g',drain:0.25,tip:'看得到沒面對的方向的狀況'},fence:{name:'鐵網',key:'j',drain:0.2,dps:2.2,breakMul:0.5,tip:'打這些入口的怪被電、破門慢一半'}},
+  devices:{fence:{name:'鐵網',key:'j',drain:0.2,dps:2.2,breakMul:0.5,tip:'打這些入口的怪被電、破門慢一半'}},
   ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:0,brace:[3,0.4],doorMul:2,doorPrefer:{brute:4,bloater:3,shambler:1.5,runner:0.4,climber:0.2},   // doorMul＝對外的門耐久是窗的幾倍；doorPrefer＝各怪種選門的偏好倍率
     nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5,tentacle:1},bored:9},
   /* special＝這一夜會混進來的特色怪（data/arena.js）、tier＝牠們的行為等級｜necro＝夜晚進行到這個比例時，喚屍者從你面對的方向進來 */

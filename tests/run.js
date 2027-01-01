@@ -565,6 +565,52 @@ const SUITES = {
       JSON.stringify(gt),
     );
     report('custom: 煤氣爆炸時你在場掉兩心，但最少留半顆心', gt.hearts === 4 && gt.low === 0.5, JSON.stringify(gt));
+    // 搜索的寶箱不會被貨架擋住；守家：帶小孩才看得到別的方向；砲塔買了可以自己擺
+    const ms = await p.evaluate(() => {
+      const o = { hidden: 0 };
+      META.heavy = true;
+      for (const loc of Object.keys(AR.stages).filter(k => !AR.stages[k].reserved))
+        for (let i = 0; i < 6; i++) {
+          newGame('route');
+          aBegin(routeEnc({ type: 'search', variant: null, loc, dark: false, done: false }, 2, null));
+          for (const c of A.props.filter(p => p.kind === 'crate'))
+            if (
+              A.props.some(
+                p => p !== c && (p.P.cover || p.P.block) && p.z > c.z - 0.03 && Math.abs(p.u - c.u) < (p.P.hw + c.P.hw) / 170,
+              )
+            )
+              o.hidden++;
+        }
+      newGame('house');
+      const kid = HS.team.findIndex(c => c.kind === 'kid');
+      HS.comp = kid;
+      o.kidSees = hSense();
+      HS.comp = HS.team.findIndex(c => c.kind === 'fixer');
+      o.fixerSees = hSense();
+      o.noSensor = !AR_H.devices.sensor;
+      A.scrap = 99;
+      HS.ap = 2;
+      hPlaceOpen(0);
+      const it = hPlaceItems().find(x => x.k === 'turret');
+      hPlaceClick(it.x + 5, it.y + 5);
+      o.hold = HPL.hold && HPL.hold.k;
+      o.items = hPlaceItems()
+        .map(x => x.k)
+        .join();
+      const q = aProj(0.3, 0.45);
+      hPlaceClick(q.x * 2, q.y * 2);
+      o.turAt = HS.rooms[0].turAt && HS.rooms[0].turAt.map(v => +v.toFixed(1)).join();
+      state = 'hday';
+      A.phase = HPL.phase;
+      return o;
+    });
+    report('custom: 搜索的寶箱不會躲在貨架或掩體後面', ms.hidden === 0, 'hidden=' + ms.hidden);
+    report('custom: 守家沒有感應器了，帶小孩才看得到別的方向', ms.noSensor && ms.kidSees && !ms.fixerSees, JSON.stringify(ms));
+    report(
+      'custom: 砲塔買了之後拿在手上，自己決定擺哪；躲藏櫃不賣了',
+      ms.hold === 'turret' && ms.turAt === '0.3,0.5' && ms.items.indexOf('locker') < 0,
+      JSON.stringify(ms),
+    );
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

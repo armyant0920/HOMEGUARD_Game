@@ -372,8 +372,6 @@ function runHouse(noise, react, easy) {
           const r = HS.rooms.find(r => !hFortN(r, 'sandbag')); // 每個方向至少一格沙包
           A.scrap -= D.sandbag;
           r.forts.push({ k: 'sandbag', u: 0, z: 0.5 });
-          if (!hFortN(r, 'locker') && A.scrap >= D.locker)
-            ((A.scrap -= D.locker), r.forts.push({ k: 'locker', u: 0.8, z: 0.66 }));
         } else if (weak) {
           HS.ap--;
           A.scrap -= D.upgrade[weak.lvl];

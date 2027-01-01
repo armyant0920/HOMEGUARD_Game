@@ -51,6 +51,16 @@ function aHvSpots(m) {
 }
 /* 準心是不是指著某隻怪亮出來的要害 */
 const aHvAimed = (m, px, py) => !!m.hv && aHvSpots(m).some(c => Math.hypot(px - c.x, py - c.y) <= Math.max(9, c.r));
+/* 找一個沒被擋住的位置：同一排或更靠近你的高大物件（貨架、長椅、掩體、沙包）會把後面的東西整個遮住——
+   先往旁邊挪；整排都被擋住就往前拉到那些東西的前面。回傳 [u, z] */
+function aClearAt(u, z, hw) {
+  const hid = (x, zz) =>
+    A.props.some(p => !p.dead && (p.P.cover || p.P.block) && p.z > zz - 0.03 && Math.abs(p.u - x) < (p.P.hw + hw) / 170 + 0.03);
+  for (const zz of [z, 0.52, 0.64])
+    for (const d of [0, 0.16, -0.16, 0.3, -0.3, 0.44, -0.44, 0.58, -0.58])
+      if (zz >= z && Math.abs(u + d) <= 0.85 && !hid(u + d, zz)) return [u + d, zz];
+  return [u, z];
+}
 /* 開局帶基礎槍（撤離路線、逃離小鎮）：手槍以外的備彈只有一部分 */
 function aStartGuns() {
   const SG = AR.startGuns;
@@ -388,7 +398,7 @@ function aBegin(enc) {
       [0.1, 0.3],
       [0.66, 0.62],
     ])
-      A.props.push(aMkProp('crate', u + rand(-0.06, 0.06), z));
+      A.props.push(aMkProp('crate', ...aClearAt(u + rand(-0.06, 0.06), z, AR.props.crate.hw)));
   } else if (enc.type === 'guard') {
     const g = aMkProp('gen', 0.02, 0.5);
     A.props.push(g);

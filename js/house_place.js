@@ -27,7 +27,6 @@ function hPlaceItems() {
   const out = [
     it('sandbag', D.sandbag, hFortN(r, 'sandbag'), F.max.sandbag, '擋住怪的路，怪要拆或繞；也擋得住觸手'),
     it('barrel', D.barrels, hFortN(r, 'barrel'), F.max.barrel, '打爆會炸一片並留火；只用一晚'),
-    it('locker', D.locker, hFortN(r, 'locker'), F.max.locker, '同伴可以躲進去'),
     it('gastank', D.gastank, hFortN(r, 'gastank'), F.max.gastank, '打破後 3 秒整間爆炸：小怪全滅、大怪重傷；你要先轉到別的方向'),
   ];
   const c = D.turret[r.turret];
@@ -41,10 +40,10 @@ function hPlaceItems() {
           cost: c,
           ap: 1,
           on: c !== undefined && sc >= c && HS.ap > 0,
-          tip: '自動開火（要亮燈）。買了之後點它可以換位置；買和升級各要 1 行動',
+          tip: '自動開火（要亮燈）。買了之後點地上決定位置，之後點它可以再搬；買和升級各要 1 行動',
         },
   );
-  return out.map((x, i) => Object.assign(x, { x: 340 + i * 82, y: 482, w: 79, h: 46 }));
+  return out.map((x, i) => Object.assign(x, { x: 348 + i * 92, y: 482, w: 88, h: 46 }));
 }
 /* 已經擺好的東西在畫面上的位置（用來點選） */
 function hPlacePlaced() {
@@ -115,6 +114,7 @@ function hPlaceClick(mx, my) {
           A.scrap -= it.cost;
           if (it.act === 'fix') r.turHp = AR_H.turretHp;
           else ((HS.ap -= 1), r.turret++, (r.turHp = AR_H.turretHp));
+          if (it.act === 'up' && r.turret === 1) HPL.hold = { k: 'turret', from: 'turret' }; // 剛買的：直接拿在手上，點地上決定擺哪
           TL.ev('day', { a: r.name.split(' · ')[1] + '：' + it.label, ap: HS.ap, scrap: Math.floor(A.scrap), view: 1 });
           sfx.build();
           hPlaceOpen(HPL.room);
@@ -305,7 +305,7 @@ function hPlaceDraw() {
     ctx.fillText(it.label || HPL_NAME[it.k] + ' ' + it.n + '/' + it.max, it.x + 5, it.y + 18);
     ctx.fillStyle = it.on ? '#ffd24a' : '#667';
     ctx.font = '11px monospace';
-    ctx.fillText(it.cost === undefined ? '' : it.cost + (it.ap ? '零件 1行動' : ' 零件'), it.x + 5, it.y + 36);
+    ctx.fillText(it.cost === undefined ? '' : it.cost + ' 零件' + (it.ap ? ' · 1 行動' : ''), it.x + 5, it.y + 36);
   }
   if (H0) btn(HPL_DROP, H0.from && H0.from !== 'turret' ? '拆掉' : '放下', true);
   if (tip) {

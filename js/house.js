@@ -125,7 +125,7 @@ registerMode({
   lines: [
     '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
     '每晚帶一個同伴（白天選：維修工、電工或小孩）。他跟著你轉身；按 H 叫他留在原地做事。躲好了才能發揮專長。',
-    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈 · G 感應器 · J 這個方向的鐵網 · H 同伴跟著／留守',
+    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈 · J 這個方向的鐵網 · H 同伴跟著／留守',
   ],
   start: () => houseStart(),
   best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
@@ -191,7 +191,7 @@ function houseStart() {
     bossDone: false,
     switchT: 0,
     dayPerks: [],
-    dev: { sensor: true, fence: true }, // 設備的開關
+    dev: { fence: true }, // 設備的開關
     team: AR_H.survivors.team.map(k => hSvNew(k, 1)), // 隊上的倖存者；每晚帶一個上場
     comp: 0, // 今晚帶誰（team 的索引）
     perksBought: 0,
@@ -220,6 +220,8 @@ const hLit = r => hLamps(r) > 0;
 const hLitAll = r => hLamps(r) === 3;
 const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && hPow(r); // 砲塔會不會動（要它上面那盞左燈亮著）
 const hDev = k => HS.dev[k] && hGrid(); // 設備有沒有在運作
+/* 看不看得到沒面對的方向（小地圖的細節、畫面邊緣「幾隻、多近」的警示）：今晚帶的是會盯梢的同伴（小孩）而且他還活著 */
+const hSense = () => !hComp().dead && !!hComp().K.watch;
 /* 通電鐵網：每個方向各自開關（和燈一樣）。這個方向裝了幾張、現在有沒有通電 */
 const hFenceN = r => r.ents.filter(e => e.elec).length;
 const hFenceOn = r => r.fence !== false && hFenceN(r) > 0 && hPow(r);
@@ -724,7 +726,6 @@ function houseUpdate(dt) {
     }
   drain += dLamp + dTur;
   HS.drainParts = [dLamp, dTur]; // 電工在的方向不吃全屋的電
-  if (hDev('sensor')) drain += DV.sensor.drain;
   hSvTravel(dt);
   for (const r of HS.rooms) hSvUpdate(r, dt, r.i === HS.cur);
   if (HS.outT > 0) {
@@ -1098,12 +1099,12 @@ function houseBackWarn() {
     if (r.i === HS.cur) continue;
     const n = r.store.mons.filter(m => m.st !== 'dead' && !m.M.part).length;
     if (!n) continue;
-    if (!hDev('sensor')) {
-      // 感應器沒開：只知道那邊有動靜，不知道多近
+    if (!hSense()) {
+      // 沒帶小孩：只知道那邊有動靜，不知道多近、幾隻
       ctx.fillStyle = '#667';
       ctx.font = 'bold 14px monospace';
       ctx.textAlign = r.i < HS.cur ? 'left' : 'right';
-      if (Math.sin(A.t * 3 + r.i) > 0.2) ctx.fillText('？ 感應器沒開', r.i < HS.cur ? 10 : W - 10, 372);
+      if (Math.sin(A.t * 3 + r.i) > 0.2) ctx.fillText('？ 有動靜', r.i < HS.cur ? 10 : W - 10, 372);
       continue;
     }
     const left = r.i < HS.cur,
@@ -1256,7 +1257,7 @@ function houseHUD() {
     const x = W - 250 + r.i * 82,
       y = 484,
       cur = r.i === HS.cur,
-      see = cur || hDev('sensor'), // 沒看著的方向要開感應器才看得到狀況
+      see = cur || hSense(), // 沒看著的方向：今晚帶小孩才看得到狀況
       ins = !see ? 0 : cur ? aFoes().length : r.store.mons.filter(m => m.st !== 'dead').length;
     ctx.fillStyle = hLit(r) ? '#182238' : '#07090e';
     ctx.fillRect(x, y, 78, 48);
@@ -1296,7 +1297,7 @@ function houseHUD() {
     ctx.fillText(r.sv.dead ? '' : r.sv.K.name[0] + '♥'.repeat(r.sv.hp), x + 4, y + 44);
     if (!see) {
       ctx.fillStyle = '#556';
-      ctx.fillText('？沒有感應', x + 4, y + 29);
+      ctx.fillText('？看不到', x + 4, y + 29);
     }
     (see ? r.ents : []).forEach((E, j) => {
       const ex = x + 5 + j * 24,
@@ -1600,14 +1601,14 @@ function houseDayButtons() {
   );
   add(712, 432, 224, '改裝槍枝', '升級每把槍 · 插件 ' + A.partsBag.length + ' 個', true, () => benchOpen());
   // 今晚帶誰
-  const SKILL = { fixer: '修入口與沙包', electric: '他在的方向自己供電', kid: '在身邊幫你裝彈' };
+  const SKILL = { fixer: '修入口與沙包', electric: '他在的方向自己供電', kid: '盯著別的方向、幫你裝彈' };
   HS.team.forEach((c, i) => {
     add(
       712 + i * 76,
       384,
       72,
       (HS.comp === i ? '✓' : '') + c.K.name,
-      c.dead ? '已遇害' : HS.comp === i ? '今晚帶他' : { fixer: '修入口', electric: '供電', kid: '遞子彈' }[c.kind],
+      c.dead ? '已遇害' : HS.comp === i ? '今晚帶他' : { fixer: '修入口', electric: '供電', kid: '盯梢' }[c.kind],
       !c.dead && HS.comp !== i,
       () => {
         HS.comp = i;

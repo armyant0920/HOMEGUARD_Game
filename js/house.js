@@ -125,7 +125,7 @@ registerMode({
   lines: [
     '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
     '每晚帶一個同伴（白天選：維修工、電工或小孩）。他跟著你轉身；按 H 叫他留在原地做事。躲好了才能發揮專長。',
-    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈 · G 感應器 · J 鐵網 · H 同伴跟著／留守',
+    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈 · G 感應器 · J 這個方向的鐵網 · H 同伴跟著／留守',
   ],
   start: () => houseStart(),
   best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
@@ -220,6 +220,9 @@ const hLit = r => hLamps(r) > 0;
 const hLitAll = r => hLamps(r) === 3;
 const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && hPow(r); // 砲塔會不會動（要它上面那盞左燈亮著）
 const hDev = k => HS.dev[k] && hGrid(); // 設備有沒有在運作
+/* 通電鐵網：每個方向各自開關（和燈一樣）。這個方向裝了幾張、現在有沒有通電 */
+const hFenceN = r => r.ents.filter(e => e.elec).length;
+const hFenceOn = r => r.fence !== false && hFenceN(r) > 0 && hPow(r);
 const hAlive = () => HS.team.filter(c => !c.dead).length;
 /* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
 function hMkStore(room, preview) {
@@ -567,7 +570,7 @@ function houseUpdate(dt) {
         continue;
       }
     }
-    const fenced = E.elec && HS.dev.fence && hPow(HS.rooms[E.room]);
+    const fenced = E.elec && hFenceOn(HS.rooms[E.room]);
     if (fenced) o.hp -= AR_H.devices.fence.dps * dt;
     if (o.hp <= 0) {
       const M = AR.monsters[o.kind];
@@ -685,11 +688,11 @@ function houseUpdate(dt) {
     if (!hSelfPowered(r)) {
       dLamp += (PW.light * hLamps(r)) / 3;
       dTur += hTurOn(r) ? PW.turret[r.turret] : 0;
+      if (hFenceOn(r)) drain += DV.fence.drain * hFenceN(r); // 鐵網：開著的方向，每張各算一份
     }
   drain += dLamp + dTur;
   HS.drainParts = [dLamp, dTur]; // 電工在的方向不吃全屋的電
   if (hDev('sensor')) drain += DV.sensor.drain;
-  if (hDev('fence')) drain += DV.fence.drain * hEnts().filter(e => e.elec).length;
   hSvTravel(dt);
   for (const r of HS.rooms) hSvUpdate(r, dt, r.i === HS.cur);
   if (HS.outT > 0) {
@@ -864,6 +867,10 @@ function houseDown(button, mx, my) {
   if (button === 0 && my >= 484 && mx >= W - 250) {
     const i = Math.floor((mx - (W - 250)) / 82);
     if (i >= 0 && i < HS.rooms.length) {
+      if (mx - (W - 250) - i * 82 >= 50 && my >= 484 + 32 && hFenceN(HS.rooms[i])) {
+        hToggleFence(HS.rooms[i]); // 右下角的「網」：開關那個方向的鐵網
+        return true;
+      }
       if (mx - (W - 250) - i * 82 >= 50 && my < 484 + 20) {
         hToggleLight(HS.rooms[i]); // 點小地圖右上角的燈號：開關那個方向的燈，不用轉過去
         return true;
@@ -891,8 +898,27 @@ function hToggleLight(r) {
   TL.ev('light', { room: r.i, on });
 }
 /* 設備開關、同伴指令：快捷鍵和面板上的按鈕共用 */
-const hHasDev = dk => dk !== 'fence' || hEnts().some(e => e.elec);
+const hHasDev = dk => dk !== 'fence' || hFenceN(HS.rooms[HS.cur]) > 0; // 鐵網的按鈕：這個方向有裝才出現
+/* 開關一個方向的通電鐵網 */
+function hToggleFence(r) {
+  if (!hFenceN(r)) return;
+  if (!hPow(r)) {
+    sfx.empty();
+    A.banner = HS.outT > 0 ? '停電中' : '沒電了';
+    A.bannerT = 1;
+    return;
+  }
+  r.fence = r.fence === false;
+  sfx.toggle();
+  A.banner = r.name.split(' · ')[1] + '的鐵網：' + (r.fence ? '開' : '關');
+  A.bannerSub = r.fence
+    ? AR_H.devices.fence.tip + '（' + hFenceN(r) + ' 張，每秒耗電 ' + +(AR_H.devices.fence.drain * hFenceN(r)).toFixed(2) + '）'
+    : '省電';
+  A.bannerT = 1.8;
+  TL.ev('device', { k: 'fence', room: r.i, on: r.fence });
+}
 function hToggleDev(dk) {
+  if (dk === 'fence') return hToggleFence(HS.rooms[HS.cur]);
   if (!hHasDev(dk)) return;
   HS.dev[dk] = !HS.dev[dk];
   sfx.toggle();
@@ -915,7 +941,12 @@ function housePanelChips() {
   for (const dk in AR_H.devices) {
     if (!hHasDev(dk)) continue;
     const D = AR_H.devices[dk];
-    out.push({ key: D.key.toUpperCase(), label: D.name.slice(0, 2), on: hDev(dk), act: () => hToggleDev(dk) });
+    out.push({
+      key: D.key.toUpperCase(),
+      label: D.name.slice(0, 2),
+      on: dk === 'fence' ? hFenceOn(HS.rooms[HS.cur]) : hDev(dk),
+      act: () => hToggleDev(dk),
+    });
   }
   const c = hComp();
   if (!c.dead)
@@ -994,7 +1025,7 @@ function houseDrawEnts() {
     }
     if (E.elec && !E.open) {
       // 通電鐵網：通著電時有跳動的電弧
-      const on = hDev('fence');
+      const on = hFenceOn(HS.rooms[HS.cur]);
       ar(ax, R.x - 3, R.y - 2, 2, R.h + 4, on ? '#ffe060' : '#5a5030');
       ar(ax, R.x + R.w + 1, R.y - 2, 2, R.h + 4, on ? '#ffe060' : '#5a5030');
       if (on)
@@ -1223,6 +1254,17 @@ function houseHUD() {
       ctx.fillStyle = on ? '#ffe060' : '#667';
       ctx.fillText(on ? '燈開' : '燈關', x + 53, y + 14);
     }
+    if (hFenceN(r)) {
+      // 右下角：這個方向的鐵網（可以點），數字是裝了幾張
+      const on = hFenceOn(r);
+      ctx.fillStyle = on ? '#10303a' : '#12151c';
+      ctx.fillRect(x + 52, y + 32, 24, 14);
+      ctx.strokeStyle = on ? '#7fe0ff' : '#556';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 52.5, y + 32.5, 24, 14);
+      ctx.fillStyle = on ? '#7fe0ff' : '#667';
+      ctx.fillText('網' + hFenceN(r), x + 55, y + 43);
+    }
     if (r.turret) {
       ctx.fillStyle = r.turHp > 0 ? '#7fe0c0' : '#ff5040';
       ctx.fillText(r.turHp > 0 ? '砲' + r.turret : '砲壞', x + 28, y + 13);
@@ -1258,7 +1300,7 @@ function houseHUD() {
     if (ins) {
       ctx.fillStyle = '#ff3030';
       ctx.textAlign = 'right';
-      ctx.fillText('●' + ins, x + 74, y + 41);
+      ctx.fillText('●' + ins, x + (hFenceN(r) ? 50 : 74), y + 41);
     }
   }
   if (HS.night === 1) {
@@ -1399,12 +1441,12 @@ function hEntActions(E) {
     },
     {
       label: E.elec ? '已通電' : '裝通電鐵網',
-      sub: E.elec ? '夜裡按 J 開關（開著才耗電）' : D.fence + ' 零件 · 打它的怪被電、破門變慢',
+      sub: E.elec ? '夜裡按 J 開關這個方向的鐵網' : D.fence + ' 零件 · 打它的怪被電、破門變慢',
       on: !E.elec && sc >= D.fence,
       act: () => {
         A.scrap -= D.fence;
         E.elec = true;
-        hLog(where + '裝了通電鐵網（夜裡開著才耗電，按 J 開關）。');
+        hLog(where + '裝了通電鐵網（每個方向各自開關，按 J；開著時每張都耗電）。');
       },
     },
   ];

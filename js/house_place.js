@@ -3,6 +3,9 @@
    操作：點下面的東西拿起一個新的 → 點地上放下；點已經擺好的東西可以拿起來換位置；拿著的時候可以按「拆掉」。
    工事存在 room.forts（[{k,u,z}]），砲塔的位置在 room.turAt。規則（上限、間距、範圍）在 data/house.js 的 forts。 */
 const HPL = { room: 1, phase: '', hold: null, ent: null }; // ent＝選了哪個入口（加固、通電鐵網）｜hold＝手上拿著的 { k, from: 原本那個工事｜'turret'｜null（新買的） }
+/* 手上拿的是不是「自己買的工事」（可以拆掉退錢）；砲塔和帶回家的機關只能搬 */
+const hplFort = f => !!f && f !== 'turret' && f.dev === undefined;
+const hplName = k => HPL_NAME[k] || (AR.props[k].dev && AR.props[k].dev.name) || k;
 const HPL_NAME = { sandbag: '沙包', barrel: '油桶', locker: '躲藏櫃', turret: '砲塔', gastank: '煤氣罐' };
 /* 打開（或重新整理）這個方向的預覽：照現在的佈置擺出一間房 */
 function hPlaceOpen(i) {
@@ -53,6 +56,7 @@ function hPlacePlaced() {
     const t = r.turAt || AR_H.forts.turretAt;
     list.push({ ref: 'turret', k: 'turret', u: t[0], z: t[1] });
   }
+  (r.devs || []).forEach((k, i) => list.push({ ref: { dev: i }, k, u: hDevAt(r, i)[0], z: hDevAt(r, i)[1] })); // 帶回家的機關也可以搬
   return list.map(o => {
     const p = aProj(o.u, o.z);
     return Object.assign(o, { x: p.x * 2 - 28, y: p.y * 2 - 46, w: 56, h: 52 });
@@ -87,7 +91,7 @@ function hPlaceClick(mx, my) {
     }
   if (H0 && hitBtn(mx, my, HPL_DROP)) {
     // 拿著的東西：新買的＝不買了；原本擺著的＝拆掉（沙包、櫃子退一半零件，油桶全退）
-    if (H0.from && H0.from !== 'turret') {
+    if (hplFort(H0.from)) {
       r.forts = r.forts.filter(f => f !== H0.from);
       A.scrap += H0.k === 'barrel' ? D.barrels : Math.floor(D[H0.k] / 2);
     }
@@ -133,12 +137,13 @@ function hPlaceClick(mx, my) {
   if (H0) {
     if (!hFortOk(r, u, z, H0.from)) return sfx.empty();
     if (H0.from === 'turret') r.turAt = [u, z];
+    else if (H0.from && H0.from.dev !== undefined) (r.devPos = r.devPos || [])[H0.from.dev] = [u, z];
     else if (H0.from) ((H0.from.u = u), (H0.from.z = z));
     else {
       A.scrap -= D[H0.k === 'barrel' ? 'barrels' : H0.k];
       r.forts.push({ k: H0.k, u, z });
       TL.ev('day', {
-        a: r.name.split(' · ')[1] + '：擺' + HPL_NAME[H0.k],
+        a: r.name.split(' · ')[1] + '：擺' + hplName(H0.k),
         scrap: Math.floor(A.scrap),
         view: 1,
         u: +u.toFixed(2),
@@ -186,7 +191,7 @@ function hPlaceDraw() {
       '　行動 ' +
       HS.ap +
       '　' +
-      (H0 ? '點地上放下' + HPL_NAME[H0.k] + '（紅色＝太擠）' : '點門窗可以加固；點下面的東西拿一個新的；點擺好的可以搬'),
+      (H0 ? '點地上放下' + hplName(H0.k) + '（紅色＝太擠）' : '點門窗可以加固；點下面的東西拿一個新的；點擺好的可以搬'),
     300,
     26,
   );
@@ -283,7 +288,7 @@ function hPlaceDraw() {
     ctx.strokeRect(p.x * 2 - w / 2, p.y * 2 - hh, w, hh);
     ctx.fillStyle = ok ? '#7fe0c0' : '#ff8070';
     ctx.textAlign = 'center';
-    ctx.fillText(HPL_NAME[H0.k], p.x * 2, p.y * 2 - hh - 6);
+    ctx.fillText(hplName(H0.k), p.x * 2, p.y * 2 - hh - 6);
     ctx.textAlign = 'left';
   }
   rect(0, PANEL_Y, W, H - PANEL_Y, 'rgba(8,10,16,0.94)');
@@ -307,7 +312,7 @@ function hPlaceDraw() {
     ctx.font = '11px monospace';
     ctx.fillText(it.cost === undefined ? '' : it.cost + ' 零件' + (it.ap ? ' · 1 行動' : ''), it.x + 5, it.y + 36);
   }
-  if (H0) btn(HPL_DROP, H0.from && H0.from !== 'turret' ? '拆掉' : '放下', true);
+  if (H0) btn(HPL_DROP, hplFort(H0.from) ? '拆掉' : '放下', true);
   if (tip) {
     rect(340, 452, 410, 24, 'rgba(8,10,16,0.92)');
     ctx.fillStyle = '#8fb';

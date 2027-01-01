@@ -231,7 +231,7 @@ function hMkStore(room, preview) {
   const store = aRoomNew(room.stage);
   store.breaks = []; // 家裡牆上的鐘和畫只是裝飾，不能打破拿東西
   for (const f of AR_H.rooms[room.i].fixtures || []) store.props.push(aMkProp(f[0], f[1], f[2])); // 這個方向每晚都有的東西
-  (room.devs || []).forEach((k, i) => store.props.push(aMkProp(k, AR_H.trips.devAt[i % 3][0], AR_H.trips.devAt[i % 3][1]))); // 從外面帶回來裝的機關
+  (room.devs || []).forEach((k, i) => store.props.push(aMkProp(k, ...hDevAt(room, i)))); // 從外面帶回來裝的機關
   // 你擺的工事：沙包、躲藏櫃、油桶（油桶只用一晚）、砲塔
   for (const f of room.forts) {
     const p = aMkProp(f.k, f.u, f.z);
@@ -244,6 +244,8 @@ function hMkStore(room, preview) {
   if (room.turret > 0 && room.turHp > 0) hPlaceTurret(room, store.props);
   return store;
 }
+/* 帶回家的第 i 個機關擺在哪：你在佈置畫面搬過就用你擺的位置（room.devPos），沒搬過用預設的 */
+const hDevAt = (room, i) => (room.devPos && room.devPos[i]) || AR_H.trips.devAt[i % 3];
 function hPlaceTurret(room, props) {
   const at = room.turAt || AR_H.forts.turretAt;
   room.turProp = aMkProp('turret', at[0], at[1]);

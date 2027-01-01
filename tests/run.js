@@ -706,6 +706,43 @@ const SUITES = {
       ].join('|');
     });
     report('custom: 開著中文輸入法或大寫鎖定時按鍵照樣有反應', ky === 'r|r|r|2|Escape|ArrowLeft| ', ky);
+    // 守家：帶回家的機關（警報器、蒸氣閥…）在佈置畫面可以搬，搬了之後夜裡就在那個位置；不能拆掉
+    const dv = await p.evaluate(() => {
+      META.heavy = true;
+      newGame('house');
+      const r = HS.rooms[1];
+      r.devs = ['alarm', 'steam'];
+      A.scrap = 50;
+      hPlaceOpen(1);
+      const it = hPlacePlaced().find(o => o.k === 'steam'),
+        o = { listed: !!it };
+      hPlaceClick(it.x + it.w / 2, it.y + it.h / 2);
+      o.hold = HPL.hold && HPL.hold.k;
+      o.fort = hplFort(HPL.hold.from);
+      const q = aProj(0.2, 0.55);
+      hPlaceClick(q.x * 2, q.y * 2);
+      o.pos = r.devPos && r.devPos[1] && r.devPos[1].map(v => +v.toFixed(1)).join();
+      o.scrap = A.scrap;
+      state = 'hday';
+      A.phase = HPL.phase;
+      houseDusk();
+      const pr = r.store.props.find(p => p.kind === 'steam'),
+        al = r.store.props.find(p => p.kind === 'alarm');
+      o.night = +pr.u.toFixed(1) + ',' + +pr.z.toFixed(1);
+      o.other = al.u === AR_H.trips.devAt[0][0];
+      return o;
+    });
+    report(
+      'custom: 帶回家的機關可以在佈置畫面搬位置（不能拆）',
+      dv.listed &&
+        dv.hold === 'steam' &&
+        !dv.fort &&
+        dv.pos === '0.2,0.6' &&
+        dv.night === '0.2,0.6' &&
+        dv.other &&
+        dv.scrap === 50,
+      JSON.stringify(dv),
+    );
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

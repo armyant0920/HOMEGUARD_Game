@@ -551,6 +551,14 @@ const SUITES = {
           if (e.endless && e.endless.cap > aMaxAlive() * 1.5) bad.push(tag + '同時在場上限 ' + e.endless.cap);
         }
       if (AR.elite.fromDepth <= TOWN.depth[0]) bad.push('起始難度就可能出菁英');
+      // 守家夜裡的按鍵不能互相撞（鐵網曾經和「同伴跟著」都是 H）
+      const keys = Object.values(HG_DATA.house.devices)
+        .map(d => d.key)
+        .concat(
+          ['h', 't', 'e', 'a', 'd', 'n', 'r', 'q'],
+          AR.beltKeys.map(k => k.toLowerCase()),
+        );
+      if (new Set(keys).size !== keys.length) bad.push('守家的按鍵重複：' + keys.join(''));
       if (AR.goals.timed.bossFrom[0] <= TOWN.depth[0] || AR.goals.timed.eliteFrom <= TOWN.depth[0])
         bad.push('限時玩法在起始難度就會出首領或指定菁英');
       if (AR.goals.hunt.necro.from < 4) bad.push('獵殺從難度 ' + AR.goals.hunt.necro.from + ' 就可能是喚屍者');

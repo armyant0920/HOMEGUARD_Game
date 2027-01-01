@@ -125,7 +125,7 @@ registerMode({
   lines: [
     '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
     '每晚帶一個同伴（白天選：維修工、電工或小孩）。他跟著你轉身；按 H 叫他留在原地做事。躲好了才能發揮專長。',
-    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈 · Z 感應器 · C 鐵網',
+    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈 · G 感應器 · J 鐵網 · H 同伴跟著／留守',
   ],
   start: () => houseStart(),
   best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
@@ -1399,12 +1399,12 @@ function hEntActions(E) {
     },
     {
       label: E.elec ? '已通電' : '裝通電鐵網',
-      sub: E.elec ? '夜裡按 C 開關' : D.fence + ' 零件 · 打它的怪被電、破門變慢',
+      sub: E.elec ? '夜裡按 J 開關（開著才耗電）' : D.fence + ' 零件 · 打它的怪被電、破門變慢',
       on: !E.elec && sc >= D.fence,
       act: () => {
         A.scrap -= D.fence;
         E.elec = true;
-        hLog(where + '裝了通電鐵網（耗電，夜裡按 C 開關）。');
+        hLog(where + '裝了通電鐵網（夜裡開著才耗電，按 J 開關）。');
       },
     },
   ];

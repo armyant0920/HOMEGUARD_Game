@@ -490,6 +490,39 @@ const SUITES = {
       return { hurt: 50 - A.hearts, moved: +(m.z - z).toFixed(2), st: m.st };
     });
     report('custom: 撲到一半被釘住會摔下來，不會留在原地卻照樣咬到人', pn.hurt === 0, JSON.stringify(pn));
+    // 守家：打破瓦斯爐之後轉到別的方向——爆炸留在廚房，不會跟著人走
+    const gs = await p.evaluate(() => {
+      META.heavy = true;
+      newGame('house');
+      houseDusk();
+      A.phase = 'wave';
+      A.maxHearts = A.hearts = 20;
+      const k = HS.rooms.findIndex(r => AR.stages[r.stage] && r.store.props.some(p => p.kind === 'stove'));
+      houseGo(k);
+      const m = aMkMon('shambler', A.stage.ents[0].id, A.stage);
+      m.st = 'walk';
+      m.z = 0.3;
+      A.mons.push(m);
+      A.gas = { t: 1, dmg: AR.props.stove.gas.dmg };
+      houseGo(k === 1 ? 0 : 1);
+      const here = aSpawn('shambler', 'door');
+      here.hp = here.maxHp = 9999;
+      const h0 = A.hearts;
+      for (let i = 0; i < 60; i++) (houseUpdate(1 / 30), arenaUpdate(1 / 30));
+      return {
+        k,
+        gasHere: !!A.gas,
+        hurt: TL.log.events.some(e => e.e === 'hurt' && e.by === 'gas'),
+        away: m.st,
+        here: here.hp === 9999,
+        fires: HS.rooms[k].store.fires.length,
+      };
+    });
+    report(
+      'custom: 瓦斯在你離開的方向爆炸：炸那邊的怪，不炸你和你面前的怪',
+      gs.k >= 0 && !gs.hurt && gs.away === 'dead' && gs.here && gs.fires > 0,
+      JSON.stringify(gs),
+    );
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

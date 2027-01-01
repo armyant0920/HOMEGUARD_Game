@@ -283,15 +283,44 @@ function houseGo(i) {
     sfx.empty();
     return;
   }
+  HS.rooms[HS.cur].store.gas = A.gas; // 漏氣中的瓦斯留在那個方向（不會跟著你走）
   aRoomLeave();
   HS.cur = i;
   hLoad(i);
+  A.gas = HS.rooms[i].store.gas || null;
+  HS.rooms[i].store.gas = null;
   HS.switchT = 0.3;
   A.hold = false;
   HS.nail = false;
   if (hComp().follow) hSvSend(i); // 同伴跟著你過來
   sfx.toggle();
   TL.ev('room', { to: i });
+}
+/* 你沒看著的方向的怪挨了一下（砲塔、瓦斯爆炸）：死了的話照樣算擊殺 */
+function hHitAway(r, m, dmg, w) {
+  m.hp -= dmg;
+  if (m.hp > 0) return;
+  if (m.M.phased) return void (m.hp = 1); // BOSS 不會在你看不到的地方死掉
+  m.st = 'dead';
+  m.t = 1.5;
+  if (m.loot) aLootBack(m); // 別的方向的竊賊死了：槍還你
+  if (m.M.thief) A.thiefN = Math.max(0, A.thiefN - 1);
+  A.kills++;
+  A.scrap += m.M.scrap || 0;
+  A.score += m.M.score;
+  TL.ev('kill', { k: m.kind, w, room: r.i });
+}
+/* 瓦斯在你沒看著的方向炸了：那邊的怪全部挨炸、地上起火；你不在場，不會受傷 */
+function hGasAway(r) {
+  const G = r.store.gas;
+  r.store.gas = null;
+  for (const m of r.store.mons) if (m.st !== 'dead' && !m.M.part) hHitAway(r, m, G.dmg * aThrowMulFor(m), 'gas');
+  for (const u of [-0.6, 0, 0.6]) r.store.fires.push({ u, z: 0.4, t: 3 });
+  A.shake = Math.max(A.shake, 1);
+  sfx.boom();
+  A.banner = r.name.split(' · ')[1] + '的瓦斯炸了';
+  A.bannerSub = '你不在那邊，沒被波及';
+  A.bannerT = 1.8;
 }
 /* 巨口登場：那一夜的怪清完之後才來。先安靜幾秒（提示你裝子彈），然後把你轉到牠進來的方向，牠從門口走進來。
    這之後其他方向不會再有怪（天已經快亮了，不再出怪），可以專心打牠。 */
@@ -792,23 +821,14 @@ function houseUpdate(dt) {
       }
       r.near = Math.max(r.near, m.z / AR.atkZ);
     }
+    if (r.store.gas && (r.store.gas.t -= dt) <= 0) hGasAway(r);
     if (hTurOn(r)) {
       r.turT -= dt;
       if (r.turT <= 0) {
         const m = L.filter(m => m.st !== 'dead' && !m.M.part && hLitAt(r, m.u)).sort((a, b) => b.z - a.z)[0];
         if (m) {
-          m.hp -= T[r.turret][0];
           r.turT = T[r.turret][1];
-          if (m.hp <= 0) {
-            m.st = 'dead';
-            m.t = 1.5;
-            if (m.loot) aLootBack(m); // 別的方向的砲塔打死了竊賊
-            if (m.M.thief) A.thiefN = Math.max(0, A.thiefN - 1);
-            A.kills++;
-            A.scrap += m.M.scrap || 0;
-            A.score += m.M.score;
-            TL.ev('kill', { k: m.kind, w: 'turret', room: r.i });
-          }
+          hHitAway(r, m, T[r.turret][0], 'turret');
         } else r.turT = 0.3;
       }
     }

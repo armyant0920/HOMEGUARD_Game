@@ -140,11 +140,13 @@ function titleClick(mx, my) {
     return true;
   }
   if (hitBtn(mx, my, TITLE_EDITOR)) {
-    window.open('editor.html', '_blank');
+    if (window.claude)
+      location.href = 'editor.html'; // 在 Claude 成品裡開不了新視窗：直接換頁
+    else window.open('editor.html', '_blank');
     return true;
   }
   if (hitBtn(mx, my, TITLE_LOGS)) {
-    if (TL.saved) (TL.exportAll(), sfx.toggle());
+    if (TL.saved && !window.claude) (TL.exportAll(), sfx.toggle());
     else sfx.empty();
     return true;
   }
@@ -162,7 +164,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v125', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v126', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -195,7 +197,19 @@ function drawTitle() {
     );
   btn(TITLE_EDITOR, '開啟編輯器', false);
   if (TL.saved === undefined) ((TL.saved = 0), TL.count(() => {})); // 第一次畫標題時問一次存了幾局
-  btn(TITLE_LOGS, TL.saved ? '匯出遊玩紀錄（' + TL.saved + ' 局）' : '遊玩紀錄會自動保存', false);
+  btn(
+    TITLE_LOGS,
+    window.claude
+      ? CLOUD.on
+        ? CLOUD.err
+          ? '紀錄上傳失敗（' + CLOUD.err + '）'
+          : '紀錄自動上傳' + (CLOUD.sent ? '（已送 ' + CLOUD.sent + ' 次）' : '')
+        : '紀錄只存在這台瀏覽器'
+      : TL.saved
+        ? '匯出遊玩紀錄（' + TL.saved + ' 局）'
+        : '遊玩紀錄會自動保存',
+    false,
+  );
   ctx.textAlign = 'center';
   ctx.fillStyle = Math.sin(Date.now() / 300) > 0 ? '#ffd24a' : '#996';
   ctx.font = 'bold 26px monospace';
@@ -288,6 +302,7 @@ function pauseClick(mx, my) {
     saveAud();
   } else if (hitBtn(mx, my, B.title)) {
     TL.ev('end', { result: 'quit' });
+    TL.autosave();
     goTitle();
   }
 }

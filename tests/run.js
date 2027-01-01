@@ -664,6 +664,34 @@ const SUITES = {
       cp.fence >= 2 && cp.wall >= 5 && cp.breaks === 0,
       JSON.stringify(cp),
     );
+    // 雲端紀錄：平常什麼都不做；有資料庫時把一局切段存進去，接起來要能還原
+    const cl = await p.evaluate(async () => {
+      const o = { idle: !CLOUD.on && !CLOUD.db },
+        docs = {};
+      CLOUD.db = { doc: path => ({ set: async d => void (docs[path] = JSON.parse(JSON.stringify(d))) }) };
+      CLOUD.chunk = 3000;
+      newGame('route');
+      aBegin(routeEnc({ type: 'defend', variant: null, loc: 'church', dark: false, done: false }, 2, null));
+      for (let i = 0; i < 400; i++) TL.ev('shot', { w: 'pistol', i });
+      TL.ev('end', { result: 'quit' });
+      TL.autosave();
+      await new Promise(z => setTimeout(z, 300));
+      const head = Object.keys(docs).find(k => k.split('/').length === 2),
+        H = docs[head];
+      let text = '';
+      for (let i = 0; i < H.parts; i++) text += docs[head + '/parts/p' + i].s;
+      const back = JSON.parse(text);
+      o.parts = H.parts;
+      o.ok = H.result === 'quit' && H.build === TL.log.build && back.events.length === TL.log.events.length && !!H.summary;
+      o.small = Object.values(docs).every(d => JSON.stringify(d).length < 200000);
+      CLOUD.db = null;
+      return o;
+    });
+    report(
+      'custom: 雲端紀錄——平常不作用；有資料庫時切段上傳，接起來能還原',
+      cl.idle && cl.parts > 1 && cl.ok && cl.small,
+      JSON.stringify(cl),
+    );
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

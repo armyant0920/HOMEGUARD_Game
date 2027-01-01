@@ -4,7 +4,7 @@
    scale(d)：第 d 排戰鬥節點的強度。 */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.route={
-  steps:10,   // steps＝終點 BOSS 之前要走幾站（終點的難度是 data/arena.js 的 depthCap，中間照比例）
+  steps:6,   // steps＝終點 BOSS 之前要走幾站（終點的難度是 data/arena.js 的 depthCap，中間照比例）
   branch:[[1,25],[2,50],[3,25]],   // 每個節點之後有幾條路 [數量, 權重]。路線是邊走邊產生的，不會匯合
   bossChoices:3,   // 終點給幾隻 BOSS 讓你選
   bossStage:{conductor:'subway',tanker:'gas'},   // 這些 BOSS 一定在這個場景

@@ -2647,7 +2647,7 @@ function aUpdFires(dt) {
       continue;
     }
     for (const m of aAlive())
-      if (m.st !== 'ceil' && m.kind !== 'core' && Math.abs(m.u - f.u) <= ru && Math.abs(m.z - f.z) <= rz) {
+      if (m.st !== 'ceil' && m.kind !== 'core' && !(f.oil && m.M.tanker) && Math.abs(m.u - f.u) <= ru && Math.abs(m.z - f.z) <= rz) {
         m.burn += dps0 * aThrowMulFor(m) * dt;
         if (m.burn >= 1) {
           m.burn -= 1;

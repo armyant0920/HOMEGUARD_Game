@@ -1082,7 +1082,7 @@ function xUpdate(dt) {
     const o = A.oils[i];
     o.t -= dt;
     if (!o.lit && A.fires.some(f => !f.acid && xNear(f, o, 0.3, 0.15))) o.lit = true;
-    if (o.lit) A.fires.push({ u: o.u, z: o.z, t: AR.oilFire });
+    if (o.lit) A.fires.push({ u: o.u, z: o.z, t: AR.oilFire, oil: true }); // oil＝油燒起來的火（油罐不會被自己漏的油一直燒下去）
     if (o.lit || o.t <= 0) A.oils.splice(i, 1);
   }
   // 掉在地上、插銷已經拔掉的手榴彈

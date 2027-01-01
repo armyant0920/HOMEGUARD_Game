@@ -162,7 +162,7 @@ HG_DATA.arena={
        shield＝防暴盾：hp 盾吸收多少傷害會碎（打斷手也會掉盾；貫穿、火、爆炸不受盾影響）｜ammoDrop＝死後掉子彈
        ice＝凍屍：t 幾秒後解凍、block 冰殼還在時受到的傷害倍率、spd 解凍後的速度倍率（火可以馬上融掉）
        pin＝感染的士兵：死後掉一顆拔了插銷的手榴彈，fuse 秒後爆炸（指著它按 E 可以撿走）
-       tanker＝油罐（BOSS）：leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
+       tanker＝油罐（BOSS）：leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒（要一直有你放的火才會繼續燒；牠自己漏的油燒起來不算）、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
     oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:7,spd:5.5,igniteAt:0.55,hurt:2,reachZ:0.68,reachHurt:1,boom:{ru:0.42,rz:0.28,dmg:12,fire:3}},
               roll:{from:0.3,wind:1,spd:5,block:0.25,hurt:2},burst:{at:8,n:2,z:[0.2,0.36],stun:2},
               tiers:[{},{trail:0.1},{burst:true},{roll:true}]},   // 2 級：一路滴油｜3 級：每一波開打不久，外面的爆炸把 burst.n 隻油人炸進房間中間｜4 級：會縮成一球滾過來（滾的時候傷害只剩 roll.block；被打出硬直、擊退、夾住就停）   // 身上帶著火苗：血掉到 igniteAt 以下（或碰到火）就整個燒起來。著火後衝到你面前自爆扣 hurt 心；在半路被打死或燒完就原地爆炸（boom，會炸到旁邊的怪），離你夠近（z ≥ reachZ）的話你也被波及 reachHurt 心

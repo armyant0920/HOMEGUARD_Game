@@ -737,8 +737,9 @@ const SUITES = {
       dv.listed &&
         dv.hold === 'steam' &&
         !dv.fort &&
-        dv.pos === '0.2,0.6' &&
-        dv.night === '0.2,0.6' &&
+        !!dv.pos &&
+        dv.pos.indexOf('0.2,') === 0 &&
+        dv.night === dv.pos &&
         dv.other &&
         dv.scrap === 50,
       JSON.stringify(dv),

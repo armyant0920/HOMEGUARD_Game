@@ -1785,8 +1785,8 @@ const ASPR = {};
     P.gastank = [
       one(30, 46, (b, ox, gy) => {
         PX.sCaps(b, ox, gy - 26, ox, gy - 8, 10, 10, 1);
-        PX.sCaps(b, ox, gy - 26, ox, gy - 8, 9, 9, 15);
-        rectf(b, ox - 7, gy - 24, 3, 16, 9);
+        PX.sCaps(b, ox, gy - 26, ox, gy - 8, 9, 9, 13);
+        rectf(b, ox - 7, gy - 24, 3, 16, 14);
         rectf(b, ox - 9, gy - 18, 18, 3, 5);
         rectf(b, ox - 3, gy - 39, 6, 4, 14);
         rectf(b, ox - 6, gy - 41, 12, 2, 13);

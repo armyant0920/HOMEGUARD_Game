@@ -72,6 +72,9 @@ const HOUSE_HOOKS = {
   bossMove(m) {
     const to = HS.rooms[HS.cur + (HS.cur === 0 ? 1 : HS.cur === HS.rooms.length - 1 ? -1 : Math.random() < 0.5 ? 1 : -1)];
     A.mons.splice(A.mons.indexOf(m), 1);
+    // 牠叫來的小怪跟著散掉：不然你追過去之後，牠們會留在這邊從背後打你
+    A.queue = [];
+    for (const o of A.mons) if (!o.M.part && o.st !== 'dead') ((o.st = 'dead'), (o.t = 0), (o.gone = true));
     m.st = 'b_idle';
     m.t = 1.5;
     m.backT = 2.5;
@@ -287,6 +290,41 @@ function houseGo(i) {
   sfx.toggle();
   TL.ev('room', { to: i });
 }
+/* 巨口登場：那一夜的怪清完之後才來。先安靜幾秒（提示你裝子彈），然後把你轉到牠進來的方向，牠從門口走進來。
+   這之後其他方向不會再有怪（天已經快亮了，不再出怪），可以專心打牠。 */
+function hMawEnter(dt) {
+  const N = AR_H.nights[HS.night - 1],
+    br =
+      HS.rooms[
+        Math.max(
+          0,
+          AR_H.rooms.findIndex(r => r.boss),
+        )
+      ],
+    where = br.name.split(' · ')[1];
+  if (HS.bossWait === undefined) {
+    HS.bossWait = AR_H.bossEntry.wait;
+    A.banner = '外面突然安靜下來了……';
+    A.bannerSub = '有個大傢伙往' + where + '來了 — 趁現在裝子彈';
+    A.bannerT = HS.bossWait;
+    sfx.alert();
+  }
+  HS.bossWait -= dt;
+  if (HS.bossWait > 0) return;
+  HS.bossDone = true;
+  HS.bossWait = undefined;
+  A.rootT = 0;
+  if (br.i !== HS.cur) houseGo(br.i); // 把你轉到牠進來的方向
+  A.enc.waves[0].boss = true;
+  const bm = aSpawn('boss', 'door');
+  bm.hp = bm.maxHp = bm.maxHp * (N.bossHp || 1);
+  A.banner = '!! 巨口 從' + where + '闖進來了 !!';
+  A.bannerSub = '其他方向不會再有怪 — 專心打牠';
+  A.bannerT = 2.6;
+  A.shake = 1.6;
+  sfx.boss();
+  TL.ev('spawn', { k: 'boss', at: 'door', hp: Math.round(bm.maxHp) });
+}
 function houseNight() {
   const N = AR_H.nights[HS.night - 1],
     P = AR_H.power;
@@ -459,12 +497,7 @@ function houseUpdate(dt) {
   // 夜晚時鐘、出怪、BOSS
   if (!HS.dawn) {
     HS.clock -= dt;
-    // BOSS（巨口）在場時，平常的怪來得比較慢：讓你專心對付牠
-    const bossHere =
-      HS.bossDone &&
-      (A.mons.some(m => m.kind === 'boss' && m.st !== 'dead') ||
-        HS.rooms.some(r => r.i !== HS.cur && r.store.mons.some(m => m.kind === 'boss' && m.st !== 'dead')));
-    HS.spawnT -= dt * (bossHere ? AR_H.bossLull : 1);
+    HS.spawnT -= dt;
     if (HS.spawnT <= 0) {
       const WG = ROUTE.waveGen,
         d = HS.night + 1,
@@ -492,32 +525,6 @@ function houseUpdate(dt) {
     if (HS.surgeI < SG.at.length && 1 - HS.clock / N.dur >= SG.at[HS.surgeI]) {
       HS.surgeI++;
       HS.spawnT += hSurge(SG.size[0] + SG.size[1] * (HS.night - 1), '牠們一起衝上來了！') * SG.lull; // 猛攻之後安靜一陣子
-    }
-    if (N.boss === 'maw' && !HS.bossDone && HS.clock <= N.dur * 0.55) {
-      HS.bossDone = true;
-      A.enc.waves[0].boss = true;
-      // 巨口固定從某個方向進屋（臥室的房門）。你不在那邊的話，牠會先拆那邊的工事
-      const br =
-          HS.rooms[
-            Math.max(
-              0,
-              AR_H.rooms.findIndex(r => r.boss),
-            )
-          ],
-        ST = AR.stages[br.stage];
-      let bm;
-      if (br.i === HS.cur) bm = aSpawn('boss', 'door');
-      else {
-        bm = aMkMon('boss', ST.ents.find(e => e.type === 'door').id, ST);
-        bm.st = 'b_idle';
-        bm.t = 1;
-        bm.z = bm.M.holdZ;
-        br.store.mons.push(bm);
-      }
-      bm.hp = bm.maxHp = bm.maxHp * (N.bossHp || 1);
-      A.banner = '!! 巨口 從' + br.name.split(' · ')[1] + '闖進來了 !!';
-      A.bannerSub = br.i === HS.cur ? '' : '快轉過去 — 牠在拆那邊的工事';
-      A.bannerT = 2.4;
     }
     if (HS.clock <= 0) {
       HS.clock = 0;
@@ -820,6 +827,10 @@ function houseUpdate(dt) {
     !HS.out.length &&
     !aAlive().length &&
     HS.rooms.every(r => r.i === HS.cur || !r.store.mons.some(m => m.st !== 'dead'));
+  if (nightClear && AR_H.nights[HS.night - 1].boss === 'maw' && !HS.bossDone) {
+    hMawEnter(dt);
+    return;
+  }
   if (nightClear && AR_H.nights[HS.night - 1].boss === 'hive' && !HS.hv) {
     hvStart();
     return;
@@ -1671,7 +1682,7 @@ function houseDrawDay() {
     (N.boss === 'hive'
       ? '清完這一夜的怪之後，BOSS「巢母」才登場：觸手打每一個入口，破口越多、越暗，牠長得越快。'
       : N.boss
-        ? 'BOSS「巨口」會在你當時面對的方向現身。'
+        ? '今晚的怪清完之後，BOSS「巨口」才會從客廳正門進來。'
         : '') +
       (HS.weather
         ? '天氣預報「' + AR_H.weather.kinds[HS.weather].name + '」：' + AR_H.weather.kinds[HS.weather].desc + '。'

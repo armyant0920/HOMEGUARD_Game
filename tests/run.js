@@ -401,6 +401,49 @@ const SUITES = {
     report('custom: 自訂的怪有部位破壞（斷腿、廢手）', c.limbs);
     report('custom: 寫錯或沒見過的欄位會被丟掉，不會讓怪壞掉', c.bad);
     report('custom: 遊玩紀錄自動存進瀏覽器', c.saved >= 1, 'saved=' + c.saved);
+    // 守家的巨口：那一夜的怪清完才登場、從客廳進來、其他方向沒有怪
+    const mw = await p.evaluate(() => {
+      const o = {},
+        tick = () => (houseUpdate(1 / 30), arenaUpdate(1 / 30)),
+        boss = () =>
+          A.mons.find(m => m.kind === 'boss') || [].concat(...HS.rooms.map(r => r.store.mons)).find(m => m.kind === 'boss');
+      META.heavy = true;
+      newGame('house');
+      HS.night = AR_H.nights.findIndex(n => n.boss === 'maw');
+      houseDusk();
+      A.phase = 'wave';
+      A.maxHearts = A.hearts = 999;
+      houseGo(0);
+      o.early = false;
+      for (let i = 0; i < 30 * 200 && !HS.bossDone; i++) {
+        tick();
+        if (boss()) o.early = true;
+        if (i % 5 === 0) {
+          for (const m of A.mons) if (m.st !== 'dead') aHit(m, 1e6, { w: 'pistol', raw: true });
+          for (const r of HS.rooms) for (const m of r.store.mons) m.st = 'dead';
+        }
+      }
+      o.entered = HS.bossDone && HS.dawn && !!boss() && A.mons.includes(boss()) && !!AR_H.rooms[HS.cur].boss;
+      o.others = 0;
+      for (let i = 0; i < 30 * 60; i++) {
+        tick();
+        const B = boss();
+        if (!B || B.st === 'dead') break;
+        if (!A.mons.includes(B)) houseGo(HS.rooms.findIndex(r => r.store.mons.includes(B)));
+        else if (i % 20 === 0 && B.st !== 'enter') aHit(B, B.maxHp * 0.03, { w: 'pistol', raw: true });
+        o.others += HS.out.length;
+        for (const r of HS.rooms)
+          if (r.i !== HS.cur) o.others += r.store.mons.filter(m => m.kind !== 'boss' && m.st !== 'dead').length;
+      }
+      for (let i = 0; i < 30 * 15 && A.phase === 'wave'; i++) {
+        for (const m of A.mons) if (m.st !== 'dead') aHit(m, 1e6, { w: 'pistol', raw: true });
+        tick();
+      }
+      o.end = A.phase !== 'wave';
+      return o;
+    });
+    report('custom: 守家的巨口在那一夜清完之後才從客廳登場', !mw.early && mw.entered, JSON.stringify(mw));
+    report('custom: 巨口在場時其他方向沒有怪，打倒牠就天亮', mw.others === 0 && mw.end, JSON.stringify(mw));
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

@@ -22,7 +22,7 @@
    day：白天行動點與各項價格（零件）。升級類的價格逐級倍增；perkGrow＝工坊的強化每買一個，之後的價格乘上這個倍率 */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
-  rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner',note:'入口最少；但巨口從這裡的房門闖進來',boss:true,fixtures:[['ext',0.55,0.5],['wardrobe',-0.78,0.3]]},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門',note:'正門最寬：猛攻大多衝這裡',surge:0.7,fixtures:[['lamp',0,0.42],['hearth',0.7,0.24]]},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門',note:'有瓦斯桶；拆除者與膨脹者愛走這邊',bias:{wrecker:4,bloater:2.5},fixtures:[['barrel',-0.55,0.32],['barrel',0.6,0.36],['stove',-0.8,0.26]]}],
+  rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner',note:'入口最少',fixtures:[['ext',0.55,0.5],['wardrobe',-0.78,0.3]]},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門',note:'正門最寬：猛攻大多衝這裡；巨口也從正門進來',surge:0.7,boss:true,fixtures:[['lamp',0,0.42],['hearth',0.7,0.24]]},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門',note:'有瓦斯桶；拆除者與膨脹者愛走這邊',bias:{wrecker:4,bloater:2.5},fixtures:[['barrel',-0.55,0.32],['barrel',0.6,0.36],['stove',-0.8,0.26]]}],
   startScrap:8,
   /* 白天的訪客：第 from 夜之後，每個白天有 chance 的機率來一個（每種一局一次）。選項的內容寫在 js/house_visit.js
      merchant 流浪商人：part 一個插件的價錢、ammo 兩份子彈的價錢｜stranger 受傷的陌生人：gift 給草藥後他留下的零件、rest 讓他休息一天後留下的零件｜neighbor 鄰居：lend 借他多少零件 */
@@ -30,7 +30,9 @@ HG_DATA.house={
   /* 天氣預報：第 from 夜起（從 0 算），不是 BOSS 夜或停電夜的晚上有 chance 的機率有天氣；白天的「今晚」會先告訴你 */
   weather:{from:1,chance:0.55,kinds:{fog:{name:'濃霧',desc:'遠處的怪看不清楚，等牠們走近才看得到'},moon:{name:'滿月',desc:'怪比平常快'},rain:{name:'暴雨',desc:'火熄得快一倍（汽油彈、油桶的火只燒一半時間）'}}},
   ceiling:{from:2,chance:0.6,at:[0.25,0.6]},   // 守家也有「天花板掉下一群」：第 from 夜起，每晚有 chance 的機率在夜晚進行到 at 比例之間發生一次（掉在你面對的方向）
-  bossLull:1,   // 巨口在場時，平常出怪的速度倍率（1＝不變；玩家希望保留牠的威脅）
+  /* 巨口那一夜：那一夜的怪全部清完之後，安靜 wait 秒，牠才從 boss:true 的那個方向（客廳正門）進來；
+     這段時間其他方向不會再有怪，你會被轉到那個方向。牠咆哮時叫來的小怪只會出現在牠所在的那個方向。 */
+  bossEntry:{wait:3.5},
   /* 屍變：從第 from 夜起，躺在沒開燈的方向超過 time 秒的屍體會站起來（血量 hpFrac）。開燈或用火燒掉屍體就不會 */
   rise:{from:3,time:22,hpFrac:0.7},
   /* surge＝猛攻：夜晚進行到這些比例時，一群怪同時衝上來；size＝[基本數量, 每夜多幾隻]；天快亮時還有最後一波 dawn 隻；lull＝猛攻之後每隻換來幾秒的平靜（暫停平常的出怪），所以怪的總數大致不變，只是變成一陣一陣的 */
@@ -79,7 +81,7 @@ hiveX:{hp:650,easyHp:0.6,
     {name:'第一夜',  dur:60, rate:1.9},
     {name:'騷動',    dur:70, rate:1.55},
     {name:'圍屋',    dur:75, rate:1.2},
-    {name:'巨影',    dur:80, rate:1.3,boss:'maw',bossHp:0.4},
+    {name:'巨影',    dur:70, rate:1.3,boss:'maw',bossHp:1.3},
     {name:'停電夜',  dur:85, rate:1.05,dark:true},
     {name:'圍攻',    dur:90, rate:0.9,necro:0.4},
     {name:'最後一夜',dur:100,rate:0.95,boss:'hive',bossHp:0.65},

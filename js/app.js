@@ -164,7 +164,7 @@ function drawTitle() {
   ctx.fillText('HOMEGUARD', 480, 128);
   ctx.fillStyle = '#8aa';
   ctx.font = '17px monospace';
-  ctx.fillText('像素防守射擊 · 原型 v126', 480, 164);
+  ctx.fillText('像素防守射擊 · 原型 v127', 480, 164);
   const cur = GAME_MODES.find(m => m.id === META.mode) || GAME_MODES[0];
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -346,6 +346,15 @@ function loop(now) {
   }
   musicUpdate();
   render();
+  if (state === 'arena' && !document.hasFocus()) {
+    // 焦點不在遊戲上（點到頁面別的地方、切了視窗）：鍵盤不會有反應，明講出來
+    rect(W / 2 - 190, 64, 380, 26, 'rgba(60,10,10,0.9)');
+    ctx.fillStyle = '#ffd24a';
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('鍵盤沒有作用 — 點一下遊戲畫面', W / 2, 82);
+    ctx.textAlign = 'left';
+  }
   requestAnimationFrame(loop);
 }
 
@@ -360,6 +369,7 @@ cv.addEventListener('mousemove', e => {
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('mousedown', e => {
   e.preventDefault();
+  window.focus(); // 上面那行會擋掉「點一下就取得焦點」：遊戲嵌在別的頁面裡（Claude 成品）時，焦點一跑到外面鍵盤就沒反應，要自己拿回來
   const p = toCanvas(e);
   G.mouse = p;
   if (state === 'arena') {
@@ -377,11 +387,20 @@ window.addEventListener('mouseup', e => {
   if (state === 'arena') arenaUp(e.button);
 });
 window.addEventListener('blur', aRelease);
+/* 按的是哪個鍵：字母和數字看「實體按鍵」（e.code），不看打出來的字——
+   開著中文輸入法時 e.key 會是 'Process'、開著大寫鎖定或換了鍵盤配置也會不一樣，用 e.key 的話按鍵會突然全部沒反應 */
+function keyOf(e) {
+  const m = /^(?:Key([A-Z])|(?:Digit|Numpad)(\d))$/.exec(e.code || '');
+  return m ? (m[1] ? m[1].toLowerCase() : m[2]) : e.code === 'Space' ? ' ' : e.key || '';
+}
+const keyEv = e => ({ key: keyOf(e), code: e.code, repeat: e.repeat, preventDefault: () => e.preventDefault() });
 window.addEventListener('keyup', e => {
-  if (A) arenaKeyUp(e);
+  if (A) arenaKeyUp(keyEv(e));
 });
-window.addEventListener('keydown', e => {
-  const k = e.key.toLowerCase();
+window.addEventListener('keydown', e0 => {
+  const e = keyEv(e0),
+    k = e.key.toLowerCase();
+  if (state === 'arena' && e0.isComposing) e0.preventDefault();
   if (e.key === 'Escape') {
     togglePause();
     return;

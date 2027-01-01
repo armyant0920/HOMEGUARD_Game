@@ -692,6 +692,20 @@ const SUITES = {
       cl.idle && cl.parts > 1 && cl.ok && cl.small,
       JSON.stringify(cl),
     );
+    // 按鍵看實體按鍵：開著中文輸入法（e.key 是 Process）或大寫鎖定時照樣有反應
+    const ky = await p.evaluate(() => {
+      const ev = (key, code) => ({ key, code, repeat: false });
+      return [
+        keyOf(ev('Process', 'KeyR')),
+        keyOf(ev('R', 'KeyR')),
+        keyOf(ev('ㄐ', 'KeyR')),
+        keyOf(ev('Process', 'Digit2')),
+        keyOf(ev('Escape', 'Escape')),
+        keyOf(ev('ArrowLeft', 'ArrowLeft')),
+        keyOf(ev(' ', 'Space')),
+      ].join('|');
+    });
+    report('custom: 開著中文輸入法或大寫鎖定時按鍵照樣有反應', ky === 'r|r|r|2|Escape|ArrowLeft| ', ky);
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

@@ -2,12 +2,13 @@
 /* 白天「到房間裡佈置工事」：用戰鬥時的視角看這個方向，把沙包、油桶、躲藏櫃、砲塔擺在地上任何位置。
    操作：點下面的東西拿起一個新的 → 點地上放下；點已經擺好的東西可以拿起來換位置；拿著的時候可以按「拆掉」。
    工事存在 room.forts（[{k,u,z}]），砲塔的位置在 room.turAt。規則（上限、間距、範圍）在 data/house.js 的 forts。 */
-const HPL = { room: 1, phase: '', hold: null }; // hold＝手上拿著的 { k, from: 原本那個工事｜'turret'｜null（新買的） }
+const HPL = { room: 1, phase: '', hold: null, ent: null }; // ent＝選了哪個入口（加固、通電鐵網）｜hold＝手上拿著的 { k, from: 原本那個工事｜'turret'｜null（新買的） }
 const HPL_NAME = { sandbag: '沙包', barrel: '油桶', locker: '躲藏櫃', turret: '砲塔' };
 /* 打開（或重新整理）這個方向的預覽：照現在的佈置擺出一間房 */
 function hPlaceOpen(i) {
   const r = HS.rooms[i];
   if (state !== 'hplace') ((HPL.phase = A.phase), (HPL.hold = null));
+  if (HPL.room !== i || state !== 'hplace') HPL.ent = null;
   HPL.room = i;
   A.enc = A.enc || { stage: r.stage, waves: [{ name: '' }] };
   aRoomEnter(hMkStore(r, true)); // 預覽用的房間（不影響今晚真正的那一間）
@@ -59,6 +60,13 @@ function hPlacePlaced() {
 }
 const HPL_BACK = [760, 482, 176, 46];
 const HPL_DROP = [652, 430, 100, 40]; // 拿著東西時：拆掉／放下
+/* 選了入口之後出現的兩顆按鈕（加固、通電鐵網）和這個入口在畫面上的框 */
+const hPlaceEntBtns = () =>
+  HPL.ent ? hEntActions(HPL.ent).map((b, i) => Object.assign(b, { x: 300 + i * 198, y: 66, w: 190, h: 40 })) : [];
+const hPlaceEntBox = E => {
+  const R = hRect(E);
+  return { x: R.x * 2, y: R.y * 2, w: R.w * 2, h: R.h * 2 };
+};
 function hPlaceClick(mx, my) {
   const r = HS.rooms[HPL.room],
     D = AR_H.day,
@@ -88,6 +96,15 @@ function hPlaceClick(mx, my) {
     hPlaceOpen(HPL.room);
     return;
   }
+  for (const b of hPlaceEntBtns())
+    if (inBox(mx, my, b)) {
+      if (!b.on) return sfx.empty();
+      b.act();
+      TL.ev('day', { a: b.label, ap: HS.ap, scrap: Math.floor(A.scrap), view: 1 });
+      sfx.build();
+      hPlaceOpen(HPL.room);
+      return;
+    }
   if (my >= PANEL_Y) {
     for (const it of hPlaceItems())
       if (inBox(mx, my, it)) {
@@ -140,8 +157,14 @@ function hPlaceClick(mx, my) {
     .sort((a, b) => b.z - a.z)[0];
   if (hit) {
     HPL.hold = { k: hit.k, from: hit.ref };
+    HPL.ent = null;
     sfx.toggle();
+    return;
   }
+  // 點門、窗、通風口：選它（再點一次或點別的地方取消），上面出現加固的按鈕
+  const E = r.ents.find(e => inBox(mx, my, hPlaceEntBox(e)));
+  HPL.ent = E && E !== HPL.ent ? E : null;
+  if (E) sfx.toggle();
 }
 function hPlaceDraw() {
   const m = G.mouse,
@@ -162,7 +185,7 @@ function hPlaceDraw() {
       '　行動 ' +
       HS.ap +
       '　' +
-      (H0 ? '點地上放下' + HPL_NAME[H0.k] + '（紅色＝太擠）' : '點下面的東西拿一個新的；點已經擺好的可以搬'),
+      (H0 ? '點地上放下' + HPL_NAME[H0.k] + '（紅色＝太擠）' : '點門窗可以加固；點下面的東西拿一個新的；點擺好的可以搬'),
     300,
     26,
   );
@@ -173,6 +196,47 @@ function hPlaceDraw() {
     ctx.textAlign = 'center';
     ctx.fillText('昨晚 ' + E.cameLast + ' 隻', (R.x + R.w / 2) * 2, R.y * 2 - 8);
     ctx.textAlign = 'left';
+  }
+  // 入口：滑鼠移上去或選了的框起來；選了的在上面列出它的狀態和兩顆按鈕
+  if (!H0)
+    for (const E of r.ents) {
+      const B = hPlaceEntBox(E),
+        sel = E === HPL.ent;
+      if (!sel && !(inBox(m.x, m.y, B) && m.y < PANEL_Y && !hPlacePlaced().some(o => inBox(m.x, m.y, o)))) continue;
+      ctx.strokeStyle = sel ? '#ffd24a' : '#fff';
+      ctx.lineWidth = sel ? 3 : 2;
+      ctx.strokeRect(B.x, B.y, B.w, B.h);
+      if (!sel) {
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.fillText('點一下加固' + E.name, B.x + B.w / 2, B.y + B.h + 16);
+        ctx.textAlign = 'left';
+      }
+    }
+  if (HPL.ent) {
+    const E = HPL.ent;
+    rect(292, 42, 404, 70, 'rgba(8,10,16,0.92)');
+    ctx.fillStyle = '#dde';
+    ctx.font = '13px monospace';
+    ctx.fillText(
+      E.name + ' · ' + AR_H.ent.names[E.lvl] + ' · 耐久 ' + Math.round(E.hp) + '/' + E.maxHp + (E.elec ? ' · 已通電' : ''),
+      300,
+      58,
+    );
+    for (const b of hPlaceEntBtns()) {
+      const hov = inBox(m.x, m.y, b);
+      rect(b.x, b.y, b.w, b.h, hov && b.on ? '#222a3e' : '#12161f');
+      ctx.strokeStyle = b.on ? '#ffd24a' : '#334';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = b.on ? '#fff' : '#778';
+      ctx.font = '14px monospace';
+      ctx.fillText(b.label, b.x + 8, b.y + 17);
+      ctx.fillStyle = b.on ? '#ffd24a' : '#667';
+      ctx.font = '11px monospace';
+      ctx.fillText(b.sub, b.x + 8, b.y + 33);
+    }
+    ctx.font = '14px monospace';
   }
   // 可以擺的範圍
   const cs = [

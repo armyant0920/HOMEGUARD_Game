@@ -1373,6 +1373,42 @@ function hScavenge() {
   } else sfx.pickup();
   hLog(msg);
 }
+/* 一個入口可以做的強化（佈置畫面用）：加固一級（要 1 行動）、裝通電鐵網 */
+function hEntActions(E) {
+  const D = AR_H.day,
+    sc = Math.floor(A.scrap),
+    c = D.upgrade[E.lvl],
+    where = HS.rooms[E.room].name + '的' + E.name;
+  return [
+    {
+      label: c === undefined ? '已是最高級' : '加固成' + AR_H.ent.names[E.lvl + 1],
+      sub:
+        c === undefined
+          ? ''
+          : '1 行動 · ' + c + ' 零件 · 耐久 ' + AR_H.ent.hp[E.lvl + 1] * (E.type === 'door' ? AR_H.ent.doorMul : 1),
+      on: HS.ap > 0 && c !== undefined && sc >= c,
+      act: () => {
+        HS.ap--;
+        A.scrap -= c;
+        E.lvl++;
+        E.maxHp = hEntMax(E);
+        E.hp = E.maxHp;
+        E.open = false;
+        hLog(where + '加固成' + AR_H.ent.names[E.lvl] + '（耐久 ' + E.maxHp + '）。');
+      },
+    },
+    {
+      label: E.elec ? '已通電' : '裝通電鐵網',
+      sub: E.elec ? '夜裡按 C 開關' : D.fence + ' 零件 · 打它的怪被電、破門變慢',
+      on: !E.elec && sc >= D.fence,
+      act: () => {
+        A.scrap -= D.fence;
+        E.elec = true;
+        hLog(where + '裝了通電鐵網（耗電，夜裡按 C 開關）。');
+      },
+    },
+  ];
+}
 function houseDayButtons() {
   const D = AR_H.day,
     bs = [],
@@ -1441,44 +1477,20 @@ function houseDayButtons() {
     },
   );
   // 選取的入口 / 房間
-  if (sel.ent) {
-    const E = sel.ent,
-      c = D.upgrade[E.lvl];
+  // 選了入口：到那個方向的佈置畫面去加固（加固、通電鐵網都在那裡做）
+  if (sel.ent)
     add(
       300,
       384,
-      190,
-      c === undefined ? '已是最高級' : '加固成' + AR_H.ent.names[E.lvl + 1],
-      c === undefined
-        ? ''
-        : '1 行動 · ' + c + ' 零件 · 耐久 ' + AR_H.ent.hp[E.lvl + 1] * (E.type === 'door' ? AR_H.ent.doorMul : 1),
-      ap && c !== undefined && sc >= c,
+      388,
+      '到' + HS.rooms[sel.room].name.split(' · ')[1] + '加固這個入口 ▶',
+      '加固、通電鐵網、沙包、砲塔：都在房間裡做',
+      true,
       () => {
-        HS.ap--;
-        A.scrap -= c;
-        E.lvl++;
-        E.maxHp = hEntMax(E);
-        E.hp = E.maxHp;
-        E.open = false;
-        sfx.build();
-        hLog(HS.rooms[E.room].name + '的' + E.name + '加固成' + AR_H.ent.names[E.lvl] + '（耐久 ' + E.maxHp + '）。');
+        hPlaceOpen(sel.room);
+        HPL.ent = sel.ent;
       },
     );
-    add(
-      498,
-      384,
-      190,
-      E.elec ? '已通電' : '裝通電鐵網',
-      E.elec ? '夜裡按 C 開關' : D.fence + ' 零件 · 打它的怪被電、破門變慢',
-      !E.elec && sc >= D.fence,
-      () => {
-        A.scrap -= D.fence;
-        E.elec = true;
-        sfx.build();
-        hLog('這個入口裝了通電鐵網（耗電，夜裡按 C 開關）。');
-      },
-    );
-  }
   if (!sel.ent)
     add(
       300,

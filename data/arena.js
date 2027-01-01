@@ -74,7 +74,7 @@ HG_DATA.arena={
   hurtGrace:0.7,   // 被打到之後有幾秒不會再受傷
   scaling:{waveHp:0.1},
   /* 受傷來源顯示的名字（沒列的用怪物自己的名字） */
-  hurtNames:{brake:'緊急煞車',heavy:'蓄力重擊',smoke:'濃煙',acid:'地上的酸液',grenade:'爆炸',barrel:'油桶的爆炸',molotov:'自己的火',gas:'瓦斯爆炸',back:'背後的怪',flame:'油罐的噴火',ember:'油罐甩的火',burn:'身上的油燒起來',spore:'孢子雲',bug:'飛蟲',swarm:'蟲群衝撞',spike:'尖刺',tentacle:'觸手',eye:'牆上的眼睛',boss:'巨口',grabber:'被抓住',web:'蛛網',rock:'丟過來的石頭',soul:'靈魂彈',fire:'火'},
+  hurtNames:{brake:'緊急煞車',heavy:'蓄力重擊',smoke:'濃煙',acid:'地上的酸液',grenade:'爆炸',barrel:'油桶的爆炸',molotov:'自己的火',gas:'煤氣爆炸',back:'背後的怪',flame:'油罐的噴火',ember:'油罐甩的火',burn:'身上的油燒起來',spore:'孢子雲',bug:'飛蟲',swarm:'蟲群衝撞',spike:'尖刺',tentacle:'觸手',eye:'牆上的眼睛',boss:'巨口',grabber:'被抓住',web:'蛛網',rock:'丟過來的石頭',soul:'靈魂彈',fire:'火'},
   /* 蓄力重擊：weak＝蓄力時要害被打掉這個比例以上（但沒破招），重擊的傷害減半 */
   heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3,weak:0.5},
   /* 不疊加規則：玩家被剝奪操作時（黏住、被抓、手麻、閃白、孢子霧）怪不會開始新的蓄力；有怪在蓄力時，新來的剝奪效果只剩 softMul 倍的時間 */
@@ -222,6 +222,9 @@ HG_DATA.arena={
          alarm 警報器：響 t 秒，還沒走過它的怪都往它走
        wardrobe 衣櫃：裡面躲著一隻怪，amb 秒之間隨機一個時間自己衝出來；先把衣櫃打爛，牠會摔出來暈 stun 秒，還會掉一樣東西 */
     stove:{hp:5,hw:13,h:24,gas:{t:3,dmg:24}},
+    /* 煤氣罐（可以自己擺的工事）：打破後漏氣 gas.t 秒，然後整個房間爆炸——一般的怪直接炸死（kill），菁英和大型怪扣最大血量的 big，BOSS 照一般爆炸的算法吃 dmg；
+       地上的油和油桶一起引爆；你還在這個方向的話扣 hurt 心（不致命，最少留半顆心） */
+    gastank:{hp:5,hw:10,h:36,gas:{t:3,dmg:40,kill:true,big:0.6,hurt:2}},
     hearth:{hp:99999,hw:17,h:30,dev:{kind:'ember',name:'壁爐',cd:16,fire:5,dz:0.14}},
     sprinkler:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水總閥',uses:3,cd:20,wet:8,slow:0.3,freeze:1.7,zone:9,wetT:4}},
     sprinklerZ:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水口',uses:2,cd:14,wet:8,slow:0.3,freeze:1.7,zone:0.36,wetT:6}},   // zone＝只澆左右這麼寬的一區（加油站分左、中、右三個）；wetT＝那一區濕幾秒（期間點不著火）

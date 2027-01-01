@@ -990,9 +990,9 @@ const X_DEV = {
 };
 function xPropDead(p, q) {
   if (p.P.gas) {
-    A.gas = { t: p.P.gas.t, dmg: p.P.gas.dmg };
-    A.banner = '瓦斯外洩！';
-    A.bannerSub = p.P.gas.t + ' 秒後整個房間會爆炸';
+    A.gas = Object.assign({}, p.P.gas);
+    A.banner = '煤氣外洩！';
+    A.bannerSub = p.P.gas.t + ' 秒後整個房間會爆炸' + (A.ui.lights ? ' — 快轉到別的方向' : '');
     A.bannerT = 1.6;
     sfx.alert();
   }
@@ -1017,6 +1017,12 @@ function xAmbush(p, early) {
   aText(q.x, q.y - 54 * q.ps, early ? '衣櫃裡躲著一隻 — 摔出來了' : '衣櫃裡有東西衝出來！', early ? '#7fe0c0' : '#ff8070', true);
   if (early) aLoot(q.x, q.y - 30 * q.ps);
   else sfx.breach();
+}
+/* 煤氣爆炸對一隻怪的傷害：kill＝一般的怪直接炸死；菁英和大型怪扣最大血量的一個比例；BOSS 照一般爆炸的算法 */
+function xGasDmg(G, m) {
+  if (m.M.phased || m.M.part) return G.dmg * aThrowMulFor(m);
+  if (!G.kill) return G.dmg * aThrowMulFor(m);
+  return m.elite || m.M.big || m.M.heavy || m.M.necro ? m.maxHp * G.big : m.maxHp * 10;
 }
 function xFixtures(dt) {
   A.wets = (A.wets || []).filter(w => (w.t -= dt) > 0);
@@ -1049,13 +1055,15 @@ function xFixtures(dt) {
   A.hurtFlash = 0.6;
   sfx.boom();
   for (const m of aAlive())
-    if (!m.away && m.kind !== 'core') aHit(m, G.dmg * aThrowMulFor(m), { w: 'gas', knock: 0.2, stun: 0.8, gib: true, raw: true });
+    if (!m.away && m.kind !== 'core') aHit(m, xGasDmg(G, m), { w: 'gas', knock: 0.2, stun: 0.8, gib: true, raw: true });
+  for (const o of A.oils) o.lit = true; // 地上的油一起點著
+  for (const p of A.props) if (!p.dead && p.P.boom) aHitProp(p, 9999, 'gas'); // 油桶一起引爆
   for (const u of [-0.6, 0, 0.6]) {
     const q = aProj(u, 0.45);
     A.fx.push({ kind: 'boom', x: q.x, y: q.y - 30, r: 110, t: 0, life: 0.45 });
     A.fires.push({ u, z: 0.4, t: 3 });
   }
-  const n = Math.min(1, A.hearts - 0.5);
+  const n = Math.min(G.hurt || 1, A.hearts - 0.5); // 不致命：最少留半顆心
   if (n > 0) aPlayerHurt(n, 'gas');
   aText(240, 150, '轟！整個房間都炸了', '#ffb040', true);
 }
@@ -1604,7 +1612,7 @@ const X_SCREEN = [
       ax.fillStyle = '#ffe060';
       ax.font = 'bold 14px monospace';
       ax.textAlign = 'center';
-      ax.fillText('瓦斯 ' + A.gas.t.toFixed(1), 240, 60);
+      ax.fillText('煤氣 ' + A.gas.t.toFixed(1), 240, 60);
     }
   },
   () => {

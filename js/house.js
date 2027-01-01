@@ -156,7 +156,7 @@ function houseStart() {
         get sv() {
           return hSvIn(i); // 現在在這個方向的同伴，沒有就是 SV_NOBODY（js/survivor.js）
         },
-        forts: [], // 擺在這個方向的工事 [{k 種類, u 橫向, z 遠近}]；油桶只用一晚
+        forts: (r.startForts || []).map(f => ({ k: f[0], u: f[1], z: f[2] })), // 擺在這個方向的工事（有的方向開局就有） [{k 種類, u 橫向, z 遠近}]；油桶只用一晚
         turAt: null, // 砲塔擺在哪（null＝預設位置）
         locker: false,
         turProp: null, // 今晚房間裡的那座砲塔
@@ -236,6 +236,7 @@ function hMkStore(room, preview) {
     store.props.push(p);
   }
   if (!preview) room.forts = room.forts.filter(f => f.k !== 'barrel');
+  else store.props = store.props.filter(p => !p.P.ambush); // 預覽時不放會自己跑出怪的東西
   room.turProp = null;
   if (room.turret > 0 && room.turHp > 0) hPlaceTurret(room, store.props);
   return store;
@@ -314,12 +315,14 @@ function hHitAway(r, m, dmg, w) {
 function hGasAway(r) {
   const G = r.store.gas;
   r.store.gas = null;
-  for (const m of r.store.mons) if (m.st !== 'dead' && !m.M.part) hHitAway(r, m, G.dmg * aThrowMulFor(m), 'gas');
+  for (const m of r.store.mons) if (m.st !== 'dead' && !m.M.part) hHitAway(r, m, xGasDmg(G, m), 'gas');
   for (const u of [-0.6, 0, 0.6]) r.store.fires.push({ u, z: 0.4, t: 3 });
+  for (const p of r.store.props) if (!p.dead && p.P.boom) ((p.dead = true), (p.hp = 0)); // 油桶一起炸掉
+  (r.store.oils || []).forEach(o => (o.lit = true));
   A.shake = Math.max(A.shake, 1);
   sfx.boom();
-  A.banner = r.name.split(' · ')[1] + '的瓦斯炸了';
-  A.bannerSub = '你不在那邊，沒被波及';
+  A.banner = r.name.split(' · ')[1] + '的煤氣炸了';
+  A.bannerSub = '';
   A.bannerT = 1.8;
 }
 /* 巨口登場：那一夜的怪清完之後才來。先安靜幾秒（提示你裝子彈），然後把你轉到牠進來的方向，牠從門口走進來。

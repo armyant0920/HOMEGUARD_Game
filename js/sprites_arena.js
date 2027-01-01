@@ -1781,6 +1781,23 @@ const ASPR = {};
         rectf(b, ox - 6, gy - 11, 8, 4, 14);
       }),
     ];
+    // 煤氣罐：一支立著的紅色鋼瓶，上面有閥門；炸掉後剩一圈焦黑的底
+    P.gastank = [
+      one(30, 46, (b, ox, gy) => {
+        PX.sCaps(b, ox, gy - 26, ox, gy - 8, 10, 10, 1);
+        PX.sCaps(b, ox, gy - 26, ox, gy - 8, 9, 9, 15);
+        rectf(b, ox - 7, gy - 24, 3, 16, 9);
+        rectf(b, ox - 9, gy - 18, 18, 3, 5);
+        rectf(b, ox - 3, gy - 39, 6, 4, 14);
+        rectf(b, ox - 6, gy - 41, 12, 2, 13);
+        rectf(b, ox - 8, gy - 2, 16, 2, 1);
+      }),
+      one(30, 46, (b, ox, gy) => {
+        rectf(b, ox - 9, gy - 4, 18, 4, 1);
+        rectf(b, ox - 6, gy - 6, 5, 3, 13);
+        rectf(b, ox + 2, gy - 5, 4, 2, 14);
+      }),
+    ];
     // 壁爐：磚砌的，裡面有火
     P.hearth = [
       one(48, 44, (b, ox, gy) => {

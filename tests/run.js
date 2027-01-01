@@ -497,13 +497,13 @@ const SUITES = {
       houseDusk();
       A.phase = 'wave';
       A.maxHearts = A.hearts = 20;
-      const k = HS.rooms.findIndex(r => AR.stages[r.stage] && r.store.props.some(p => p.kind === 'stove'));
+      const k = HS.rooms.findIndex(r => AR.stages[r.stage] && r.store.props.some(p => p.kind === 'gastank'));
       houseGo(k);
       const m = aMkMon('shambler', A.stage.ents[0].id, A.stage);
       m.st = 'walk';
       m.z = 0.3;
       A.mons.push(m);
-      A.gas = { t: 1, dmg: AR.props.stove.gas.dmg };
+      A.gas = Object.assign({}, AR.props.gastank.gas, { t: 1 });
       houseGo(k === 1 ? 0 : 1);
       const here = aSpawn('shambler', 'door');
       here.hp = here.maxHp = 9999;
@@ -523,6 +523,48 @@ const SUITES = {
       gs.k >= 0 && !gs.hurt && gs.away === 'dead' && gs.here && gs.fires > 0,
       JSON.stringify(gs),
     );
+    // 煤氣罐：廚房開局有一罐；在場的爆炸——小怪死、大怪重傷、油桶一起炸、你掉兩心但不會死
+    const gt = await p.evaluate(() => {
+      META.heavy = true;
+      newGame('house');
+      const o = { start: HS.rooms.map(r => r.forts.filter(f => f.k === 'gastank').length).join('') };
+      houseDusk();
+      A.phase = 'wave';
+      A.maxHearts = A.hearts = 6;
+      houseGo(HS.rooms.findIndex(r => r.forts.some(f => f.k === 'gastank')));
+      const mk = k => {
+        const m = aSpawn(k, 'door');
+        m.st = 'walk';
+        m.z = 0.4;
+        m.elite = null;
+        return m;
+      };
+      const s = mk('shambler'),
+        br = mk('brute'),
+        bh = br.hp;
+      aHitProp(
+        A.props.find(p => p.kind === 'gastank'),
+        999,
+        'pistol',
+      );
+      for (let i = 0; i < 100; i++) (houseUpdate(1 / 30), arenaUpdate(1 / 30));
+      o.small = s.st;
+      o.big = +(1 - br.hp / bh).toFixed(2);
+      o.hearts = A.hearts;
+      o.barrels = A.props.filter(p => p.kind === 'barrel' && !p.dead).length;
+      o.left = HS.rooms[HS.cur].forts.filter(f => f.k === 'gastank').length;
+      A.hearts = 1.5;
+      A.gas = Object.assign({}, AR.props.gastank.gas, { t: 0.05 });
+      for (let i = 0; i < 10; i++) (houseUpdate(1 / 30), arenaUpdate(1 / 30));
+      o.low = A.hearts;
+      return o;
+    });
+    report(
+      'custom: 煤氣罐——廚房開局一罐；小怪炸死、大怪重傷、油桶一起炸、炸掉就沒了',
+      gt.start === '001' && gt.small === 'dead' && gt.big >= 0.55 && gt.big < 1 && gt.barrels === 0 && gt.left === 0,
+      JSON.stringify(gt),
+    );
+    report('custom: 煤氣爆炸時你在場掉兩心，但最少留半顆心', gt.hearts === 4 && gt.low === 0.5, JSON.stringify(gt));
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

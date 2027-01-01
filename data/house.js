@@ -22,7 +22,7 @@
    day：白天行動點與各項價格（零件）。升級類的價格逐級倍增；perkGrow＝工坊的強化每買一個，之後的價格乘上這個倍率 */
 window.HG_DATA=window.HG_DATA||{};
 HG_DATA.house={
-  rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner',note:'入口最少',fixtures:[['ext',0.55,0.5],['wardrobe',-0.78,0.3]]},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門',note:'正門最寬：猛攻大多衝這裡；巨口也從正門進來',surge:0.7,boss:true,fixtures:[['lamp',0,0.42],['hearth',0.7,0.24]]},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門',note:'有瓦斯桶；拆除者與膨脹者愛走這邊',bias:{wrecker:4,bloater:2.5},fixtures:[['barrel',-0.55,0.32],['barrel',0.6,0.36],['stove',-0.8,0.26]]}],
+  rooms:[{name:'左 · 臥室',stage:'h_bed',door:'inner',note:'入口最少',fixtures:[['ext',0.55,0.5],['wardrobe',-0.78,0.3]]},{name:'前 · 客廳',stage:'h_living',door:'outer',doorName:'正門',note:'正門最寬：猛攻大多衝這裡；巨口也從正門進來',surge:0.7,boss:true,fixtures:[['lamp',0,0.42],['hearth',0.7,0.24]]},{name:'右 · 廚房',stage:'h_kitchen',door:'outer',doorName:'後門',note:'開局有一罐煤氣和灑水閥；拆除者與膨脹者愛走這邊',bias:{wrecker:4,bloater:2.5},fixtures:[['barrel',-0.55,0.32],['barrel',0.6,0.36],['sprinkler',0.82,0.24]],startForts:[['gastank',-0.8,0.26]]}],
   startScrap:8,
   /* 白天的訪客：第 from 夜之後，每個白天有 chance 的機率來一個（每種一局一次）。選項的內容寫在 js/house_visit.js
      merchant 流浪商人：part 一個插件的價錢、ammo 兩份子彈的價錢｜stranger 受傷的陌生人：gift 給草藥後他留下的零件、rest 讓他休息一天後留下的零件｜neighbor 鄰居：lend 借他多少零件 */
@@ -71,7 +71,7 @@ hiveX:{hp:650,easyHp:0.6,
   /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */
   /* 工事可以擺在地上任何位置（白天「到房間裡佈置工事」）。max＝每個方向各種最多幾個｜gap＝兩個工事之間至少隔多遠 [橫向, 遠近]
      area＝可以擺的範圍 [u 最小, u 最大, z 最小, z 最大]｜sandbagLanes / sandbagZ＝維修工自己堆沙包時用的預設位置｜turretAt＝砲塔的預設位置 */
-  forts:{max:{sandbag:5,barrel:4,locker:1},gap:[0.2,0.07],area:[-0.85,0.85,0.2,0.8],sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
+  forts:{max:{sandbag:5,barrel:4,locker:1,gastank:1},gap:[0.2,0.07],area:[-0.85,0.85,0.2,0.8],sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
   turretHp:4,
   devices:{sensor:{name:'感應器',key:'g',drain:0.25,tip:'看得到沒面對的方向的狀況'},fence:{name:'鐵網',key:'j',drain:0.2,dps:2.2,breakMul:0.5,tip:'打這些入口的怪被電、破門慢一半'}},
   ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:0,brace:[3,0.4],doorMul:2,doorPrefer:{brute:4,bloater:3,shambler:1.5,runner:0.4,climber:0.2},   // doorMul＝對外的門耐久是窗的幾倍；doorPrefer＝各怪種選門的偏好倍率
@@ -102,6 +102,6 @@ hiveX:{hp:650,easyHp:0.6,
   trips:{perDay:1,offer:2,minHp:2,depth:[2,0.5,1.5],full:8,parts:2,gunAt:2,
     places:{gas:{stage:'gas',gun:'launcher',dev:'sprinkler'},store:{stage:'store',gun:'arc',dev:'alarm'},warehouse:{stage:'warehouse',gun:'nailgun'},basement:{stage:'basement',gun:null,dev:'steam'}},
     devAt:[[-0.9,0.5],[0.9,0.5],[0,0.06]]},   // dev＝第一次清完那個地點帶回家的機關（自己選裝在哪個方向）｜devAt＝裝在房間裡的位置（同一個方向的第 1、2、3 個）
-  day:{apBase:2,rest:2,turretFix:5,fence:8,sandbag:6,locker:8,scavenge:{again:0.65,scrap:[5,9],hurt:0.3,minHp:1.5,   // hurt＝回程被咬的機率（-1 心）｜minHp＝血少於這個不能出門
+  day:{apBase:2,rest:2,turretFix:5,fence:8,sandbag:6,locker:8,gastank:12,scavenge:{again:0.65,scrap:[5,9],hurt:0.3,minHp:1.5,   // hurt＝回程被咬的機率（-1 心）｜minHp＝血少於這個不能出門
     weapon:0.35},upgrade:[8,20,48],turret:[14,30,60],generator:[12,32],barrels:2,perk:8,perkGrow:1.45,nailUp:[7,10],lootUp:[7,10]},
 };

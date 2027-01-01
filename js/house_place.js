@@ -3,7 +3,7 @@
    操作：點下面的東西拿起一個新的 → 點地上放下；點已經擺好的東西可以拿起來換位置；拿著的時候可以按「拆掉」。
    工事存在 room.forts（[{k,u,z}]），砲塔的位置在 room.turAt。規則（上限、間距、範圍）在 data/house.js 的 forts。 */
 const HPL = { room: 1, phase: '', hold: null, ent: null }; // ent＝選了哪個入口（加固、通電鐵網）｜hold＝手上拿著的 { k, from: 原本那個工事｜'turret'｜null（新買的） }
-const HPL_NAME = { sandbag: '沙包', barrel: '油桶', locker: '躲藏櫃', turret: '砲塔' };
+const HPL_NAME = { sandbag: '沙包', barrel: '油桶', locker: '躲藏櫃', turret: '砲塔', gastank: '煤氣罐' };
 /* 打開（或重新整理）這個方向的預覽：照現在的佈置擺出一間房 */
 function hPlaceOpen(i) {
   const r = HS.rooms[i];
@@ -28,6 +28,7 @@ function hPlaceItems() {
     it('sandbag', D.sandbag, hFortN(r, 'sandbag'), F.max.sandbag, '擋住怪的路，怪要拆或繞；也擋得住觸手'),
     it('barrel', D.barrels, hFortN(r, 'barrel'), F.max.barrel, '打爆會炸一片並留火；只用一晚'),
     it('locker', D.locker, hFortN(r, 'locker'), F.max.locker, '同伴可以躲進去'),
+    it('gastank', D.gastank, hFortN(r, 'gastank'), F.max.gastank, '打破後 3 秒整間爆炸：小怪全滅、大怪重傷；你要先轉到別的方向'),
   ];
   const c = D.turret[r.turret];
   out.push(
@@ -43,7 +44,7 @@ function hPlaceItems() {
           tip: '自動開火（要亮燈）。買了之後點它可以換位置；買和升級各要 1 行動',
         },
   );
-  return out.map((x, i) => Object.assign(x, { x: 348 + i * 92, y: 482, w: 88, h: 46 }));
+  return out.map((x, i) => Object.assign(x, { x: 340 + i * 82, y: 482, w: 79, h: 46 }));
 }
 /* 已經擺好的東西在畫面上的位置（用來點選） */
 function hPlacePlaced() {
@@ -59,7 +60,7 @@ function hPlacePlaced() {
   });
 }
 const HPL_BACK = [760, 482, 176, 46];
-const HPL_DROP = [652, 430, 100, 40]; // 拿著東西時：拆掉／放下
+const HPL_DROP = [652, 406, 100, 40]; // 拿著東西時：拆掉／放下
 /* 選了入口之後出現的兩顆按鈕（加固、通電鐵網）和這個入口在畫面上的框 */
 const hPlaceEntBtns = () =>
   HPL.ent ? hEntActions(HPL.ent).map((b, i) => Object.assign(b, { x: 300 + i * 198, y: 66, w: 190, h: 40 })) : [];
@@ -304,14 +305,14 @@ function hPlaceDraw() {
     ctx.fillText(it.label || HPL_NAME[it.k] + ' ' + it.n + '/' + it.max, it.x + 5, it.y + 18);
     ctx.fillStyle = it.on ? '#ffd24a' : '#667';
     ctx.font = '11px monospace';
-    ctx.fillText(it.cost === undefined ? '' : it.cost + ' 零件' + (it.ap ? ' · 1 行動' : ''), it.x + 5, it.y + 36);
+    ctx.fillText(it.cost === undefined ? '' : it.cost + (it.ap ? '零件 1行動' : ' 零件'), it.x + 5, it.y + 36);
   }
   if (H0) btn(HPL_DROP, H0.from && H0.from !== 'turret' ? '拆掉' : '放下', true);
   if (tip) {
-    rect(348, 452, 296, 24, 'rgba(8,10,16,0.92)');
+    rect(340, 452, 410, 24, 'rgba(8,10,16,0.92)');
     ctx.fillStyle = '#8fb';
     ctx.font = '12px monospace';
-    ctx.fillText(tip, 354, 468);
+    ctx.fillText(tip, 346, 468);
   }
   btn(HPL_BACK, '回白天畫面', true);
 }

@@ -2019,6 +2019,7 @@ function aBehave(m, dt) {
       }
       return;
     case 'lwind':
+      if (m.rootT > 0) return; // 被釘住／夾住：跳不起來，等掙脫了再說
       m.t -= dt;
       if (m.t <= 0) {
         m.st = 'leap';
@@ -2027,6 +2028,15 @@ function aBehave(m, dt) {
       }
       return; // 蹲下蓄力（看得到「！」）才起跳
     case 'leap':
+      if (m.rootT > 0) {
+        // 跳到一半被釘住：摔下來，這一撲落空（不然牠會留在原地，傷害卻照樣算）
+        m.air = 0;
+        m.st = 'hurt';
+        m.t = 0.5;
+        m.hf = 0;
+        aSay(m, '被釘下來了', '#7fe0c0');
+        return;
+      }
       m.air += dt / M.leapTime;
       m.z = lerp(m.z0, AR.atkZ, clamp(m.air, 0, 1));
       if (m.air >= 1) {

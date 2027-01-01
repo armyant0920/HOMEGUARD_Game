@@ -470,6 +470,26 @@ const SUITES = {
       JSON.stringify(bk),
     );
     report('custom: 巨口血量在階段門檻上時，重砸一樣打得斷', bk.gate === 'b_stag', JSON.stringify(bk));
+    // 撲到一半被釘住：摔下來、不會隔空咬到人
+    const pn = await p.evaluate(() => {
+      META.heavy = true;
+      newGame('route');
+      aBegin(routeEnc({ type: 'defend', variant: null, loc: 'church', dark: false, done: false }, 3, null));
+      A.queue = [];
+      A.mons = [];
+      A.maxHearts = A.hearts = 50;
+      const m = aSpawn('runner', 'door');
+      m.elite = null;
+      m.st = 'leap';
+      m.air = 0.3;
+      m.z = m.z0 = 0.5;
+      m.hp = m.maxHp = 9999;
+      aHit(m, 1, { w: 'nailgun', pin: 2 });
+      const z = m.z;
+      for (let i = 0; i < 45; i++) arenaUpdate(1 / 30);
+      return { hurt: 50 - A.hearts, moved: +(m.z - z).toFixed(2), st: m.st };
+    });
+    report('custom: 撲到一半被釘住會摔下來，不會留在原地卻照樣咬到人', pn.hurt === 0, JSON.stringify(pn));
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

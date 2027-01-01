@@ -15,7 +15,7 @@ const TL = {
     this.log = {
       format: 'homeguard-playlog',
       version: 1,
-      build: 'v116',
+      build: 'v117',
       mode,
       meta: Object.assign({ hard: META.heavy !== false }, meta), // hard＝一般難度（false＝簡單）
       started: new Date().toISOString(),

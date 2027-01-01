@@ -417,7 +417,7 @@ const SUITES = {
       o.early = false;
       for (let i = 0; i < 30 * 200 && !HS.bossDone; i++) {
         tick();
-        if (boss()) o.early = true;
+        if (boss() && !HS.bossDone) o.early = true; // 登場的那一幀不算
         if (i % 5 === 0) {
           for (const m of A.mons) if (m.st !== 'dead') aHit(m, 1e6, { w: 'pistol', raw: true });
           for (const r of HS.rooms) for (const m of r.store.mons) m.st = 'dead';

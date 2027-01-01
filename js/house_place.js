@@ -41,9 +41,8 @@ function hPlaceItems() {
           act: 'up',
           label: r.turret ? '砲塔 Lv' + r.turret + (c === undefined ? '（滿）' : ' → ' + (r.turret + 1)) : '砲塔',
           cost: c,
-          ap: 1,
-          on: c !== undefined && sc >= c && HS.ap > 0,
-          tip: '自動開火（要亮燈）。買了之後點地上決定位置，之後點它可以再搬；買和升級各要 1 行動',
+          on: c !== undefined && sc >= c,
+          tip: '自動開火（要亮燈）。買了之後點地上決定位置，之後點它可以再搬',
         },
   );
   return out.map((x, i) => Object.assign(x, { x: 348 + i * 92, y: 482, w: 88, h: 46 }));
@@ -117,7 +116,7 @@ function hPlaceClick(mx, my) {
           // 砲塔：買／升級／修理是立刻生效的；位置之後點它再搬
           A.scrap -= it.cost;
           if (it.act === 'fix') r.turHp = AR_H.turretHp;
-          else ((HS.ap -= 1), r.turret++, (r.turHp = AR_H.turretHp));
+          else (r.turret++, (r.turHp = AR_H.turretHp));
           if (it.act === 'up' && r.turret === 1) HPL.hold = { k: 'turret', from: 'turret' }; // 剛買的：直接拿在手上，點地上決定擺哪
           TL.ev('day', { a: r.name.split(' · ')[1] + '：' + it.label, ap: HS.ap, scrap: Math.floor(A.scrap), view: 1 });
           sfx.build();

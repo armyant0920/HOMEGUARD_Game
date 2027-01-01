@@ -89,10 +89,11 @@ HG_DATA.arena={
   /* 飛行物：dur 飛幾秒｜r 判定半徑｜size/grow 飛到面前時放大多少｜arc 拋物線的高度｜spread 落點左右的誤差｜hp 要打幾點才掉｜dmg 打中你扣幾心
      path＝飛法：arc 拋物線（預設）｜line 直直飛過來｜roll 沿著地板滾過來（會彈跳）
      shape＝外型：chunk 石塊（預設）｜blob 一團黏液｜fire 火球（拖著火星）｜wisp 鬼火｜nade 手榴彈｜blade 旋轉的金屬片｜boulder 圓石。col＝[外框, 主色, 亮面] */
-  projectiles:{web:{dur:1.8,r:8,size:3.2,grow:2.6,arc:26,spread:40,hp:1,dmg:0},acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},oil:{dur:1.7,r:8,size:3.4,grow:2.6,arc:46,spread:50,hp:3,dmg:0,shape:'blob',col:['#0b0a10','#1a1a26','#6a5ab0']},ember:{dur:1.5,r:8,size:3.4,grow:2.6,arc:40,spread:50,hp:3,dmg:1,shape:'fire',col:['#3a1206','#ff6a1e','#ffd85a']},
-    flashbang:{dur:1.7,r:6,size:3,grow:2.6,arc:60,spread:36,hp:1,dmg:0,shape:'nade',col:['#0b0a10','#c8c8d4','#ffffff']},oilthrow:{dur:2,r:13,size:3.6,grow:2,arc:70,spread:26,hp:45,dmg:3,shape:'oilman',col:['#0b0a10','#16161e','#6a5ab0']},
+  /* pop＝在半空中被打爆時對附近的怪的效果：r 畫面上的半徑（像素）｜dmg 傷害（會照爆炸的倍率放大）｜stun 暈幾秒｜boom 有爆炸的畫面 */
+  projectiles:{web:{dur:1.8,r:8,size:3.2,grow:2.6,arc:26,spread:40,hp:1,dmg:0},acid:{dur:1.7,r:7.5,size:3.2,grow:2.6,arc:34,spread:60,hp:1,dmg:1,pop:{r:46,dmg:3,text:'酸液濺開'}},spike:{dur:1.15,r:6,size:3.4,grow:3,arc:10,spread:40,hp:1,dmg:1},oil:{dur:1.7,r:8,size:3.4,grow:2.6,arc:46,spread:50,hp:3,dmg:0,shape:'blob',col:['#0b0a10','#1a1a26','#6a5ab0']},ember:{dur:1.5,r:8,size:3.4,grow:2.6,arc:40,spread:50,hp:3,dmg:1,shape:'fire',col:['#3a1206','#ff6a1e','#ffd85a']},
+    flashbang:{dur:1.7,r:6,size:3,grow:2.6,arc:60,spread:36,hp:1,dmg:0,pop:{r:110,stun:2.5,text:'在牠們中間閃了'},shape:'nade',col:['#0b0a10','#c8c8d4','#ffffff']},oilthrow:{dur:2,r:13,size:3.6,grow:2,arc:70,spread:26,hp:45,dmg:3,shape:'oilman',col:['#0b0a10','#16161e','#6a5ab0']},
     spore:{dur:4.2,r:13,size:3,grow:2.2,arc:8,spread:60,hp:5,dmg:0,path:'line',shape:'cloud',col:['#1e3a12','#5a9a3a','#b8e890']},swarm:{dur:1.9,r:13,size:3.4,grow:2.2,arc:18,spread:36,hp:10,dmg:2,shape:'swarm',col:['#0b0a10','#3a2a20','#ff3030']},
-    nade:{dur:1.7,r:6,size:3,grow:2.6,arc:64,spread:36,hp:1,dmg:2,shape:'nade',col:['#0b0a10','#4a6a34','#8aa860']},punch:{dur:1.15,r:6.5,size:3.2,grow:2.8,arc:4,spread:50,hp:3,dmg:1,path:'line',shape:'blade',col:['#0b0a10','#8a94a6','#e8e8f0']},
+    nade:{dur:1.7,r:6,size:3,grow:2.6,arc:64,spread:36,hp:1,dmg:2,pop:{r:72,dmg:12,stun:0.8,boom:true,text:'在半空中炸了'},shape:'nade',col:['#0b0a10','#4a6a34','#8aa860']},punch:{dur:1.15,r:6.5,size:3.2,grow:2.8,arc:4,spread:50,hp:3,dmg:1,path:'line',shape:'blade',col:['#0b0a10','#8a94a6','#e8e8f0']},
     boulder:{dur:2,r:8,size:3.6,grow:2.4,arc:0,spread:50,hp:7,dmg:1,path:'roll',shape:'boulder',col:['#0b0a10','#5a4a40','#8a7a66']},
     soul:{dur:1.5,r:7,size:3.2,grow:2.6,arc:18,spread:50,hp:2,dmg:1,shape:'wisp',col:['#0b140a','#4a9a3a','#c8ff9a']},rock:{dur:1.4,r:7,size:3.4,grow:2.4,arc:50,spread:60,hp:5,dmg:1}},
   /* 攜帶式砲塔（C）：放在準心指的地上，自己射最近的怪。ammo 發打完就報廢；也會被怪打壞。start＝開局帶幾座 */

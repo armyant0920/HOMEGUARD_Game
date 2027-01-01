@@ -61,6 +61,24 @@ function aClearAt(u, z, hw) {
       if (zz >= z && Math.abs(u + d) <= 0.85 && !hid(u + d, zz)) return [u + d, zz];
   return [u, z];
 }
+/* 飛行物在半空中被打爆：有的會波及附近的怪（士兵的手榴彈炸開、閃光彈閃到牠們、酸液濺開）。回傳要顯示的字 */
+function aProjPop(pr, pp) {
+  const P = (AR.projectiles[pr.kind] || {}).pop;
+  if (!P) return '';
+  let n = 0;
+  for (const m of aAlive()) {
+    if (m.kind === 'core' || m.st === 'enter') continue;
+    const q = aPos(m);
+    if (Math.hypot(q.x - pp.x, q.y - m.M.h * q.s * 0.5 - pp.y) > P.r) continue;
+    n++;
+    if (P.dmg) aHit(m, P.dmg * aThrowMulFor(m), { w: 'grenade', raw: true, stun: P.stun || 0, knock: 0.1 });
+    else if (P.stun && !m.M.phased && !m.M.part) ((m.frozen = Math.max(m.frozen || 0, P.stun)), xCancelWind(m));
+  }
+  if (P.boom)
+    (A.fx.push({ kind: 'boom', x: pp.x, y: pp.y, r: P.r, t: 0, life: 0.3 }), sfx.boom(), (A.shake = Math.max(A.shake, 0.8)));
+  else A.fx.push({ kind: 'flash', x: pp.x, y: pp.y, r: P.r, t: 0, life: 0.25 });
+  return n ? P.text + '（' + n + ' 隻）' : P.text;
+}
 /* 開局帶基礎槍（撤離路線、逃離小鎮）：手槍以外的備彈只有一部分 */
 function aStartGuns() {
   const SG = AR.startGuns;
@@ -1635,7 +1653,7 @@ function aFire(burstShot) {
       hits++;
       if (pr.hp <= 0) {
         pr.dead = true;
-        aText(pp.x, pp.y - 8, '擊落', '#7fe0c0');
+        aText(pp.x, pp.y - 8, aProjPop(pr, pp) || '擊落', '#7fe0c0');
         A.score += 15;
         A.fx.push({
           kind: 'pop',
@@ -2647,7 +2665,13 @@ function aUpdFires(dt) {
       continue;
     }
     for (const m of aAlive())
-      if (m.st !== 'ceil' && m.kind !== 'core' && !(f.oil && m.M.tanker) && Math.abs(m.u - f.u) <= ru && Math.abs(m.z - f.z) <= rz) {
+      if (
+        m.st !== 'ceil' &&
+        m.kind !== 'core' &&
+        !(f.oil && m.M.tanker) &&
+        Math.abs(m.u - f.u) <= ru &&
+        Math.abs(m.z - f.z) <= rz
+      ) {
         m.burn += dps0 * aThrowMulFor(m) * dt;
         if (m.burn >= 1) {
           m.burn -= 1;

@@ -996,12 +996,13 @@ function aDrawOverlay() {
   const hl = A.hurtLog && A.hurtLog[A.hurtLog.length - 1];
   if (hl && A.t - hl.t < 2.2 && A.phase === 'wave') {
     // 剛剛是什麼打到你（心的下面）
-    ax.font = '8px monospace';
+    const txt = '▼ ' + (hl.label || aHurtName(hl.by)) + ' −' + hl.n;
+    ax.font = 'bold 10px monospace';
     ax.textAlign = 'left';
     ax.fillStyle = '#0b0a10';
-    ax.fillText('▼ ' + aHurtName(hl.by) + ' −' + hl.n, 9, 39);
+    ax.fillText(txt, 9, 41);
     ax.fillStyle = A.t - hl.t < 0.3 ? '#ffffff' : '#ff6a5a';
-    ax.fillText('▼ ' + aHurtName(hl.by) + ' −' + hl.n, 8, 38);
+    ax.fillText(txt, 8, 40);
   }
   if (A.hurtFlash > 0) {
     const a = A.hurtFlash * 0.6;

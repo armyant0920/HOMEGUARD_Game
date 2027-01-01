@@ -744,6 +744,49 @@ const SUITES = {
         dv.scrap === 50,
       JSON.stringify(dv),
     );
+    // 半空中打爆手榴彈會炸到附近的怪；白天加固和砲塔不花行動；夜裡有 T 電燈的按鈕
+    const pp = await p.evaluate(() => {
+      const o = {};
+      META.heavy = true;
+      newGame('route');
+      aBegin(routeEnc({ type: 'defend', variant: null, loc: 'church', dark: false, done: false }, 3, null));
+      A.queue = [];
+      A.mons = [];
+      const near = aSpawn('shambler', 'door'),
+        far = aSpawn('shambler', 'door');
+      for (const [m, u] of [
+        [near, 0],
+        [far, 0.8],
+      ])
+        ((m.st = 'walk'), (m.z = 0.5), (m.u = m.tu = u), (m.elite = null));
+      const q = aPos(near),
+        h = [near.hp, far.hp];
+      o.text = aProjPop({ kind: 'nade' }, { x: q.x, y: q.y - 30, r: 6 });
+      o.hit = near.hp < h[0] && far.hp === h[1];
+      o.none = aProjPop({ kind: 'rock' }, { x: q.x, y: q.y, r: 6 }) === '';
+      newGame('house');
+      A.scrap = 99;
+      HS.ap = 0;
+      const E = HS.rooms[1].ents[0],
+        acts = hEntActions(E);
+      o.freeFort = acts[0].on;
+      acts[0].act();
+      hPlaceOpen(1);
+      o.freeTurret = hPlaceItems().find(x => x.k === 'turret').on;
+      state = 'hday';
+      A.phase = HPL.phase;
+      o.ap = HS.ap;
+      houseDusk();
+      A.phase = 'wave';
+      o.chipT = housePanelChips().some(c => c.key === 'T');
+      return o;
+    });
+    report('custom: 在半空中打爆手榴彈會炸到附近的怪（遠的不會）', pp.hit && pp.none && /炸/.test(pp.text), JSON.stringify(pp));
+    report(
+      'custom: 守家白天加固入口和買砲塔不花行動；夜裡面板上有 T 電燈',
+      pp.freeFort && pp.freeTurret && pp.ap === 0 && pp.chipT,
+      JSON.stringify(pp),
+    );
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

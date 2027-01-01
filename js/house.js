@@ -989,6 +989,11 @@ function housePanelChips() {
       act: () => hToggleDev(dk),
     });
   }
+  {
+    const r = HS.rooms[HS.cur],
+      on = hPow(r) && r.lamps[0];
+    out.unshift({ key: 'T', label: '電燈', on, sub: on ? '開' : '關', act: () => hToggleLight(r) }); // 這個方向的燈
+  }
   const c = hComp();
   if (!c.dead && !c.K.alwaysFollow)
     out.push({
@@ -1107,7 +1112,16 @@ function hBackHit(r) {
     sfx.clang();
     hPropHurt(r, block, AR.blocking.dmg);
   } else if (!r.sv.dead) hSvHit(r.sv);
-  else aPlayerHurt(1, 'back');
+  else {
+    const n0 = (A.hurtLog || []).length,
+      side = r.name.split(' · ')[1];
+    aPlayerHurt(1, 'back');
+    const hl = A.hurtLog && A.hurtLog[A.hurtLog.length - 1];
+    if (hl && hl.by === 'back' && (A.hurtLog.length > n0 || A.t - hl.t < 0.05)) {
+      hl.label = side + '的怪從背後打你'; // 說清楚是哪個方向
+      aText(240, 196, side + '有怪在打你 — 轉過去', '#ff6a5a', true);
+    }
+  }
 }
 /* 沒看著的方向有多危險：畫面左右邊緣的警示。
    紅條越長＝最近的那隻越靠近你；走到身邊後整條閃爍，並且會開始扣血。 */
@@ -1456,7 +1470,7 @@ function hScavenge() {
   } else sfx.pickup();
   hLog(msg);
 }
-/* 一個入口可以做的強化（佈置畫面用）：加固一級（要 1 行動）、裝通電鐵網 */
+/* 一個入口可以做的強化（佈置畫面用）：加固一級、裝通電鐵網（都只花零件，不花行動） */
 function hEntActions(E) {
   const D = AR_H.day,
     sc = Math.floor(A.scrap),
@@ -1465,13 +1479,9 @@ function hEntActions(E) {
   return [
     {
       label: c === undefined ? '已是最高級' : '加固成' + AR_H.ent.names[E.lvl + 1],
-      sub:
-        c === undefined
-          ? ''
-          : '1 行動 · ' + c + ' 零件 · 耐久 ' + AR_H.ent.hp[E.lvl + 1] * (E.type === 'door' ? AR_H.ent.doorMul : 1),
-      on: HS.ap > 0 && c !== undefined && sc >= c,
+      sub: c === undefined ? '' : c + ' 零件 · 耐久 ' + AR_H.ent.hp[E.lvl + 1] * (E.type === 'door' ? AR_H.ent.doorMul : 1),
+      on: c !== undefined && sc >= c,
       act: () => {
-        HS.ap--;
         A.scrap -= c;
         E.lvl++;
         E.maxHp = hEntMax(E);

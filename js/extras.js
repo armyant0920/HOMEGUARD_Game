@@ -926,10 +926,11 @@ function xPropHit(p, by) {
 /* 場景機關的效果。回傳要顯示的那一句話 */
 const X_DEV = {
   ember(p, D, q) {
-    A.fires.push({ u: p.u, z: p.z + D.dz, t: D.fire });
+    if (D.wall) for (let u = D.wall[0]; u <= D.wall[1] + 0.001; u += D.wall[2]) A.fires.push({ u, z: p.z + D.dz, t: D.fire });
+    else A.fires.push({ u: p.u, z: p.z + D.dz, t: D.fire });
     aDebris(q.x, q.y - 10 * q.ps, 18, q.y, ['#ff6a1e', '#ffd85a', '#3a2a20']);
     sfx.boom();
-    return '火星濺出來了';
+    return D.wall ? '火牆！橫在門口前面' : '火星濺出來了';
   },
   sprinkler(p, D) {
     const inZone = o => Math.abs(o.u - p.u) <= D.zone; // zone＝只澆這麼寬的一區（很大＝整個房間）

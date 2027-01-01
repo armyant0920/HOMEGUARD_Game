@@ -247,6 +247,11 @@ function hSvDraw(sv) {
   ax.restore();
   const top = q.y - sv.K.tall * s + duck - 8;
   for (let i = 0; i < sv.hp; i++) ar(ax, q.x - sv.maxHp * 3 + i * 6, top, 4, 4, '#ff6a6a');
+  // 電工修砲塔：頭上一條進度
+  if (sv.fixing && sv.safe) {
+    ar(ax, q.x - 10, top - 16, 20, 3, '#300');
+    ar(ax, q.x - 10, top - 16, 20 * clamp(sv.workT / sv.K.fixTurret, 0, 1), 3, '#ffe060');
+  }
   // 正在發揮專長：頭上一個小圖示在動
   if (sv.safe && sv.busy) {
     const bob = Math.sin(A.t * 8) > 0 ? 0 : 1;
@@ -259,7 +264,10 @@ function hSvStatus(sv) {
   if (sv.dead) return '已遇害';
   if (sv.st === 'flee') return '在逃！沒有掩體';
   if (!sv.safe) return '正在找掩體';
-  if (sv.kind === 'electric') return sv.fixing ? '修砲塔中' : '這個方向自己供電，並替全屋發電';
+  if (sv.kind === 'electric')
+    return sv.fixing
+      ? '修砲塔中 ' + Math.round((sv.workT / sv.K.fixTurret) * 100) + '%'
+      : '這個方向自己供電、鐵網更強，並替全屋發電';
   if (sv.kind === 'fixer') return sv.building ? '正在堆沙包' : sv.busy ? '修補入口中' : '待命（入口都是好的）';
   return sv.busy ? '在你身邊幫忙裝彈（收著的槍會自己裝填）' : '不在你身邊，幫不上忙';
 }

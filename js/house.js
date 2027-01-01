@@ -125,7 +125,7 @@ registerMode({
   lines: [
     '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
     '每晚帶一個同伴（白天選：維修工、電工或小孩）。他跟著你轉身；按 H 叫他留在原地做事。躲好了才能發揮專長。',
-    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈 · J 這個方向的鐵網 · H 同伴跟著／留守',
+    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈 · J 這個方向的鐵網 · H 同伴跟著／留守（小孩永遠跟著）',
   ],
   start: () => houseStart(),
   best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
@@ -229,6 +229,7 @@ const hAlive = () => HS.team.filter(c => !c.dead).length;
 /* 每晚開始時，為一個房間準備新的內容（白天買的油桶在這時擺上） */
 function hMkStore(room, preview) {
   const store = aRoomNew(room.stage);
+  store.breaks = []; // 家裡牆上的鐘和畫只是裝飾，不能打破拿東西
   for (const f of AR_H.rooms[room.i].fixtures || []) store.props.push(aMkProp(f[0], f[1], f[2])); // 這個方向每晚都有的東西
   (room.devs || []).forEach((k, i) => store.props.push(aMkProp(k, AR_H.trips.devAt[i % 3][0], AR_H.trips.devAt[i % 3][1]))); // 從外面帶回來裝的機關
   // 你擺的工事：沙包、躲藏櫃、油桶（油桶只用一晚）、砲塔
@@ -605,7 +606,8 @@ function houseUpdate(dt) {
       }
     }
     const fenced = E.elec && hFenceOn(HS.rooms[E.room]);
-    if (fenced) o.hp -= AR_H.devices.fence.dps * dt;
+    const ek = fenced && hSelfPowered(HS.rooms[E.room]) ? HS.rooms[E.room].sv.K : null; // 電工在這個方向：鐵網更強
+    if (fenced) o.hp -= AR_H.devices.fence.dps * (ek ? ek.fenceDps : 1) * dt;
     if (o.hp <= 0) {
       const M = AR.monsters[o.kind];
       A.kills++;
@@ -618,7 +620,9 @@ function houseUpdate(dt) {
     E.braceT = Math.max(0, (E.braceT || 0) - dt);
     // 天快亮時怪發狂：力道加倍，而且修補的加成、鐵網都擋不住（不然這一夜可能永遠結束不了）
     const soften =
-      HS.dawn && !HS.hv ? AR_H.dawnRage : (E.braceT > 0 ? EN.brace[1] : 1) * (fenced ? AR_H.devices.fence.breakMul : 1);
+      HS.dawn && !HS.hv
+        ? AR_H.dawnRage
+        : (E.braceT > 0 ? EN.brace[1] : 1) * (fenced ? AR_H.devices.fence.breakMul * (ek ? ek.fenceBreak : 1) : 1);
     E.hp -= soften * EN.breakDps * (EN.kindMul[o.kind] || 1) * dt;
     E.shake = 0.15;
     o.t += dt;
@@ -750,6 +754,17 @@ function houseUpdate(dt) {
     }
   // 亮處的怪：變慢、容易硬直；暗影在亮處會被燒
   for (const m of A.mons) if (m.st !== 'dead' && hLitAt(cur, m.u)) m.lit = Math.max(m.lit || 0, 0.12);
+  // 小孩的手電筒：不管這個方向有沒有開燈，照著離你最近的那隻怪（牠算在亮處：變慢、容易硬直，畫面上也看得到）
+  if (!cur.sv.dead && cur.sv.K && cur.sv.K.lightR) {
+    const m = aFoes()
+      .filter(o => o.st !== 'enter' && o.st !== 'ceil' && !o.M.part)
+      .sort((a, b) => b.z - a.z)[0];
+    if (m) {
+      const q = aPos(m);
+      m.lit = Math.max(m.lit || 0, 0.12);
+      A.spots.push({ x: q.x, y: q.y - m.M.h * q.s * 0.5, r: cur.sv.K.lightR * Math.max(0.7, q.s) });
+    }
+  }
   if (drain) {
     HS.power -= drain * dt;
     if (HS.power <= 0) {
@@ -953,7 +968,7 @@ function hToggleDev(dk) {
 }
 function hToggleFollow() {
   const c = hComp();
-  if (c.dead) return;
+  if (c.dead || c.K.alwaysFollow) return; // 小孩永遠跟著你
   c.follow = !c.follow; // 留在原地 ⇄ 跟著我
   if (c.follow) hSvSend(HS.cur);
   sfx.toggle();
@@ -973,7 +988,7 @@ function housePanelChips() {
     });
   }
   const c = hComp();
-  if (!c.dead)
+  if (!c.dead && !c.K.alwaysFollow)
     out.push({
       key: 'H',
       label: c.K.name[0] + (c.K.name[1] || ''),
@@ -1601,7 +1616,7 @@ function houseDayButtons() {
   );
   add(712, 432, 224, '改裝槍枝', '升級每把槍 · 插件 ' + A.partsBag.length + ' 個', true, () => benchOpen());
   // 今晚帶誰
-  const SKILL = { fixer: '修入口與沙包', electric: '他在的方向自己供電', kid: '盯著別的方向、幫你裝彈' };
+  const SKILL = { fixer: '修入口與沙包', electric: '他在的方向自己供電', kid: '盯著別的方向、手電筒照最近的怪、幫你裝彈' };
   HS.team.forEach((c, i) => {
     add(
       712 + i * 76,

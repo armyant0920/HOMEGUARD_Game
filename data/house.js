@@ -60,13 +60,13 @@ hiveX:{hp:650,easyHp:0.6,
      同伴預設跟著你轉身（travel＝他走到新的方向要幾秒），按 H 可以叫他留在原地，再按一次叫他過來。
      speed＝[左右, 遠近] 的移動速度｜home＝沒事時站的位置 [u, z]
      coverDmg＝人躲在掩體後面挨打時，掩體受的傷害｜hunters＝各怪種把倖存者當目標的機率
-     kinds：hp 挨幾下會死｜electric：他所在的方向自己供電（燈、砲塔、鐵網不靠全屋的電，停電夜也能用），另外每秒替全屋發 gen 的電；fixTurret 幾秒修好砲塔
+     kinds：hp 挨幾下會死｜electric：他所在的方向的鐵網更強（電擊 ×fenceDps、破門速度再 ×fenceBreak）；他所在的方向自己供電（燈、砲塔、鐵網不靠全屋的電，停電夜也能用），另外每秒替全屋發 gen 的電；fixTurret 幾秒修好砲塔｜kid：watch＝看得到沒面對的方向、alwaysFollow＝永遠跟著你（不能留守）、lightR＝手電筒照著離你最近的那隻怪（光圈半徑）
             fixer.bags / bagTime：沒東西可修、這邊也沒有怪時，花 bagTime 秒堆一格沙包，每晚最多 bags 格
             kid：在你身邊時幫你裝彈（收著的槍會自己裝填）｜fixer.repair 每秒修入口多少耐久
             kid.fitsLocker 躲得進躲藏櫃、lightR 手電筒照亮的半徑
      tall＝身高（畫血量與圖示的位置用）。外觀在 js/sprites_arena.js 的 SURVIVOR_LOOKS */
   survivors:{team:['fixer','electric','kid'],travel:1.6,speed:[0.55,0.28],home:[0.7,0.72],coverDmg:6,hunters:{crawler:0.6,runner:0.5,shambler:0.25,climber:0.4},
-    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10},fixer:{name:'維修工',hp:3,tall:54,repair:14,bags:1,bagTime:8},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,ammoEvery:12,lightR:46,watch:true}},
+    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10,fenceDps:2.5,fenceBreak:0.4},fixer:{name:'維修工',hp:3,tall:54,repair:14,bags:1,bagTime:8},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,ammoEvery:12,lightR:46,watch:true,alwaysFollow:true}},
   },
   /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */
   /* 工事可以擺在地上任何位置（白天「到房間裡佈置工事」）。max＝每個方向各種最多幾個｜gap＝兩個工事之間至少隔多遠 [橫向, 遠近]

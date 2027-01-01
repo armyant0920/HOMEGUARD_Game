@@ -217,7 +217,7 @@ HG_DATA.arena={
     /* 守家各房間的固定機關（data/house.js 的 fixtures）。行為在 js/extras.js。
        stove 瓦斯爐：打壞後瓦斯外洩 gas.t 秒，然後整個房間爆炸一次（dmg 對所有怪；你面對著的話扣 1 心但不致命）
        場景機關（dev）：開槍打它就啟動，之後要等 cd 秒才能再用；打不壞。kind＝哪一種效果（行為在 js/extras.js 的 X_DEV）：
-         ember 壁爐：火星濺出來在前面燒 fire 秒｜sprinkler 灑水總閥：滅掉所有的火、沖掉酸液和地上的油、洗掉你身上的油，場上的怪淋濕 wet 秒（變慢，結冰的時間 ×freeze）
+         ember 壁爐：開槍打它，火星濺成一道橫跨房間的火牆（wall），燒 fire 秒｜sprinkler 灑水總閥：滅掉所有的火、沖掉酸液和地上的油、洗掉你身上的油，場上的怪淋濕 wet 秒（變慢，結冰的時間 ×freeze）
          steam 蒸氣閥：前方這一排（橫向 ru 以內）的怪被燙傷 dmg、推回去 push、暈 stun 秒｜power 配電箱：全場亮 light 秒（怕光的被逼退、暗影被燒），之後跳電暗 dark 秒
          alarm 警報器：響 t 秒，還沒走過它的怪都往它走
        wardrobe 衣櫃：裡面躲著一隻怪，amb 秒之間隨機一個時間自己衝出來；先把衣櫃打爛，牠會摔出來暈 stun 秒，還會掉一樣東西 */
@@ -225,7 +225,7 @@ HG_DATA.arena={
     /* 煤氣罐（可以自己擺的工事）：打破後漏氣 gas.t 秒，然後整個房間爆炸——一般的怪直接炸死（kill），菁英和大型怪扣最大血量的 big，BOSS 照一般爆炸的算法吃 dmg；
        地上的油和油桶一起引爆；你還在這個方向的話扣 hurt 心（不致命，最少留半顆心） */
     gastank:{hp:5,hw:10,h:36,gas:{t:3,dmg:40,kill:true,big:0.6,hurt:2}},
-    hearth:{hp:99999,hw:17,h:30,dev:{kind:'ember',name:'壁爐',cd:16,fire:5,dz:0.14}},
+    hearth:{hp:99999,hw:17,h:30,dev:{kind:'ember',name:'壁爐',cd:26,fire:6,dz:0.16,wall:[-0.72,0.72,0.24]}},   // wall＝火牆：從哪到哪、每隔多寬一團火（橫跨整個房間）
     sprinkler:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水總閥',uses:3,cd:20,wet:8,slow:0.3,freeze:1.7,zone:9,wetT:4}},
     sprinklerZ:{hp:99999,hw:7,h:30,dev:{kind:'sprinkler',name:'灑水口',uses:2,cd:14,wet:8,slow:0.3,freeze:1.7,zone:0.36,wetT:6}},   // zone＝只澆左右這麼寬的一區（加油站分左、中、右三個）；wetT＝那一區濕幾秒（期間點不著火）
     steam:{hp:99999,hw:9,h:26,dev:{kind:'steam',name:'蒸氣閥',cd:15,ru:0.58,dmg:7,push:0.9,stun:1.6,shove:0.45}},

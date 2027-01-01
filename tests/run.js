@@ -611,6 +611,59 @@ const SUITES = {
       ms.hold === 'turret' && ms.turAt === '0.3,0.5' && ms.items.indexOf('locker') < 0,
       JSON.stringify(ms),
     );
+    // 同伴與家裡的機關：小孩永遠跟著、照最近的怪；電工的方向鐵網更強；壁爐是一道火牆；牆上的東西打不破
+    const cp = await p.evaluate(() => {
+      const o = {},
+        tick = n => {
+          for (let i = 0; i < n; i++) (houseUpdate(1 / 30), arenaUpdate(1 / 30));
+        },
+        night = kind => {
+          META.heavy = true;
+          newGame('house');
+          HS.comp = HS.team.findIndex(c => c.kind === kind);
+          HS.rooms.forEach(r => r.ents.forEach(e => (e.elec = true)));
+          houseDusk();
+          A.phase = 'wave';
+          A.maxHearts = A.hearts = 50;
+          HS.spawnT = 999;
+          tick(90);
+          A.mons = [];
+          HS.out = [];
+        };
+      night('kid');
+      hToggleFollow();
+      o.follow = hComp().follow && !housePanelChips().some(c => c.key === 'H');
+      HS.rooms[HS.cur].lamps = [false, false, false];
+      const far = aSpawn('shambler', 'door'),
+        near = aSpawn('shambler', 'door');
+      for (const [m, z] of [
+        [far, 0.3],
+        [near, 0.6],
+      ])
+        ((m.st = 'walk'), (m.z = z), (m.spd0 = 0.0001));
+      tick(6);
+      o.light = near.lit > 0 && !(far.lit > 0);
+      o.breaks = A.breaks.length;
+      const hp = A.props.find(p => p.kind === 'hearth') || (houseGo(1), A.props.find(p => p.kind === 'hearth')),
+        f0 = A.fires.length;
+      aHitProp(hp, 1, 'pistol');
+      o.wall = A.fires.length - f0;
+      night('electric');
+      const here = HS.rooms[HS.cur],
+        other = HS.rooms[(HS.cur + 1) % 3],
+        a = { kind: 'shambler', E: here.ents[0], t: 0, arr: 0, hp: 100 },
+        b = { kind: 'shambler', E: other.ents[0], t: 0, arr: 0, hp: 100 };
+      HS.out.push(a, b);
+      tick(30);
+      o.fence = +((100 - a.hp) / (100 - b.hp)).toFixed(1);
+      return o;
+    });
+    report('custom: 小孩永遠跟著你，手電筒只照離你最近的那隻', cp.follow && cp.light, JSON.stringify(cp));
+    report(
+      'custom: 電工所在的方向鐵網電得更痛；壁爐是一整道火牆；家裡牆上的東西打不破',
+      cp.fence >= 2 && cp.wall >= 5 && cp.breaks === 0,
+      JSON.stringify(cp),
+    );
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

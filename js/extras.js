@@ -214,7 +214,7 @@ const X_WIND = [
   { on: m => !!m.prep, off: m => (m.prep = null), frac: m => m.prep.got / m.prep.need }, // 瞄準、丟東西、嚎叫、吹哨
   { on: m => !!m.lance, off: m => (m.lance = null) }, // 蟲群集結
   { on: m => !!m.M.tanker && m.st === 'windup' }, // 油罐蓄力噴火（噴嘴上有自己的進度）
-  { on: m => m.st === 'b_wind', frac: m => m.poise / 0.5 }, // 巨口蓄力重砸
+  { on: m => m.st === 'b_wind', frac: m => m.poise }, // 巨口蓄力重砸
   { on: m => m.st === 'c_wind', frac: m => m.poise / 0.2 }, // 巨怪蓄力衝鋒
 ];
 const xWinding = m => m.st !== 'dead' && X_WIND.some(w => w.on(m));

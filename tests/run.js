@@ -444,6 +444,32 @@ const SUITES = {
     });
     report('custom: 守家的巨口在那一夜清完之後才從客廳登場', !mw.early && mw.entered, JSON.stringify(mw));
     report('custom: 巨口在場時其他方向沒有怪，打倒牠就天亮', mw.others === 0 && mw.end, JSON.stringify(mw));
+    // 巨口的蓄力重砸：打夠就打斷；血量剛好在階段門檻上、傷害被擋掉的時候也要打得斷
+    const bk = await p.evaluate(() => {
+      const go = (frac, hits, zone) => {
+        META.heavy = true;
+        newGame('route');
+        enterNode(routeNode(10, 'boss', { boss: 'maw', loc: 'church', variant: null, peek: 0 }));
+        A.queue = [];
+        A.mons = [];
+        const m = aSpawn('boss', 'door');
+        for (let i = 0; i < 200 && m.st === 'enter'; i++) arenaUpdate(1 / 30);
+        m.hp = m.maxHp * frac;
+        m.moved = 9;
+        m.st = 'b_wind';
+        m.t = 1.3;
+        m.poise = 0;
+        for (let i = 0; i < hits; i++) aHit(m, m.maxHp * 0.004, { w: 'smg', zone });
+        return m.st;
+      };
+      return { few: go(0.9, 2, 'torso'), body: go(0.9, 5, 'torso'), arm: go(0.9, 2, 'arm'), gate: go(0.6601, 5, 'torso') };
+    });
+    report(
+      'custom: 巨口的重砸打夠就打斷（打手更快），打太少不會',
+      bk.few === 'b_wind' && bk.body === 'b_stag' && bk.arm === 'b_stag',
+      JSON.stringify(bk),
+    );
+    report('custom: 巨口血量在階段門檻上時，重砸一樣打得斷', bk.gate === 'b_stag', JSON.stringify(bk));
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

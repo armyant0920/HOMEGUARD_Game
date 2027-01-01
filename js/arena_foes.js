@@ -82,7 +82,9 @@ function aBoss(m, dt) {
         m.t = 0.7;
         A.shake = 1.6;
         sfx.boom();
-        aPlayerHurt(Math.max(0.5, (p2 ? M.dmg2 : M.dmg) - (m.maimed ? AR.maw.maimDmg : 0)), 'boss');
+        const weak = m.poise >= AR.maw.break.weak; // 沒打斷但打掉一半以上：這一下變弱
+        if (weak) aText(240, 150, '重砸（被你打弱了）', '#7fe0c0', true);
+        aPlayerHurt(Math.max(0.5, ((p2 ? M.dmg2 : M.dmg) - (m.maimed ? AR.maw.maimDmg : 0)) * (weak ? 0.5 : 1)), 'boss');
         // 震波：牠面前的工事都挨一下
         for (const pr of A.props) if (!pr.dead && pr.P.block && pr.z > m.z) aHitProp(pr, AR.maw.propDmg, 'boss');
         A.fx.push({ kind: 'boom', x: 240, y: 250, r: 200, t: 0, life: 0.3 });

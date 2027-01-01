@@ -1246,7 +1246,7 @@ function aDrawBossBars() {
         (boss.st === 'b_roar' || boss.st === 'b_stag'
           ? ' — 弱點外露！射發光的核心'
           : boss.st === 'b_wind'
-            ? ' — 蓄力中，重擊打斷'
+            ? ' — 蓄力重砸！集火打斷（打舉起的手最快）'
             : ''),
     );
 }

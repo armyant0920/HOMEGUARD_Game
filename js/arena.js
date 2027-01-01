@@ -1157,6 +1157,7 @@ function aHit(m, dmg, o) {
     if (m.kind === 'core' && h.stun <= 0 && Math.random() < 0.3) aText(hx, hy - 18, '眼睛閉著 — 先打觸手', '#dc8ea0');
   }
   if (m.rootT > 0 && o.w !== 'nailgun' && !o.pure) dmg *= AR.pinVuln; // 被釘住／夾住：其他來源的傷害更痛
+  const dmgIn = dmg; // 門檻擋掉之前的傷害：打斷蓄力用這個算（不然牠血量剛好在門檻上、或剛發狂打不動的那幾秒，怎麼打都打斷不了）
   dmg = xGate(m, dmg); // BOSS 的每個階段一定會打到：一下打不穿門檻
   m.hp -= dmg;
   if (o.w && AR.weapons[o.w]) TL.dmg(o.w, dmg);
@@ -1202,8 +1203,10 @@ function aHit(m, dmg, o) {
       }
     }
     if (m.st === 'b_wind') {
-      m.poise += knock * (o.crit ? 2 : 1) + dmg * 0.012;
-      if (m.poise >= 0.5) {
+      // 蓄力重砸：這段時間打在牠身上的傷害累積到血量的某個比例就打斷；打舉起來的手算好幾倍。閃光彈直接打斷
+      const BK = AR.maw.break;
+      m.poise += o.w === 'flash' ? 1 : (dmgIn * (o.zone === 'arm' ? BK.arm : 1)) / (m.maxHp * BK.need);
+      if (m.poise >= 1) {
         m.st = 'b_stag';
         m.t = 2.2;
         aText(hx, hy - 20, '打斷！', '#7fe0c0', true);

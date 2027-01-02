@@ -29,6 +29,11 @@ HG_DATA.arena={
   /* 每把槍自己的「特性」升級（sig）：name 名稱｜stat 加強哪一個數值｜step 每級加多少｜text 畫面上的說明。等級上限、價錢和前置條件在 mods.upgrades.sig（只有兩級：每一級都是一大步）。
      hardMul＝這把槍打硬目標（巨怪、菁英、BOSS）的傷害倍率（手槍 0.5，可以用特性升級補回來）
      pinVuln＝被釘住或被捕獸夾夾住的怪，受到「釘槍以外」的傷害倍率 */
+  /* 護甲（任何怪都可以有，行為在 js/extras.js 的 xArmor）：怪的資料寫 armor:{zones:[可能有護甲的部位], n:幾個部位有（隨機挑）}，
+     有分級的怪可以在 tiers 用 armorN 蓋掉 n。部位：head 頭盔、torso 防彈背心、arm 護手、leg 護腿。
+     打在有護甲的部位：傷害只剩 block 倍，護甲自己扣血（每片＝怪的血量 × hp）；打破了那個部位才正常受傷。
+     pierce＝各種槍打護甲的倍率（沒列的是 1）；爆炸、火、機關不管護甲。 */
+  armor:{hp:0.45,block:0.15,pierce:{magnum:3,nailgun:1.6,launcher:2},names:{head:'頭盔',torso:'防彈背心',arm:'護手',leg:'護腿'}},
   depthCap:8,   // 全遊戲的難度天花板：撤離路線與小鎮的關底都是這個難度，其他關卡往回推
   /* 能力（小鎮的能力店賣；可以升級）：step＝每級的效果、cost＝每一級要多少零件 */
   skills:{
@@ -163,14 +168,14 @@ HG_DATA.arena={
        shield＝防暴盾：hp 盾吸收多少傷害會碎（打斷手也會掉盾；貫穿、火、爆炸不受盾影響）｜ammoDrop＝死後掉子彈
        ice＝凍屍：t 幾秒後解凍、block 冰殼還在時受到的傷害倍率、spd 解凍後的速度倍率（火可以馬上融掉）
        pin＝感染的士兵：死後掉一顆拔了插銷的手榴彈，fuse 秒後爆炸（指著它按 E 可以撿走）
-       tanker＝油罐（BOSS）：leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒（要一直有你放的火才會繼續燒；牠自己漏的油燒起來不算）、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
+       tanker＝油罐（BOSS）：閥門打開後 valveOpen 秒會自己合上；開著的閥門是沒有裝甲的破口，打那裡吃 openMul 倍的傷害，開著的時候才漏油、才點得著；每多開一個，牠噴火扣血更密、火雨多一顆（×(1+openFire×開著的數量)）｜leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒（要一直有你放的火才會繼續燒；牠自己漏的油燒起來不算）、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
     oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:7,spd:5.5,igniteAt:0.55,hurt:2,reachZ:0.68,reachHurt:1,boom:{ru:0.42,rz:0.28,dmg:12,fire:3}},
               roll:{from:0.3,wind:1,spd:5,block:0.25,hurt:2},burst:{at:8,n:2,z:[0.2,0.36],stun:2},
               tiers:[{},{trail:0.1},{burst:true},{roll:true}]},   // 2 級：一路滴油｜3 級：每一波開打不久，外面的爆炸把 burst.n 隻油人炸進房間中間｜4 級：會縮成一球滾過來（滾的時候傷害只剩 roll.block；被打出硬直、擊退、夾住就停）   // 身上帶著火苗：血掉到 igniteAt 以下（或碰到火）就整個燒起來。著火後衝到你面前自爆扣 hurt 心；在半路被打死或燒完就原地爆炸（boom，會炸到旁邊的怪），離你夠近（z ≥ reachZ）的話你也被波及 reachHurt 心
     riot    :{name:'防暴警察',hp:20,spd:0.07,dmg:1,kb:0.5,hw:11,h:56,score:35,scrap:3,ammoDrop:true,
               /* 警察局專用。baton＝電擊棒打中你之後幾秒不能開槍｜閃光彈：在遠處（z < bangZ）每 bangEvery 秒準備 bangWind 秒後丟出（可以打下來），打中你畫面全白 blind 秒｜shieldHp＝盾吸收多少傷害會碎 */
               riot:{bangZ:0.45,bangEvery:8,bangWind:1.1,blind:2.8,shieldHp:24},
-              tiers:[{spdMul:1.2,hpMul:1.2},{baton:1.2},{bang:true},{shield:true}]},   // 1 級：比較快、比較硬｜2 級：電擊棒｜3 級：丟閃光彈｜4 級：拿盾
+              armor:{zones:['head','torso','leg'],n:1},tiers:[{baton:1.2,armorN:1},{armorN:2,spdMul:1.15},{armorN:3,bang:true},{shield:true}]},   // 1 級：比較快、比較硬｜2 級：電擊棒｜3 級：丟閃光彈｜4 級：拿盾
     frozen  :{name:'凍屍',  hp:13,spd:0.035,dmg:1,kb:0.7,hw:9,h:52,score:30,scrap:2,ice:{t:7,block:0.3,spd:6,shatter:{ru:0.4,rz:0.3,t:4}},
               tiers:[{},{block:0.2},{thaw:5,hpMul:1.3},{mend:true}]},   // 2 級：冰殼更硬｜3 級：解凍更快、更硬｜4 級：解凍的時候血回滿（所以要在凍著的時候殺掉）   // shatter＝還凍著的時候被殺：冰殼碎裂，範圍內的怪結冰 t 秒
     /* 列車長（火車站的關底）：停在 holdZ 不靠近；每 whistle 秒吹一次哨，從車門叫來 pack 這一批；每 shoot 秒丟一次東西（可以打下來）。牠死了其他的怪也跟著倒 */
@@ -180,7 +185,7 @@ HG_DATA.arena={
               /* 帶的武器有數量：子彈 shots 發、手榴彈 nades 顆，用完就走過來打人。在遠處（z < aimZ）丟手榴彈（可以打下來），走近了舉槍瞄準 aimWind 秒後開一槍扣 aimDmg 心（擋不掉）。
                  準備的時候把牠打出硬直、或把手打廢，就會中斷。armor＝穿盔甲後，頭、手、腳受到的傷害倍率（要打身體） */
               sol:{aimZ:0.42,nadeEvery:6,nadeWind:1.2,aimEvery:4,aimWind:1.3,aimDmg:1,armor:0.25},
-              tiers:[{spdMul:1.25,hpMul:1.2},{aim:true,shots:2},{nade:true,nades:1,shots:3},{armor:true,nades:2}]},   // 1 級：只是比較快、比較硬｜2 級：帶槍（2 發）｜3 級：多一顆手榴彈、子彈 3 發｜4 級：頭盔、護手、護腳，手榴彈 2 顆
+              armor:{zones:['head','arm','leg'],n:0},tiers:[{spdMul:1.25,hpMul:1.2},{aim:true,shots:2},{nade:true,nades:1,shots:3},{armorN:3,nades:2}]},   // 1 級：只是比較快、比較硬｜2 級：帶槍（2 發）｜3 級：多一顆手榴彈、子彈 3 發｜4 級：頭盔、護手、護腳，手榴彈 2 顆
     tanker  :{hard:true,big:true,phased:true,ai:'tanker',bossWave:'tankerWave',name:'油罐',  hp:370,spd:0.03,dmg:2,kb:0,hw:34,h:104,score:500,scrap:10,boom:{ru:0.8,rz:0.45,dmg:30,fire:6},
               /* 牠在遠處（farZ）和近處（nearZ）之間來回：在遠處甩東西，然後走到近處噴火，噴完退回去。
                  bodyMul＝打身體的傷害倍率（要打閥門）｜valves＝四個閥門的位置 [橫向（身體半寬的倍數）, 高度（身高的比例）]、valveR 命中半徑（身高的比例）
@@ -191,7 +196,7 @@ HG_DATA.arena={
                  flame＝噴火：走到近處後蓄力 wind 秒（肚子正中噴嘴的火變大；這時對噴嘴打出血量上限 need 比例的傷害就打斷——要有爆發力的槍才做得到，牠會暈 stagger 秒），
                         沒打斷就噴 dur 秒、每 every 秒燒你 dmg 心，並點燃牠前方地上的油｜rush＝往前走的速度倍率
                  prelit＝過了第幾個階段之後，護衛的油人一進場就是著火的 */
-              tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.05,valveDmg:0.2,trail:0.045,
+              tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.04,valveDmg:0.05,valveOpen:9,openMul:1.6,openFire:0.3,trail:0.045,
                       burn:4,dps:0.022,hurry:1.35,wetWind:0.6,farZ:0.2,nearZ:0.42,rush:4,toss:{first:1.5,gap:2.2,rest:1.2},volley:{n:5,gap:0.45,dur:3.4,arc:125,spread:150,dmg:1},oiled:{t:9,dmg:2,fireZ:0.5},
                       flame:{wind:2.2,need:0.03,dur:2,cut:0.7,every:1,dmg:1,stagger:3},prelit:1}},
     surgeon :{hard:true,phased:true,ai:'necro',bossWave:'surgeonWave',name:'怪醫',hp:200,spd:0.1,dmg:1,kb:0.3,hw:8,h:66,score:600,scrap:10,necro:true,empower:6,art:{like:'necro',tint:{5:'#8a9aa0',6:'#c8d4d8',7:'#f0f4f6'}}},   // 醫院的 BOSS：喚屍者的白袍版；empower＝被牠叫起來的怪發狂幾秒（變快、出手變密）｜art.tint＝借用的造型改哪幾個顏色

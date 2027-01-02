@@ -1082,6 +1082,80 @@ const SUITES = {
       JSON.stringify(sf),
     );
     report('custom: 同伴在你沒看著的方向也打得到怪', sf.away, JSON.stringify(sf));
+    // 護甲（通用）與防暴警察的分級；油罐的閥門
+    const ar2 = await p.evaluate(() => {
+      const o = {},
+        fresh = tier => {
+          META.heavy = true;
+          newGame('route');
+          aBegin(routeEnc({ type: 'defend', variant: null, loc: 'church', dark: false, done: false }, 3, null));
+          A.queue = [];
+          A.mons = [];
+          A.enc.tier = tier;
+        };
+      o.tiers = [1, 2, 3, 4]
+        .map(t => {
+          fresh(t);
+          const m = aSpawn('riot', 'door');
+          return (
+            Object.keys(xArmor(m)).length +
+            (xTv(m, 'baton') ? 'b' : '') +
+            (xTv(m, 'bang') ? 'f' : '') +
+            (xTv(m, 'shield') ? 's' : '')
+          );
+        })
+        .join();
+      fresh(4);
+      o.soldier = Object.keys(xArmor(aSpawn('soldier', 'door'))).length;
+      fresh(1);
+      const m = aSpawn('riot', 'door');
+      m.st = 'walk';
+      m.z = 0.5;
+      const z = Object.keys(xArmor(m))[0],
+        bare = ['torso', 'leg'].find(k => k !== z),
+        hit = (zone, w, raw) => {
+          const h = m.hp;
+          aHit(m, 5, { w, raw, zone: zone === 'head' ? 'torso' : zone, crit: zone === 'head' });
+          return +(h - m.hp).toFixed(1);
+        };
+      o.bare = hit(bare, 'pistol');
+      o.plated = hit(z, 'pistol');
+      o.boom = hit(z, 'grenade', true);
+      let n = 0;
+      while (xArmor(m)[z] > 0 && n++ < 60) hit(z, 'magnum');
+      o.broke = n < 10 && hit(z, 'pistol') === o.bare;
+      enterNode(routeNode(ROUTE.steps, 'boss', { boss: 'tanker', loc: 'gas', variant: null, peek: 0 }));
+      A.queue = [];
+      A.mons = [];
+      A.maxHearts = A.hearts = 99;
+      const t = aSpawn('tanker', 'door');
+      for (let i = 0; i < 300 && t.st === 'enter'; i++) arenaUpdate(1 / 30);
+      t.ph = 9;
+      const v = xValves(t)[0];
+      for (let i = 0; i < 200 && !xValves(t)[0].open; i++) aHit(t, 4, { w: 'smg', hx: v.x, hy: v.y });
+      o.open = xValves(t)[0].open && t.leak === 1;
+      const v2 = xValves(t)[0],
+        h1 = t.hp;
+      aHit(t, 10, { w: 'pistol', hx: v2.x, hy: v2.y });
+      const onOpen = h1 - t.hp,
+        h2 = t.hp;
+      aHit(t, 10, { w: 'pistol', hx: v2.x + 60, hy: v2.y + 40 });
+      o.weak = onOpen > (h2 - t.hp) * 5;
+      for (let i = 0; i < 30 * (AR.monsters.tanker.tanker.valveOpen + 1); i++) (arenaUpdate(1 / 30), (A.hearts = 99));
+      o.closed = !xValves(t)[0].open && !t.leak;
+      return o;
+    });
+    report(
+      'custom: 防暴警察一開始就有電擊棒和一片護甲，每升一級多一片，再來是閃光彈和盾；4 級士兵有三片',
+      ar2.tiers === '1b,2b,3bf,3bfs' && ar2.soldier === 3,
+      JSON.stringify(ar2),
+    );
+    report(
+      'custom: 護甲——打在有護甲的部位傷害大減，爆炸不管護甲，麥格農幾發就打碎、碎了就正常受傷',
+      ar2.plated < ar2.bare * 0.3 && ar2.boom === ar2.bare && ar2.broke,
+      JSON.stringify(ar2),
+    );
+    report('custom: 油罐——閥門打開後是弱點，過一陣子會自己合上', ar2.open && ar2.weak && ar2.closed, JSON.stringify(ar2));
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

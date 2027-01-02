@@ -23,6 +23,21 @@ function xTier(m) {
   return m.tv;
 }
 const xTv = (m, k) => (m.M.tiers ? xTier(m)[k] : undefined);
+/* 護甲（資料的 armor，通用）：第一次問的時候決定哪幾個部位有、各有多少耐久。回傳 {部位: 剩多少}，沒有護甲回傳 null */
+function xArmor(m) {
+  const C = m.M.armor;
+  if (!C) return null;
+  if (!m.plates) {
+    const n = Math.min(C.zones.length, m.M.tiers ? (xTv(m, 'armorN') === undefined ? C.n : xTv(m, 'armorN')) : C.n);
+    m.plates = {};
+    for (const z of C.zones
+      .slice()
+      .sort(() => Math.random() - 0.5)
+      .slice(0, n))
+      m.plates[z] = m.maxHp * (C.hp || AR.armor.hp);
+  }
+  return m.plates;
+}
 /* 有沒有拿盾：防暴警察；4 級的士兵（準備攻擊時會放下來） */
 const xCarriesShield = m => !!xTv(m, 'shield') && !m.prep;
 const aShielded = m => m.elite === 'shield' || (xCarriesShield(m) && !m.noShield && !m.maimed);
@@ -65,20 +80,21 @@ function xTankerHit(m, o) {
     return T.bodyMul;
   }
   if (o.raw) return 0.5; // 爆炸、陷阱
-  const v = o.hx === undefined ? null : xValves(m).find(v => !v.open && Math.hypot(o.hx - v.x, o.hy - v.y) <= v.r + 2);
+  const v = o.hx === undefined ? null : xValves(m).find(v => Math.hypot(o.hx - v.x, o.hy - v.y) <= v.r + 2);
+  if (v && v.open) return T.openMul; // 開著的閥門：沒有裝甲的破口，正常（而且更痛）地受傷
   if (!v) {
-    if (Math.random() < 0.25) aSay(m, '打不穿 — 瞄準發亮的閥門', '#ffd24a');
+    if (Math.random() < 0.25) aSay(m, m.leak ? '打不穿 — 打噴油的破口' : '打不穿 — 瞄準發亮的閥門', '#ffd24a');
     sfx.clang();
     return T.bodyMul;
   }
   m.valve[v.i] += o.dmg0;
   if (m.valve[v.i] >= m.maxHp * T.valveHp) {
-    m.valve[v.i] = -1; // 爆了
+    m.valve[v.i] = -T.valveOpen; // 打開了：負數＝還會開幾秒，時間到自己合上
     m.leak = (m.leak || 0) + 1;
     m.chunk = (m.chunk || 0) + m.maxHp * T.valveDmg;
     A.oils.push({ u: m.u, z: m.z, t: AR.oilLife });
     aDebris(v.x, v.y, 16, aProj(m.u, m.z).y, ['#c87a30', '#5a2a16', '#0e0e16']);
-    aText(v.x, v.y - 16, '閥門爆了 — 漏油了（點火！）', '#ffd24a', true);
+    aText(v.x, v.y - 16, '閥門開了 — 打破口！（也可以點火）', '#ffd24a', true);
     A.shake = Math.max(A.shake, 0.8);
     sfx.breach();
   }
@@ -111,10 +127,24 @@ function xHitMul(m, o) {
       return 99;
     }
   }
-  if (xTv(m, 'armor') && !o.raw && (o.crit || o.zone === 'head' || o.zone === 'arm' || o.zone === 'leg')) {
-    if (Math.random() < 0.35) aSay(m, '盔甲 — 打身體', '#9aa4b4');
-    sfx.clang();
-    return m.M.sol.armor; // 4 級的士兵：頭盔、護手、護腳
+  {
+    // 護甲：打在有護甲的部位，傷害大減、護甲扣血；打破了那個部位才正常受傷
+    const P = xArmor(m),
+      z = o.crit ? 'head' : o.zone;
+    if (P && P[z] > 0 && !o.raw) {
+      P[z] -= (o.dmg0 || 1) * (AR.armor.pierce[o.w] || 1);
+      sfx.clang();
+      if (P[z] <= 0) {
+        const q = aPos(m);
+        aDebris(o.hx === undefined ? q.x : o.hx, o.hy === undefined ? q.y - m.M.h * q.s * 0.5 : o.hy, 10, q.y, [
+          '#7a8494',
+          '#aab4c4',
+          '#3a4250',
+        ]);
+        aText(q.x, q.y - m.M.h * q.s - 12, AR.armor.names[z] + '碎了！', '#7fe0c0', true);
+      } else if (Math.random() < 0.3) aSay(m, AR.armor.names[z] + ' — 打沒有護甲的地方，或把它打碎', '#9aa4b4');
+      return m.M.armor.block || AR.armor.block;
+    }
   }
   if (m.ice > 0) {
     if (fire) {
@@ -466,6 +496,14 @@ function xTanker(m, dt) {
     m.trailZ = m.z; // 一路走一路漏：地上拖出一條油跡
     A.oils.push({ u: m.u + rand(-0.03, 0.03), z: Math.max(0.05, m.z - 0.02), t: AR.oilLife });
   }
+  // 開著的閥門過一陣子會自己合上（合上就不漏油、點不著了，要再打開）
+  for (let i = 0; i < (m.valve || []).length; i++)
+    if (m.valve[i] < 0 && (m.valve[i] += dt) >= 0) {
+      m.valve[i] = 0;
+      m.leak = Math.max(0, (m.leak || 0) - 1);
+      say('閥門合上了', '#9ab');
+    }
+  const fire = 1 + (m.leak || 0) * T.openFire; // 閥門開得越多，牠的火越猛
   m.anim += dt * 0.7 * rate;
   if (m.st === 'hurt') {
     m.t -= dt;
@@ -502,7 +540,7 @@ function xTanker(m, dt) {
     A.shake = Math.max(A.shake, 0.3);
     for (const o of A.oils) if (o.z > m.z + 0.04) o.lit = true;
     if (m.tick <= 0) {
-      m.tick = T.flame.every;
+      m.tick = T.flame.every / fire;
       aPlayerHurt(T.flame.dmg + (A.oiled > 0 ? T.oiled.dmg : 0), 'flame');
       if (A.oiled > 0) ((A.oiled = 0), aText(240, 170, '身上的油燒起來了！', '#ff6a1e', true));
     }
@@ -561,7 +599,7 @@ function xTanker(m, dt) {
     }
     m.actT = T.toss.gap;
   } else if (m.step === 1) {
-    m.vol = T.volley.n;
+    m.vol = T.volley.n + (m.leak || 0);
     m.volT = 0;
     say(xWetAt(m.u) ? '火雨 — 但被水澆濕了，只是砸下來' : '火雨 — 一顆一顆打下來！', xWetAt(m.u) ? '#9ad8ff' : '#ff8070');
     m.actT = T.toss.rest + T.volley.n * T.volley.gap;
@@ -1434,14 +1472,29 @@ const X_MARKS = [
     }
   },
   (m, q, s, hw, hh) => {
-    if (xTv(m, 'armor')) {
-      // 4 級的士兵：頭盔、護手、護腳（灰色的鐵片）
-      ar(ax, q.x - hw * 0.8, q.y - hh * 1.0, hw * 1.6, hh * 0.1, '#7a8494');
-      ar(ax, q.x - hw * 1.1, q.y - hh * 0.5, hw * 0.5, hh * 0.12, '#7a8494');
-      ar(ax, q.x + hw * 0.6, q.y - hh * 0.5, hw * 0.5, hh * 0.12, '#7a8494');
-      ar(ax, q.x - hw * 0.7, q.y - hh * 0.22, hw * 0.5, hh * 0.14, '#7a8494');
-      ar(ax, q.x + hw * 0.2, q.y - hh * 0.22, hw * 0.5, hh * 0.14, '#7a8494');
-    }
+    // 護甲：還沒碎的部位各畫一片灰色的鐵片（快碎的會閃）
+    const P = xArmor(m);
+    if (!P || m.st === 'dead') return;
+    const full = m.maxHp * (m.M.armor.hp || AR.armor.hp),
+      col = z => (P[z] < full * 0.35 && Math.sin(A.t * 18) > 0 ? '#c8d0dc' : '#68727f'),
+      R = (x, y, w, h, z) => (
+        ar(ax, x - 1, y - 1, w + 2, h + 2, '#0b0a10'),
+        ar(ax, x, y, w, h, col(z)),
+        ar(ax, x, y, w, Math.max(1, h * 0.25), '#aab4c4')
+      );
+    const f = aFrame(m),
+      d = q.flip ? -1 : 1,
+      hd = f.head
+        ? { x: q.x + d * f.head.x * s, y: q.y + f.head.y * s, r: f.head.r * s }
+        : { x: q.x, y: q.y - hh * 0.9, r: hw * 0.7 };
+    if (P.head > 0) R(hd.x - hd.r * 0.95, hd.y - hd.r * 1.05, hd.r * 1.9, hd.r * 0.8, 'head'); // 頭盔：蓋住頭的上半
+    if (P.torso > 0) R(q.x - hw * 0.55, q.y - hh * 0.68, hw * 1.1, hh * 0.2, 'torso'); // 防彈背心：胸口一塊
+    if (P.arm > 0)
+      (R(q.x - hw * 1.1, q.y - hh * 0.55, hw * 0.4, hh * 0.12, 'arm'),
+        R(q.x + hw * 0.7, q.y - hh * 0.55, hw * 0.4, hh * 0.12, 'arm'));
+    if (P.leg > 0)
+      (R(q.x - hw * 0.62, q.y - hh * 0.24, hw * 0.42, hh * 0.14, 'leg'),
+        R(q.x + hw * 0.2, q.y - hh * 0.24, hw * 0.42, hh * 0.14, 'leg'));
   },
   (m, q, s, hw, hh) => {
     if (xTv(m, 'baton'))
@@ -1522,10 +1575,17 @@ const X_MARKS = [
   (m, q, s, hw, hh) => {
     if (m.M.tanker)
       for (const v of xValves(m)) {
-        // 閥門：沒爆的發亮（可以打），爆了的一直噴油
+        // 閥門：關著的發亮（打它把它打開）；開著的是破口——噴著油、外面一圈紅的（打這裡最痛），快合上時閃
         if (v.open) {
           for (let i = 0; i < 4; i++)
             ar(ax, v.x - 1 + Math.sin(A.t * 9 + i) * 1.5, v.y + i * 3 * s, Math.max(1, 2 * s), 3 * s, '#0e0e16');
+          if (m.valve[v.i] < -2 || Math.sin(A.t * 20) > 0) {
+            ax.strokeStyle = '#ff5040';
+            ax.lineWidth = Math.max(1.5, 2 * s);
+            ax.beginPath();
+            ax.arc(v.x, v.y, v.r * 1.25, 0, 6.28);
+            ax.stroke();
+          }
           continue;
         }
         const k = 0.5 + Math.sin(A.t * 6 + v.i) * 0.5;

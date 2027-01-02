@@ -245,7 +245,7 @@ function lookInfo(){const k=lookKind,M=HG_DATA.arena.monsters[k==='hive'?'core':
   $('lookInfo').innerHTML='<b style="color:#ffd24a">'+N[0]+'</b><br>'+(k==='hive'?'':'血 '+M.hp+'　速度 '+M.spd+'　傷害 '+M.dmg+' 心<br>')+'<span style="color:#cde">'+N[1]+'</span><br><span style="color:#9cff7a">對付：'+N[2]+'</span><br><small class="dim">數值在「數值」分頁的「群戰 · 怪物」可以改；一般難度另有倍率。</small>';}
 /* 自訂的怪可以選的行為（基礎模型）：每一種的參數從那個行為的代表怪抄過來 */
 const MOVES={'':['走過來咬',null,[]],zig:['之字形跑、中距離撲過來','runner',['zig','leapZ','leapWind','leapTime','ambush']],spit:['停在遠處丟東西','spitter',['holdZ','spitEvery']],cover:['躲在掩體後探頭射擊','sniper',['holdZ','hide','peek']],charge:['走到中距離蓄力衝過來','brute',['chargeZ','chargeSpd']]};
-const EXTRAS={boom:['死掉會爆炸、留下酸液','bloater'],heavy:['會在遠處蓄力重擊（亮出要害，可以打斷）',null],hard:['硬皮（手槍打折、麥格農加成）',null]};
+const EXTRAS={boom:['死掉會爆炸、留下酸液','bloater'],heavy:['會在遠處蓄力重擊（亮出要害，可以打斷）',null],hard:['硬皮（手槍打折、麥格農加成）',null],armor:['穿護甲（隨機一個部位：頭、身體或腳；打碎了那裡才正常受傷）','riot']};
 function lookBehave(){const el=$('lookBehave'),M=HG_DATA.arena.monsters[lookKind];if(!M||!M.custom){el.innerHTML='';return;}
   const L=monLoad(),C=L[lookKind]||{},DM=HG_DEFAULTS.arena.monsters;
   el.innerHTML='<h3>行為 <small>（基礎模型：和長相無關，改完會重新載入）</small></h3><div class="row">怎麼靠近 <select id="bhMove">'+Object.keys(MOVES).map(k=>'<option value="'+k+'"'+((C.move||'')===k?' selected':'')+'>'+MOVES[k][0]+'</option>').join('')+'</select></div><div class="row">'+Object.keys(EXTRAS).map(k=>'<label><input type="checkbox" data-x="'+k+'"'+(C[k]?' checked':'')+'> '+EXTRAS[k][0]+'</label>').join('　')+'</div><small>部位破壞（斷腿改用爬的、手廢了傷害減半）自訂的怪都有。更特別的行為要請程式那邊加。</small>';

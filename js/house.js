@@ -132,9 +132,9 @@ registerMode({
 });
 SCREENS.hday = { draw: () => houseDrawDay(), click: (x, y) => houseDayClick(x, y), music: 'day' };
 /* 難度由標題畫面的開關決定：一般＝怪少而硬（data/arena.js 的 heavy 規則）；簡單＝成群雜魚 */
-function houseStart() {
+function houseStart(town) {
   const easy = META.heavy === false;
-  aNewRun('house', Object.assign({}, HOUSE_HOOKS, { rules: easy ? null : AR.heavy }));
+  aNewRun(town ? town : 'house', Object.assign({}, HOUSE_HOOKS, { rules: easy ? null : AR.heavy })); // town＝「守家 · 小鎮」模式的代號（js/house_town.js）
   TL.start(G.mode, { easy });
   HS = {
     night: 1,
@@ -203,6 +203,7 @@ function houseStart() {
   A.arsenal = AR_H.startGuns.slice();
   A.owned = HS.carry.slice();
   HS.night = 0; // 先到白天的畫面選同伴，按「入夜」才是第一夜
+  if (town) hTownInit();
   houseDay();
 }
 const hEnts = () => [].concat(...HS.rooms.map(r => r.ents));
@@ -415,7 +416,7 @@ function houseNight() {
     type: 'house',
     waves: [{ name: '第 ' + HS.night + ' 夜 — ' + N.name, events: [], boss: false }],
     stage: HS.rooms[HS.cur].stage,
-    final: HS.night >= AR_H.nights.length,
+    final: HS.night >= AR_H.nights.length && !HS.town, // 小鎮版：最後一夜之後還要去搭火車
     tier: N.tier || AR.tierDefault, // 這一夜特色怪的行為等級
     eliteBase: HS.night >= 3,
     hpMul: 1 + (HS.night - 1) * AR_H.nightHp, // 每過一夜怪更硬 // 第 3 夜起偶爾出現菁英
@@ -500,7 +501,11 @@ function hPool(d) {
   const WG = ROUTE.waveGen,
     N = AR_H.nights[HS.night - 1] || {};
   return Object.keys(WG.cost)
-    .filter(k => d >= WG.from[k] && !(AR.monsters[k].big && HS.night < 4))
+    .filter(
+      k =>
+        (AR_H.nightFrom[k] !== undefined ? HS.night >= AR_H.nightFrom[k] : d >= WG.from[k]) &&
+        !(AR.monsters[k].big && HS.night < 4),
+    )
     .concat(N.special || [], N.special || []);
 }
 /* 猛攻：n 隻怪在幾秒內同時抵達各個入口（厚血規則下數量少一些） */
@@ -625,7 +630,7 @@ function houseUpdate(dt) {
       HS.dawn && !HS.hv
         ? AR_H.dawnRage
         : (E.braceT > 0 ? EN.brace[1] : 1) * (fenced ? AR_H.devices.fence.breakMul * (ek ? ek.fenceBreak : 1) : 1);
-    E.hp -= soften * EN.breakDps * (EN.kindMul[o.kind] || 1) * dt;
+    E.hp -= soften * EN.breakDps * (EN.kindMul[o.kind] || 1) * (AR_H.nightBreak[HS.night - 1] || 1) * dt; // 越後面的夜晚，怪拆得越快
     E.shake = 0.15;
     o.t += dt;
     E.thudT -= dt;
@@ -889,7 +894,13 @@ function houseUpdate(dt) {
   ) {
     TL.ev('enc', { night: HS.night, clear: 1, hp: A.hearts, ents: hEnts().map(e => (e.open ? 'X' : Math.round(e.hp))) });
     TL.autosave();
-    if (HS.night >= AR_H.nights.length) {
+    if (HS.night >= AR_H.nights.length && HS.town) {
+      sfx.wave();
+      A.banner = '天亮了 — 火車今天會來';
+      A.bannerT = 1.8;
+      HS.lastDay = true;
+      aOfferPerks(() => houseDay());
+    } else if (HS.night >= AR_H.nights.length) {
       A.phase = 'clear';
       A.endT = 0;
       A.banner = '天亮了，救援抵達';
@@ -1361,11 +1372,7 @@ function houseHUD() {
   if (HS.night === 1) {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#778';
-    ctx.fillText(
-      'A/D 轉身 · 按住 E 修補／升級入口 · T 開關這個方向的燈（或點右下的燈號）',
-      W - 20,
-      78,
-    );
+    ctx.fillText('A/D 轉身 · 按住 E 修補／升級入口 · T 開關這個方向的燈（或點右下的燈號）', W - 20, 78);
   }
   ctx.textAlign = 'left';
   // 今晚的同伴在哪、在做什麼
@@ -1399,7 +1406,7 @@ function houseDay() {
     HS.weather =
       HS.night >= WX.from && N2 && !N2.boss && !N2.dark && Math.random() < WX.chance ? aPick(Object.keys(WX.kinds)) : null;
   }
-  HS.ap = HS.night ? AR_H.day.apBase + hAlive() : 0; // 活著的倖存者越多，白天能做的事越多；第一夜之前只是選同伴
+  HS.ap = HS.town ? AR_H.townDay.ap : HS.night ? AR_H.day.apBase + hAlive() : 0; // 活著的倖存者越多，白天能做的事越多；第一夜之前只是選同伴（小鎮版：每天固定幾個行動）
   HS.sel = { room: HS.cur, ent: null };
   const pool = ['crit', 'molotov'].concat(
     // 傷害、彈匣、裝填改到「改裝槍枝」裡每把槍各自升級
@@ -1414,9 +1421,11 @@ function houseDay() {
   while (HS.dayPerks.length < 3 && pool.length)
     HS.dayPerks.push({ k: pool.splice((Math.random() * pool.length) | 0, 1)[0], sold: false });
   HS.log = [
-    !HS.night
-      ? '第一夜之前：右下選今晚帶哪個同伴，準備好就按「入夜」。（今天還沒有行動可用）'
-      : '撐過第 ' + HS.night + ' 夜。隊上還有 ' + hAlive() + ' 人（每人多 1 個行動）。右下選今晚帶誰。',
+    HS.town
+      ? hTownDayLog()
+      : !HS.night
+        ? '第一夜之前：右下選今晚帶哪個同伴，準備好就按「入夜」。（今天還沒有行動可用）'
+        : '撐過第 ' + HS.night + ' 夜。隊上還有 ' + hAlive() + ' 人（每人多 1 個行動）。右下選今晚帶誰。',
   ];
   TL.ev('day', { night: HS.night, scrap: Math.floor(A.scrap), hp: A.hearts });
 }
@@ -1536,8 +1545,9 @@ function houseDayButtons() {
       },
     });
   });
-  const need = hEnts().some(e => e.open || e.hp < e.maxHp);
-  add(24, 96, 256, '修補全部入口', '1 行動', ap && need, () => {
+  const need = hEnts().some(e => e.open || e.hp < e.maxHp),
+    last = !!HS.lastDay; // 最後一天：不會再回家了，家裡的事都不用做
+  add(24, 96, 256, '修補全部入口', last ? '不會再回來了' : '1 行動', ap && need && !last, () => {
     HS.ap--;
     for (const e of hEnts()) {
       e.hp = e.maxHp;
@@ -1547,9 +1557,11 @@ function houseDayButtons() {
     hLog('所有入口修好了。');
   });
   const fit = A.hearts >= D.scavenge.minHp; // 傷太重不能出門
-  add(24, 144, 256, '外出', fit ? '1 行動 · 選要去哪裡' : '傷太重，先休息', ap && fit, () => {
-    HS.tripPick = true;
-  });
+  if (HS.town) add(24, 144, 256, '到鎮上 ▶', '每去一個地點花 1 行動 · 還有 ' + HS.ap + ' 個', true, () => hTownOpen());
+  else
+    add(24, 144, 256, '外出', fit ? '1 行動 · 選要去哪裡' : '傷太重，先休息', ap && fit, () => {
+      HS.tripPick = true;
+    });
   add(24, 192, 256, '休息', '1 行動 · 回復 ' + D.rest + ' 心', ap && A.hearts < A.maxHearts, () => {
     HS.ap--;
     A.hearts = Math.min(A.maxHearts, A.hearts + D.rest);
@@ -1563,7 +1575,7 @@ function houseDayButtons() {
     256,
     gc === undefined ? '發電機（已滿級）' : '發電機 Lv' + (HS.gen + 1),
     gc === undefined ? '' : '1 行動 · ' + gc + ' 零件 · 電容量 ' + AR_H.power.cap[HS.gen + 1],
-    ap && gc !== undefined && sc >= gc,
+    ap && gc !== undefined && sc >= gc && !last,
     () => {
       HS.ap--;
       A.scrap -= gc;
@@ -1582,7 +1594,7 @@ function houseDayButtons() {
       388,
       '到' + HS.rooms[sel.room].name.split(' · ')[1] + '加固這個入口 ▶',
       '加固、通電鐵網、沙包、砲塔：都在房間裡做',
-      true,
+      !last,
       () => {
         hPlaceOpen(sel.room);
         HPL.ent = sel.ent;
@@ -1594,21 +1606,22 @@ function houseDayButtons() {
       384,
       388,
       '到' + HS.rooms[sel.room].name.split(' · ')[1] + '佈置工事 ▶',
-      '沙包、油桶、砲塔、躲藏櫃：擺在地上任何位置',
-      true,
+      last ? '不會再回來了' : '沙包、油桶、砲塔、煤氣罐：擺在地上任何位置',
+      !last,
       () => hPlaceOpen(sel.room),
     );
   // 商店：每天進不同的貨（不花行動）
-  add(712, 96, 224, '商店', '今天的貨：插件、消耗品', true, () => shopOpen(), { h: 88 });
+  if (!HS.town) add(712, 96, 224, '商店', '今天的貨：插件、消耗品', true, () => shopOpen(), { h: 88 }); // 小鎮版：買東西要到鎮上的商店街
   const nc = D.nailUp[HS.nailUp];
   add(
     712,
     240,
     224,
     nc === undefined ? '加固強化（已滿）' : '加固強化 Lv' + (HS.nailUp + 1),
-    nc === undefined ? '' : nc + ' 零件 · 每片多 +' + AR_H.ent.nailUp + ' 耐久',
-    nc !== undefined && sc >= nc,
+    nc === undefined ? '' : (HS.town ? '1 行動 · ' : '') + nc + ' 零件 · 每片多 +' + AR_H.ent.nailUp + ' 耐久',
+    nc !== undefined && sc >= nc && !last && (!HS.town || ap),
     () => {
+      if (HS.town) HS.ap--; // 小鎮版：要花一個行動
       A.scrap -= nc;
       HS.nailUp++;
       sfx.build();
@@ -1639,7 +1652,13 @@ function houseDayButtons() {
       384,
       72,
       (HS.comp === i ? '✓' : '') + c.K.name,
-      c.dead ? '已遇害' : HS.comp === i ? '今晚帶他' : { fixer: '修入口', electric: '供電', kid: '盯梢' }[c.kind],
+      c.missing
+        ? '還沒找到'
+        : c.dead
+          ? '已遇害'
+          : HS.comp === i
+            ? '今晚帶他'
+            : { fixer: '修入口', electric: '供電', kid: '盯梢' }[c.kind],
       !c.dead && HS.comp !== i,
       () => {
         HS.comp = i;
@@ -1653,13 +1672,18 @@ function houseDayButtons() {
     y: 478,
     w: 224,
     h: 46,
-    label: '入夜 ▶',
-    sub: HS.ap > 0 ? '還有 ' + HS.ap + ' 行動沒用' : '',
+    label: last ? '前往車站 ▶' : '入夜 ▶',
+    sub: last ? '搭上火車離開（沒有回頭路）' : HS.ap > 0 ? '還有 ' + HS.ap + ' 行動沒用' : '',
     on: true,
     go: true,
-    act: houseDusk,
+    act: last ? () => hTownLeave() : houseDusk,
   });
   return bs;
+}
+/* 今晚第一次出現的怪（白天的預告用） */
+function hNewKinds() {
+  const ks = Object.keys(AR_H.nightFrom).filter(k => AR_H.nightFrom[k] === HS.night + 1);
+  return ks.length ? '新出現：' + ks.map(k => AR.monsters[k].name).join('、') + '。' : '';
 }
 /* 入夜：進到下一夜 */
 function houseDusk() {
@@ -1701,7 +1725,7 @@ function houseDrawDay() {
   ctx.font = '14px monospace';
   ctx.fillStyle = '#9aa';
   ctx.fillText('行動', 24, 62);
-  for (let k = 0; k < AR_H.day.apBase + HS.team.length; k++) {
+  for (let k = 0; k < (HS.town ? AR_H.townDay.ap : AR_H.day.apBase + HS.team.length); k++) {
     ctx.fillStyle = k < HS.ap ? '#ffd24a' : '#333a4a';
     ctx.fillRect(64 + k * 22, 50, 16, 14);
   }
@@ -1784,30 +1808,39 @@ function houseDrawDay() {
   ctx.strokeRect(24.5, 292.5, 256, 112);
   ctx.fillStyle = '#ff8090';
   ctx.font = 'bold 14px monospace';
-  ctx.fillText('今晚：第 ' + (HS.night + 1) + ' 夜「' + N.name + '」', 32, 314);
-  ctx.fillStyle = '#cbb';
-  ctx.font = '12px monospace';
-  wrapText(
-    (N.boss === 'hive'
-      ? '清完這一夜的怪之後，BOSS「巢母」才登場：觸手打每一個入口，破口越多、越暗，牠長得越快。'
-      : N.boss
-        ? '今晚的怪清完之後，BOSS「巨口」才會從客廳正門進來。'
-        : '') +
-      (HS.weather
-        ? '天氣預報「' + AR_H.weather.kinds[HS.weather].name + '」：' + AR_H.weather.kinds[HS.weather].desc + '。'
-        : '') +
-      (N.dark ? '停電夜：開場有一段時間全屋沒電（燈、砲塔、設備都停），只有電工所在的方向有電。' : '') +
-      '夜晚 ' +
-      N.dur +
-      ' 秒。怪會找最弱的入口；沒看著的方向，怪會走到你身邊從背後打你。',
-    32,
-    334,
-    240,
-    17,
-  );
+  if (!N) {
+    // 最後一天：沒有今晚了
+    ctx.fillText('今天：火車會來', 32, 314);
+    ctx.fillStyle = '#cbb';
+    ctx.font = '12px monospace';
+    wrapText('到鎮上做最後的準備，然後前往車站。BOSS 還沒打倒的地點各是一站，最後是列車長。家裡不用再顧了。', 32, 334, 240, 17);
+  } else {
+    ctx.fillText('今晚：第 ' + (HS.night + 1) + ' 夜「' + N.name + '」', 32, 314);
+    ctx.fillStyle = '#cbb';
+    ctx.font = '12px monospace';
+    wrapText(
+      hNewKinds() +
+        (N.boss === 'hive'
+          ? '清完這一夜的怪之後，BOSS「巢母」才登場：觸手打每一個入口，破口越多、越暗，牠長得越快。'
+          : N.boss
+            ? '今晚的怪清完之後，BOSS「巨口」才會從客廳正門進來。'
+            : '') +
+        (HS.weather
+          ? '天氣預報「' + AR_H.weather.kinds[HS.weather].name + '」：' + AR_H.weather.kinds[HS.weather].desc + '。'
+          : '') +
+        (N.dark ? '停電夜：開場有一段時間全屋沒電（燈、砲塔、設備都停），只有電工所在的方向有電。' : '') +
+        '夜晚 ' +
+        N.dur +
+        ' 秒。怪會找最弱的入口；沒看著的方向，怪會走到你身邊從背後打你。',
+      32,
+      334,
+      240,
+      17,
+    );
+  }
   ctx.fillStyle = '#9aa';
   ctx.font = '13px monospace';
-  ctx.fillText('只花零件、不花行動', 712, 88);
+  if (!HS.town) ctx.fillText('只花零件、不花行動', 712, 88);
   let tip = '';
   for (const b of houseDayButtons()) {
     const hov = inBox(m.x, m.y, b);

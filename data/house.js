@@ -35,6 +35,15 @@ HG_DATA.house={
   bossEntry:{wait:3.5},
   /* 屍變：從第 from 夜起，躺在沒開燈的方向超過 time 秒的屍體會站起來（血量 hpFrac）。開燈或用火燒掉屍體就不會 */
   rise:{from:3,time:22,hpFrac:0.7},
+  /* 每種怪從第幾夜開始出現（守家自己的表；沒列的用撤離路線的）。一夜最多來兩種新的：
+     1 遊蕩者、衝刺者、爬行者｜2 爬牆者、吐酸者｜3 拆除者、膨脹者（還有屍變）｜4 巨怪（還有巨口）｜5 掩體射手、竊賊（停電）｜6 嚎叫者（還有喚屍者）｜7 巢母 */
+  nightFrom:{shambler:1,runner:1,crawler:1,climber:2,spitter:2,wrecker:3,bloater:3,brute:4,sniper:5,thief:5,howler:6},
+  /* 每一夜怪拆入口的速度倍率：後半段沒加固的門窗撐不了多久 */
+  nightBreak:[1,1,1,1.15,1.3,1.5,1.7],
+  /* 「守家 · 小鎮」模式：白天是小鎮地圖，每去一個地點花 1 個行動。ap＝每天幾個行動（固定，不看同伴人數）｜
+     depthPerNight＝每過一夜，鎮上的戰鬥難度多多少（相當於逃離小鎮模式裡過了幾個回合）｜
+     rescue＝在哪個地點第一次打贏會救到哪個同伴（開局一個都沒有） */
+  townDay:{ap:3,depthPerNight:1.5,rescue:{store:'kid',gas:'electric',truck:'fixer'}},
   /* surge＝猛攻：夜晚進行到這些比例時，一群怪同時衝上來；size＝[基本數量, 每夜多幾隻]；天快亮時還有最後一波 dawn 隻；lull＝猛攻之後每隻換來幾秒的平靜（暫停平常的出怪），所以怪的總數大致不變，只是變成一陣一陣的 */
   surge:{at:[0.38,0.72],size:[3,1],dawn:[2,0.5],lull:1.6},
   nightHp:0.18,   // 每過一夜，怪的血量多這麼多（比例）
@@ -73,7 +82,7 @@ hiveX:{hp:650,easyHp:0.6,
      area＝可以擺的範圍 [u 最小, u 最大, z 最小, z 最大]｜sandbagLanes / sandbagZ＝維修工自己堆沙包時用的預設位置｜turretAt＝砲塔的預設位置 */
   forts:{max:{sandbag:5,barrel:4,gastank:1},gap:[0.2,0.07],area:[-0.85,0.85,0.2,0.8],sandbagLanes:[-0.5,0,0.5],sandbagZ:0.5,turretAt:[-0.74,0.6],lockerAt:[0.8,0.66]},
   turretHp:4,
-  devices:{fence:{name:'鐵網',key:'j',drain:0.2,dps:2.2,breakMul:0.5,tip:'打這些入口的怪被電、破門慢一半'}},
+  devices:{fence:{name:'鐵網',key:'j',drain:0.3,dps:2.2,breakMul:0.5,tip:'打這些入口的怪被電、破門慢一半'}},
   ent:{hp:[40,90,160,240],names:['原本的窗','木板','鐵窗','倒刺鐵網'],thorns:[0,0,0,1.6],nail:35,nailUp:18,nailCost:0,brace:[3,0.4],doorMul:2,doorPrefer:{brute:4,bloater:3,shambler:1.5,runner:0.4,climber:0.2},   // doorMul＝對外的門耐久是窗的幾倍；doorPrefer＝各怪種選門的偏好倍率
     nailTime:0.9,openHp:35,breakDps:5.5,kindMul:{brute:3,runner:1.3,crawler:0.7,bloater:1.5,tentacle:1},bored:9},
   /* special＝這一夜會混進來的特色怪（data/arena.js）、tier＝牠們的行為等級｜necro＝夜晚進行到這個比例時，喚屍者從你面對的方向進來 */
@@ -88,7 +97,7 @@ hiveX:{hp:650,easyHp:0.6,
   ],
   /* cap＝發電機各等級的電容量上限｜outage＝停電夜開場有多久（佔整夜的比例）完全沒電，只有電工所在的方向有電
      shy＝怕光的怪種：亮著燈的入口被牠們選中的機率 ×shyMul */
-  power:{max:100,cap:[100,150,210],outage:0.4,shy:['crawler','climber'],shyMul:0.08,light:0.42,turret:[0,0.15,0.22,0.3],genMul:[1,1,1],fuse:30,nightly:999,   // nightly 很大＝每天白天充飽
+  power:{max:100,cap:[100,150,210],outage:0.4,shy:['crawler','climber'],shyMul:0.08,light:0.42,turret:[0,0.2,0.32,0.46],genMul:[1,1,1],fuse:30,nightly:999,   // nightly 很大＝每天白天充飽
     hiveSpike:1.6},   // 守家的巢母夜要顧三個方向：牠射尖刺的間隔乘上這個倍率
   turret:[[0,0],[3,0.8],[4.5,0.6],[6,0.45]],
   back:{slow:1.25,firstHit:1.0,hitEvery:2.2},

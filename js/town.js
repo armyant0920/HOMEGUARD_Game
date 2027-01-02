@@ -34,6 +34,7 @@ registerMode({
 });
 SCREENS.town = { draw: () => townDraw(), click: (x, y) => townClick(x, y), music: 'map' };
 const TOWN_BENCH = [W - 324, H - 52, 300];
+const TOWN_HOME = [W - 324, H - 96, 300, 36]; // 「回家」（只有借用小鎮的模式才有）
 const TOWN_BOSS = { maw: '巨口', hive: '巢母', nest: '蟲巢', tanker: '油罐', conductor: '列車長', surgeon: '怪醫' };
 function townStart() {
   aNewRun('town', Object.assign({}, TOWN_HOOKS, { rules: META.heavy === false ? null : AR.heavy }));
@@ -49,7 +50,10 @@ function townStart() {
   TL.start('town', {});
   state = 'town';
 }
-const townUsed = () => TOWN.turns - G.town.turns;
+const townUsed = () => (G.town.used ? G.town.used() : TOWN.turns - G.town.turns); // 別的模式借用小鎮時，自己說「算過了幾個回合」
+/* 開始一場戰鬥／戰鬥打完回到地圖：別的模式借用小鎮時，可以在前後換上自己的掛勾（G.town.begin / after） */
+const townBegin = enc => (G.town.begin ? G.town.begin(enc) : aBegin(enc));
+const townAfter = () => G.town.after && G.town.after();
 const townLv = id => G.town.lv[id] || 0; // 這個戰鬥地點去過幾次
 /* 這個戰鬥地點下一次去是哪一級的內容 */
 const townLevel = id => {
@@ -101,6 +105,10 @@ function townGo(id, sure) {
   const T = G.town,
     P = TOWN.places[id];
   if (T.modal) return;
+  if (P.kind === 'final' && T.lock && T.lock()) {
+    T.log = T.lock(); // 還不能走
+    return sfx.empty();
+  }
   if (P.kind === 'final' && !sure) {
     // 關底沒有回頭路：先問一次
     const guns = A.arsenal.length;
@@ -134,6 +142,7 @@ function townGo(id, sure) {
       return sfx.empty();
     }
     T.turns--;
+    if (T.spent) T.spent();
   }
   T.at = id;
   sfx.wave();
@@ -206,12 +215,13 @@ function townSideFight(id) {
   enc.waves = enc.waves.slice(0, 1);
   enc.waves[0].name = '被圍住的車';
   enc.onClear = () => {
+    townAfter();
     townGive({ ammo: 2, scrap: 8, part: 1 });
     G.town.log = '清掉了。後車廂裡有子彈、零件和一個插件。';
     state = 'town';
     townArrive(id);
   };
-  aBegin(enc);
+  townBegin(enc);
 }
 /* 抵達：商店、槍械行、診所、打一場，或最終關卡 */
 function townArrive(id) {
@@ -242,7 +252,7 @@ function townArrive(id) {
     enc = routeEnc(nd, townDepth(id), L.boss);
   enc.final = false; // 地點的 BOSS 不是關底：打贏回地圖
   enc.onClear = () => townFinish(id, A.obj && A.obj.failed);
-  aBegin(enc);
+  townBegin(enc);
 }
 /* 避難所的選單：草藥、強心針、三種能力。買完會回到選單，按離開才走 */
 function townHaven() {
@@ -302,7 +312,7 @@ function townTrain(stations, i) {
       AR.depthCap,
       'conductor',
     );
-    aBegin(enc);
+    townBegin(enc);
     A.banner = '終點站';
     A.bannerSub = '列車長在最後一節車廂';
     A.bannerT = 2.6;
@@ -321,7 +331,7 @@ function townTrain(stations, i) {
     if (G.town.trainBoon) ((A.bannerSub = '拿到能力「' + G.town.trainBoon + '」'), (G.town.trainBoon = null));
   };
   TL.ev('station', { k: stations[i], i: i + 1, of: stations.length, boss });
-  aBegin(enc);
+  townBegin(enc);
   if (boss === 'tanker') {
     // 油罐離開加油站就少了牠要的東西：把灑水口和兩處火一起帶上車
     A.props.push(aMkProp('sprinkler', -0.5, 0.06));
@@ -335,9 +345,11 @@ function townTrain(stations, i) {
 function townFinish(id, failed) {
   const T = G.town,
     P = TOWN.places[id],
-    L = townLevel(id);
+    L = townLevel(id),
+    failedNow = failed;
+  townAfter();
   state = 'town';
-  if (failed) return void (T.log = P.name + '：時間到，沒來得及清完。沒有獎勵，這個地點也沒有升級。');
+  if (failedNow) return void (T.log = P.name + '：時間到，沒來得及清完。沒有獎勵，這個地點也沒有升級。');
   T.lv[id] = townLv(id) + 1;
   townGive(L.reward);
   if (L.boon) bGive(L.boon); // BOSS 的能力
@@ -350,6 +362,7 @@ function townFinish(id, failed) {
     townRewardText(L.reward) +
     (L.boon ? '，以及能力「' + AR.boons[L.boon].name + '」：' + AR.boons[L.boon].text + '。火車少停一站' : '') +
     '。';
+  if (T.onFinish) T.onFinish(id);
   state = 'town';
 }
 function townNodeAt(mx, my) {
@@ -369,6 +382,7 @@ function townClick(mx, my) {
     return;
   }
   if (hitBtn(mx, my, [TOWN_BENCH[0], TOWN_BENCH[1], TOWN_BENCH[2], 36])) return benchOpen();
+  if (T.home && hitBtn(mx, my, TOWN_HOME)) return (sfx.toggle(), T.home());
   const id = townNodeAt(mx, my);
   if (id) townGo(id);
 }
@@ -381,12 +395,12 @@ function townDraw() {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffd24a';
   ctx.font = 'bold 26px monospace';
-  ctx.fillText('逃離小鎮', 24, 40);
+  ctx.fillText(T.title || '逃離小鎮', 24, 40);
   ctx.font = '14px monospace';
   ctx.fillStyle = '#9ab';
-  ctx.fillText('剩下的回合', 190, 28);
-  for (let i = 0; i < TOWN.turns; i++)
-    rect(190 + i * 20, 36, 16, 14, i < T.turns ? (T.turns <= 3 ? '#ff5040' : '#ffd24a') : '#2a2e3a');
+  ctx.fillText(T.turnsLabel || '剩下的回合', 190, 28);
+  for (let i = 0; i < (T.max || TOWN.turns); i++)
+    rect(190 + i * 20, 36, 16, 14, i < T.turns ? (T.turns <= 3 && !T.max ? '#ff5040' : '#ffd24a') : '#2a2e3a');
   ctx.fillStyle = '#ff8090';
   ctx.fillText('列車還要停 ' + townStops().length + ' 站', 410, 48);
   for (let k = 0; k < A.maxHearts; k++) {
@@ -518,15 +532,18 @@ function townDraw() {
         townRewardText(L.reward) +
         (L.boon ? '，還有能力「' + AR.boons[L.boon].name + '」（' + AR.boons[L.boon].text + '）' : '') +
         '。每去一次升一級。';
-    } else if (P.kind === 'final')
+    } else if (P.kind === 'final' && T.lock && T.lock()) tip = P.name + '：' + T.lock();
+    else if (P.kind === 'final')
       tip =
         P.name +
         '：搭上列車離開。BOSS 還沒打倒的地點各是一站（現在 ' +
         townStations().length +
         ' 站），最後是列車長。不花回合，隨時可以去；去了就沒有回頭路。';
     else tip = P.name + '：' + P.note + '。花一個回合，不用打，可以一去再去。';
+    if (T.hint) tip += T.hint(hov);
   }
   wrapText(tip, 32, H - 42, 584, 17);
   benchButton(TOWN_BENCH[0], TOWN_BENCH[1], TOWN_BENCH[2]);
+  if (T.home) btn(TOWN_HOME, '◀ 回家', true);
   if (T.modal) modalDraw(T.modal);
 }

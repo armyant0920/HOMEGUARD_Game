@@ -60,6 +60,7 @@ const SUITES = {
       [2, 'route'],
       [3, 'arena'],
       [4, 'town'],
+      [5, 'siege'],
     ]) {
       const chip = await p.evaluate(m => titleChips().find(c => c.mode.id === m), mode); // 照模式的代號找，不照位置
       await p.mouse.click(chip.x + chip.w / 2, 317);
@@ -833,6 +834,78 @@ const SUITES = {
       tu.done && tu.seen === tu.lessons && tu.alive && tu.taught && tu.listed,
       JSON.stringify(tu),
     );
+    // 守家 · 小鎮：白天到鎮上、救人、回家；七夜之後最後一天、搭火車、打完列車長才贏
+    const sg = await p.evaluate(() => {
+      const o = {};
+      META.heavy = true;
+      newGame('siege');
+      A.maxHearts = A.hearts = 80;
+      o.start =
+        HS.ap === AR_H.townDay.ap &&
+        HS.team.every(c => c.missing) &&
+        !houseDayButtons().some(b => b.label === '商店' || b.label === '外出');
+      hTownOpen();
+      townGo('final');
+      o.locked = state === 'town' && !G.town.modal;
+      G.town.seen = { ambush: 1, car: 1, survivor: 1, trader: 1, wreck: 1 };
+      const rnd = Math.random;
+      Math.random = () => 0.999; // 路上不出事件
+      townGo('store');
+      Math.random = rnd;
+      o.fight = state === 'arena' && A.hooks === SIEGE_FIGHT_HOOKS && HS.ap === AR_H.townDay.ap - 1;
+      const kill = () => {
+        for (const m of A.mons) if (m.st !== 'dead' && m.st !== 'enter') aHit(m, 1e7, { w: 'pistol', raw: true });
+        if (A.hive) A.hive.hp = 0;
+      };
+      for (let n = 0; state === 'arena' && A.phase !== 'dead' && n < 20000; n++) {
+        kill();
+        if (A.perks) aTakePerk(A.perks[0]);
+        arenaUpdate(1 / 30);
+      }
+      o.rescued =
+        state === 'town' && HS.team.some(c => c.kind === AR_H.townDay.rescue.store && !c.dead) && A.hooks !== SIEGE_FIGHT_HOOKS;
+      G.town.home();
+      HS.devPick = null;
+      for (let d = 0; d < 8 && !HS.lastDay; d++) {
+        houseDusk();
+        for (let n = 0; state === 'arena' && A.phase === 'wave' && n < 60000; n++) {
+          if (HS.clock > 3) HS.clock = 3;
+          HS.out = [];
+          for (const r of HS.rooms) for (const m of r.store.mons) m.kind === 'boss' ? houseGo(r.i) : (m.st = 'dead');
+          kill();
+          if (HS.hv && !HS.hv.done) HS.hv.hp = 0;
+          (houseUpdate(1 / 30), arenaUpdate(1 / 30));
+          A.hearts = 80;
+        }
+        if (A.perks) aTakePerk(A.perks[0]);
+      }
+      o.lastDay = HS.lastDay === true && state === 'hday' && houseDayButtons().some(b => b.go && /車站/.test(b.label));
+      hTownLeave();
+      if (G.town.modal) {
+        const m = G.town.modal;
+        G.town.modal = null;
+        m.opts[0].act();
+      }
+      let stations = 0,
+        last = '';
+      for (let n = 0; state === 'arena' && A.phase !== 'win' && A.phase !== 'dead' && n < 90000; n++) {
+        const nm = A.enc && A.enc.waves[0].name;
+        if (nm !== last) ((last = nm), stations++);
+        kill();
+        if (A.perks) aTakePerk(A.perks[0]);
+        arenaUpdate(1 / 30);
+        A.hearts = 80;
+      }
+      o.win = A.phase === 'win' && stations >= 2;
+      return o;
+    });
+    report(
+      'custom: 守家 · 小鎮——白天 3 個行動、沒有同伴、家裡沒有商店和外出；火車鎖到最後一夜之後',
+      sg.start && sg.locked,
+      JSON.stringify(sg),
+    );
+    report('custom: 守家 · 小鎮——到鎮上打贏會救到人，打完回到守家的狀態', sg.fight && sg.rescued, JSON.stringify(sg));
+    report('custom: 守家 · 小鎮——七夜之後是最後一天，搭火車打完列車長才贏', sg.lastDay && sg.win, JSON.stringify(sg));
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

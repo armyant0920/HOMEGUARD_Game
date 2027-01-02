@@ -142,7 +142,7 @@ function hDevInfo() {
     D = AR.props[kind].dev;
   return {
     title: '帶回來的' + D.name + '要裝在哪裡？',
-    text: '晚上開槍打它就啟動，冷卻後可以再用。裝了就不能搬。',
+    text: '晚上開槍打它就啟動，冷卻後可以再用。裝好之後在那個方向的佈置畫面可以搬位置，但不能換方向。',
     opts: HS.rooms.map(r => ({
       label: r.name,
       sub: (r.devs || []).length ? '這裡已經有：' + r.devs.map(k => AR.props[k].dev.name).join('、') : '',

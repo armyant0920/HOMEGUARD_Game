@@ -15,7 +15,7 @@ const TL = {
     this.log = {
       format: 'homeguard-playlog',
       version: 1,
-      build: 'v133',
+      build: 'v134',
       mode,
       meta: Object.assign({ hard: META.heavy !== false }, meta), // hard＝一般難度（false＝簡單）
       started: new Date().toISOString(),
@@ -96,7 +96,11 @@ const TL = {
   autosave() {
     if (!this.log || this.log.events.length < 5) return;
     const out = Object.assign({}, this.log, { summary: this.summary(), ended: new Date().toISOString() });
-    if (typeof cloudSave === 'function') cloudSave(out, this.log.events.some(e => e.e === 'end')); // 在 Claude 成品裡：同時存進成品的資料庫
+    if (typeof cloudSave === 'function')
+      cloudSave(
+        out,
+        this.log.events.some(e => e.e === 'end'),
+      ); // 在 Claude 成品裡：同時存進成品的資料庫
     this.db(st => {
       if (!st) return;
       st.put(out);

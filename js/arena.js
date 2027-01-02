@@ -61,6 +61,13 @@ function aClearAt(u, z, hw) {
       if (zz >= z && Math.abs(u + d) <= 0.85 && !hid(u + d, zz)) return [u + d, zz];
   return [u, z];
 }
+/* 巨口蓄力重砸時，胸口那個黃圈在畫面上的位置（畫圈和判定共用） */
+function aMawRing(m) {
+  const q = aPos(m),
+    f = aFrame(m),
+    h = f.head || { x: 0, y: -m.M.h * 0.55 };
+  return { x: q.x + h.x * q.s, y: q.y + h.y * q.s, r: AR.maw.break.ringR * q.s };
+}
 /* 飛行物在半空中被打爆：有的會波及附近的怪（士兵的手榴彈炸開、閃光彈閃到牠們、酸液濺開）。回傳要顯示的字 */
 function aProjPop(pr, pp) {
   const P = (AR.projectiles[pr.kind] || {}).pop;
@@ -1231,9 +1238,11 @@ function aHit(m, dmg, o) {
       }
     }
     if (m.st === 'b_wind') {
-      // 蓄力重砸：這段時間打在牠身上的傷害累積到血量的某個比例就打斷；打舉起來的手算好幾倍。閃光彈直接打斷
+      // 蓄力重砸：這段時間打在牠身上的傷害累積到血量的某個比例就打斷；打中胸口的黃圈算好幾倍。閃光彈直接打斷
       const BK = AR.maw.break;
-      m.poise += o.w === 'flash' ? 1 : (dmgIn * (o.zone === 'arm' ? BK.arm : 1)) / (m.maxHp * BK.need);
+      const c = aMawRing(m),
+        inRing = Math.hypot(hx - c.x, hy - c.y) <= c.r; // 打中胸口那個黃圈：算好幾倍
+      m.poise += o.w === 'flash' ? 1 : (dmgIn * (inRing ? BK.ring : 1)) / (m.maxHp * BK.need);
       if (m.poise >= 1) {
         m.st = 'b_idle'; // 打斷只是取消這一下：不會僵直、不會露出弱點（弱點只在咆哮時露出）
         m.t = BK.rest;

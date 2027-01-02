@@ -461,13 +461,15 @@ const SUITES = {
         m.st = 'b_wind';
         m.t = 1.3;
         m.poise = 0;
-        for (let i = 0; i < hits; i++) aHit(m, m.maxHp * 0.004, { w: 'smg', zone });
+        const c = aMawRing(m);
+        for (let i = 0; i < hits; i++)
+          aHit(m, m.maxHp * 0.004, zone === 'arm' ? { w: 'smg', hx: c.x, hy: c.y } : { w: 'smg', hx: c.x + 90, hy: c.y + 60 });
         return m.st;
       };
       return { few: go(0.9, 2, 'torso'), body: go(0.9, 5, 'torso'), arm: go(0.9, 2, 'arm'), gate: go(0.6601, 5, 'torso') };
     });
     report(
-      'custom: 巨口的重砸打夠就打斷（打手更快），打太少不會',
+      'custom: 巨口的重砸打夠就打斷（打胸口的黃圈更快），打太少不會',
       bk.few === 'b_wind' && bk.body === 'b_idle' && bk.arm === 'b_idle',
       JSON.stringify(bk),
     );
@@ -864,6 +866,11 @@ const SUITES = {
       }
       o.rescued =
         state === 'town' && HS.team.some(c => c.kind === AR_H.townDay.rescue.store && !c.dead) && A.hooks !== SIEGE_FIGHT_HOOKS;
+      {
+        const ap = HS.ap;
+        townGo('gas'); // 今天已經去過一個地點了：去不了第二個
+        o.once = state === 'town' && HS.ap === ap && G.town.turns === 0;
+      }
       G.town.home();
       HS.devPick = null;
       for (let d = 0; d < 8 && !HS.lastDay; d++) {
@@ -900,11 +907,15 @@ const SUITES = {
       return o;
     });
     report(
-      'custom: 守家 · 小鎮——白天 3 個行動、沒有同伴、家裡沒有商店和外出；火車鎖到最後一夜之後',
+      'custom: 守家 · 小鎮——白天的行動固定、沒有同伴、家裡沒有商店和外出；火車鎖到最後一夜之後',
       sg.start && sg.locked,
       JSON.stringify(sg),
     );
-    report('custom: 守家 · 小鎮——到鎮上打贏會救到人，打完回到守家的狀態', sg.fight && sg.rescued, JSON.stringify(sg));
+    report(
+      'custom: 守家 · 小鎮——到鎮上打贏會救到人，打完回到守家的狀態；一天只能去一個地點',
+      sg.fight && sg.rescued && sg.once,
+      JSON.stringify(sg),
+    );
     report('custom: 守家 · 小鎮——七夜之後是最後一天，搭火車打完列車長才贏', sg.lastDay && sg.win, JSON.stringify(sg));
     // 賭場：去一次花一個回合；籌碼、當東西、兩種玩法、莊家的本錢、獎品櫃
     const cs = await p.evaluate(() => {
@@ -970,6 +981,48 @@ const SUITES = {
       JSON.stringify(cs),
     );
     report('custom: 賭場——莊家只賠得起本錢；籌碼可以在獎品櫃換到特殊槍', cs.bank && cs.prize, JSON.stringify(cs));
+    // 巨口：咆哮叫來的小怪很少、發狂不叫怪、半血後丟的兩個東西有時間差
+    const mw2 = await p.evaluate(() => {
+      const o = {};
+      META.heavy = true;
+      newGame('route');
+      enterNode(routeNode(ROUTE.steps, 'boss', { boss: 'maw', loc: 'church', variant: null, peek: 0 }));
+      A.queue = [];
+      A.mons = [];
+      A.maxHearts = A.hearts = 99;
+      const m = aSpawn('boss', 'door');
+      for (let i = 0; i < 200 && m.st === 'enter'; i++) arenaUpdate(1 / 30);
+      m.moved = 9;
+      let adds = 0,
+        roars = 0;
+      const seen = new Set(),
+        tick = () => {
+          const st = m.st;
+          arenaUpdate(1 / 30);
+          A.hearts = 99;
+          if (m.st === 'b_roar' && st !== 'b_roar') roars++;
+          for (const x of A.mons) if (x !== m && !seen.has(x)) (seen.add(x), adds++);
+        };
+      for (let i = 0; i < 30 * 40; i++) tick();
+      o.p1 = roars ? +(adds / roars).toFixed(1) : -1;
+      m.hp = m.maxHp * 0.3;
+      for (let i = 0; i < 30 * 3; i++) tick();
+      o.pack = TL.log.events.filter(e => e.e === 'phase').length && A.bannerSub === '一批怪衝進來了' ? 1 : 0; // 發狂時有沒有另外叫一批
+      let gap = -1;
+      for (let i = 0; i < 30 * 60 && gap < 0; i++) {
+        tick();
+        const rocks = A.projs.filter(p => p.kind === 'rock');
+        if (rocks.length >= 2) gap = +Math.abs(rocks[0].t - rocks[1].t).toFixed(1);
+      }
+      o.gap = gap;
+      return o;
+    });
+    report(
+      'custom: 巨口咆哮叫來的小怪不多（前半段每次兩三隻），發狂不另外叫怪',
+      mw2.p1 >= 0 && mw2.p1 <= 3 && mw2.pack === 0,
+      JSON.stringify(mw2),
+    );
+    report('custom: 巨口半血後丟的兩個東西有時間差，來得及一個一個打', mw2.gap >= 0.8, JSON.stringify(mw2));
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

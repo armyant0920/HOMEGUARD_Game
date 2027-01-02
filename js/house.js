@@ -1407,6 +1407,7 @@ function houseDay() {
       HS.night >= WX.from && N2 && !N2.boss && !N2.dark && Math.random() < WX.chance ? aPick(Object.keys(WX.kinds)) : null;
   }
   HS.ap = HS.town ? AR_H.townDay.ap : HS.night ? AR_H.day.apBase + hAlive() : 0; // 活著的倖存者越多，白天能做的事越多；第一夜之前只是選同伴（小鎮版：每天固定幾個行動）
+  HS.townToday = 0; // 小鎮版：今天到鎮上去過幾個地點
   HS.sel = { room: HS.cur, ent: null };
   const pool = ['crit', 'molotov'].concat(
     // 傷害、彈匣、裝填改到「改裝槍枝」裡每把槍各自升級
@@ -1557,7 +1558,16 @@ function houseDayButtons() {
     hLog('所有入口修好了。');
   });
   const fit = A.hearts >= D.scavenge.minHp; // 傷太重不能出門
-  if (HS.town) add(24, 144, 256, '到鎮上 ▶', '每去一個地點花 1 行動 · 還有 ' + HS.ap + ' 個', true, () => hTownOpen());
+  if (HS.town)
+    add(
+      24,
+      144,
+      256,
+      '到鎮上 ▶',
+      (HS.townToday || 0) >= AR_H.townDay.trips ? '今天已經去過了' : '今天可以去一個地點 · 花 1 行動',
+      true,
+      () => hTownOpen(),
+    );
   else
     add(24, 144, 256, '外出', fit ? '1 行動 · 選要去哪裡' : '傷太重，先休息', ap && fit, () => {
       HS.tripPick = true;

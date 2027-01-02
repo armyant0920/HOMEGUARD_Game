@@ -1143,6 +1143,13 @@ function xPhases(dt) {
         A.bannerT = 1.8;
         sfx.scream();
         TL.ev('phase', { k: 'nest' });
+      } else if (m.M.noPack) {
+        A.banner = m.M.name + '發狂了！'; // 不叫小怪，只是變快
+        A.bannerSub = '';
+        A.bannerT = 1.8;
+        A.shake = Math.max(A.shake, 1.2);
+        sfx.scream();
+        TL.ev('phase', { k: m.kind });
       } else go(m.kind, m.M.name);
     }
   }
@@ -1272,6 +1279,23 @@ function xDrawDevices() {
 /* 畫在怪身上的標記（等級、蓄力、盔甲、膿包、冰殼…）。每一項是一個函式，自己判斷要不要畫。
    要加新的標記：在這個清單加一個函式就好，不用動別的地方。q＝牠在畫面上的位置、s＝縮放、hw／hh＝半寬與身高（畫面上的） */
 const X_MARKS = [
+  m => {
+    // 巨口蓄力重砸：胸口一個收縮的黃圈（打這裡打斷得最快），和其他怪的「黃圈」同一個意思
+    if (m.st !== 'b_wind') return;
+    const c = aMawRing(m),
+      k = clamp(1 - m.poise, 0, 1);
+    for (const [w, col] of [
+      [4, '#0b0a10'],
+      [2, Math.sin(A.t * 26) > 0 ? '#fff' : '#ffd24a'],
+    ]) {
+      ax.strokeStyle = col;
+      ax.lineWidth = w;
+      ax.beginPath();
+      ax.arc(c.x, c.y, c.r * (0.55 + 0.45 * k), 0, 6.28);
+      ax.stroke();
+    }
+    ar(ax, c.x - 1, c.y - 1, 3, 3, '#ffd24a');
+  },
   m => {
     // 蓄力重擊：要害上一個收縮的圈、頭上是破招進度。畫在最上層，被前面的怪擋住也看得到
     if (!m.hv) return;

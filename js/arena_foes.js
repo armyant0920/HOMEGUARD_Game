@@ -62,11 +62,15 @@ function aBoss(m, dt) {
           // 把燈震滅：模式有自己的燈就交給它（守家），否則場景暗幾秒
           if (!aHook('bossRoar', m)) ((A.darkTarget = 1), (A.roarDark = AR.maw.dark));
           aText(240, 110, '燈被震滅了', '#ffb0a0', true);
-          for (let i = 0; i < (p2 ? 6 : 4); i++) A.queue.push({ t: A.waveT + 0.3 + i * 0.35, at: 'vent', k: 'crawler' });
-          A.queue.push(
-            { t: A.waveT + 0.8, at: 'winL', k: p2 ? 'runner' : 'shambler' },
-            { t: A.waveT + 1.2, at: 'winR', k: p2 ? 'runner' : 'shambler' },
-          );
+          // 叫來的小怪不多：這一場的主角是牠
+          const RO = AR.maw.roar,
+            pi = p2 ? 1 : 0;
+          for (let i = 0; i < RO.crawlers[pi]; i++) A.queue.push({ t: A.waveT + 0.3 + i * 0.35, at: 'vent', k: 'crawler' });
+          for (let i = 0; i < RO.sides[pi]; i++)
+            A.queue.push(
+              { t: A.waveT + 0.8 + i, at: 'winL', k: 'shambler' },
+              { t: A.waveT + 1.2 + i, at: 'winR', k: 'shambler' },
+            );
           A.queue.sort((a, b) => a.t - b.t);
         } else {
           m.st = 'b_throw';
@@ -125,7 +129,7 @@ function aBoss(m, dt) {
         }
         if (p2) {
           const k = A.projs[A.projs.length - 1];
-          A.projs.push(Object.assign({}, k, { x1: k.x1 + (k.x1 < 240 ? 90 : -90), t: -0.25 }));
+          A.projs.push(Object.assign({}, k, { x1: k.x1 + (k.x1 < 240 ? 90 : -90), t: -AR.maw.throwGap })); // 第二個晚一點到：來得及一個一個打下來
         }
       }
       if (m.t <= 0) {

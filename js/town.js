@@ -239,6 +239,7 @@ function townArrive(id) {
     T.jabbed = false; // 這次來還沒打過強心針
     return townHaven();
   }
+  if (P.kind === 'casino') return casOpen();
   if (P.kind === 'final') return townTrain(townStops(), 0);
   const L = townLevel(id),
     nd = {
@@ -424,7 +425,7 @@ function townDraw() {
     54,
   );
   // 地圖：底圖＋每個地點的名牌
-  const KC = { haven: '#6ab0ff', guns: '#5ad0a0', fight: '#ffb040', final: '#ff4050' },
+  const KC = { haven: '#6ab0ff', guns: '#5ad0a0', casino: '#c080ff', fight: '#ffb040', final: '#ff4050' },
     at = T.at ? TOWN.places[T.at] : { x: 40, y: 270 }, // 你現在在哪（開局在鎮的西邊）
     me = { x: at.x - (T.at ? 58 : 0), y: at.y + 22 };
   ctx.imageSmoothingEnabled = false;

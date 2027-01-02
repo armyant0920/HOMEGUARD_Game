@@ -906,6 +906,70 @@ const SUITES = {
     );
     report('custom: 守家 · 小鎮——到鎮上打贏會救到人，打完回到守家的狀態', sg.fight && sg.rescued, JSON.stringify(sg));
     report('custom: 守家 · 小鎮——七夜之後是最後一天，搭火車打完列車長才贏', sg.lastDay && sg.win, JSON.stringify(sg));
+    // 賭場：去一次花一個回合；籌碼、當東西、兩種玩法、莊家的本錢、獎品櫃
+    const cs = await p.evaluate(() => {
+      const o = {};
+      META.heavy = true;
+      newGame('town');
+      A.scrap = 100;
+      const t0 = G.town.turns,
+        B = l => casBtns().find(b => b.label.indexOf(l) === 0);
+      townGo('casino');
+      o.open = state === 'casino' && G.town.turns === t0 - 1;
+      B('換 20').act();
+      A.herb = 2;
+      B('當掉 1 個草藥').act();
+      o.chips = casS().chips === 20 + TOWN.casino.pawn.herb && A.scrap === 80 && A.herb === 1;
+      const ev = play => {
+        let net = 0;
+        casS().chips = 1e6;
+        for (let i = 0; i < 3000; i++) {
+          casS().bank = 1e9;
+          const c0 = casS().chips;
+          play();
+          net += casS().chips - c0;
+        }
+        return net / 3000 / 10;
+      };
+      o.bj = +ev(() => {
+        casBjDeal(10);
+        while (!CAS.done) {
+          const s = casSum(CAS.me),
+            up = CAS.dl[0].r === 1 ? 11 : Math.min(10, CAS.dl[0].r);
+          if (s < 12 || (s < 17 && up >= 7)) casBjHit(false);
+          else casBjEnd();
+        }
+      }).toFixed(2);
+      o.hilo = +ev(() => {
+        casHiStart(10);
+        casHiGuess(CAS.card.r <= 7);
+        if (!CAS.done) casHiCash();
+      }).toFixed(2);
+      casS().chips = 50;
+      casS().bank = 4;
+      casHiStart(10);
+      CAS.card = { r: 7, s: 0 };
+      CAS.pot = 500; // 假裝滾得很大：莊家只賠得起本錢
+      CAS.wins = 1;
+      casHiCash();
+      o.bank = casS().chips === 54 && casS().bank === 0;
+      CAS.view = 'prize';
+      casS().chips = 200;
+      const g0 = A.arsenal.length;
+      B(aWbase(AR.weaponOrder.find(k => AR.weapons[k].extra && A.arsenal.indexOf(k) < 0)).name).act();
+      o.prize = A.arsenal.length === g0 + 1 && casS().chips === 200 - TOWN.casino.prizes.find(p => p.k === 'gun').cost;
+      CAS.view = 'lobby';
+      B('離開').act();
+      o.back = state === 'town' && G.town.cas.chips > 0;
+      return o;
+    });
+    report('custom: 賭場——花一個回合進去、換籌碼和當東西、出來籌碼還在', cs.open && cs.chips && cs.back, JSON.stringify(cs));
+    report(
+      'custom: 賭場——兩種玩法長期都是小輸（莊家佔一點便宜，但不離譜）',
+      cs.bj < 0.03 && cs.bj > -0.12 && cs.hilo < 0.03 && cs.hilo > -0.12,
+      JSON.stringify(cs),
+    );
+    report('custom: 賭場——莊家只賠得起本錢；籌碼可以在獎品櫃換到特殊槍', cs.bank && cs.prize, JSON.stringify(cs));
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

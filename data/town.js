@@ -20,6 +20,12 @@ window.HG_DATA.town = {
   train:{bossHp:1,max:3},   // 列車每一站：那個地點的 BOSS 上車，把牠打下車才會開車；bossHp＝牠在車上的血量倍率（v102 試過一半：三隻各十幾秒就倒）｜max＝最多停幾站
   haven:{herb:6,maxHp:14,maxHpGrow:8},
   events:{chance:0.3},
+  /* 賭場（js/casino.js）：rate＝一個籌碼幾個零件｜bank＝莊家每次有多少籌碼可以賠（賠光就收攤）｜bets＝可以下的注｜bjPay＝二十一點兩張就 21 點賠幾倍｜
+     hiloEdge＝比大小的賠率＝hiloEdge ÷ 猜中的機率（1＝完全公平，越小莊家越佔便宜）｜pawn＝當掉一個換幾個籌碼｜prizes＝獎品櫃（籌碼只能在這裡用；gun＝一把還沒有的特殊槍） */
+  casino:{rate:1,bank:60,bets:[5,10,20],bjPay:1.5,hiloEdge:0.97,
+    pawn:{herb:6,grenade:5,molotov:4,flash:4,frost:5,part:5},
+    prizes:[{k:'ammo',name:'兩份子彈',cost:8},{k:'herb',name:'草藥',cost:10},{k:'grenade',name:'手榴彈',cost:9},{k:'molotov',name:'汽油彈',cost:8},
+            {k:'part',name:'插件（隨機）',cost:14},{k:'mine',name:'地雷',cost:12},{k:'maxHp',name:'心的上限 +1',cost:45},{k:'gun',name:'',cost:60}]},
   places:{
     guns    :{name:'商店街',  x:356,y:206,kind:'guns', note:'槍、子彈、插件、道具（每次進不同的貨）'},
     shop    :{name:'避難所',  x:130,y:270,kind:'haven',note:'一進去就回滿血；買草藥、打強心針（每次去一次，越來越貴）、訓練能力'},
@@ -43,6 +49,7 @@ window.HG_DATA.town = {
       {enc:'defend',variant:'timed',reward:{scrap:18,ammo:2,herb:1}},
       {enc:'elite',reward:{scrap:26,part:1,herb:2}},
       {enc:'boss',boss:'surgeon',boon:'regen',reward:{scrap:30,part:1,herb:2}}]},
+    casino  :{name:'賭場',    x:130,y:150,kind:'casino',note:'用零件或道具換籌碼賭一把，贏的籌碼在獎品櫃換東西'},
     final   :{name:'火車站',  x:790,y:206,kind:'final',stage:'subway'},
   },
 };

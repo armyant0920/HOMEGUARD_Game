@@ -1559,14 +1559,8 @@ function houseDayButtons() {
   });
   const fit = A.hearts >= D.scavenge.minHp; // 傷太重不能出門
   if (HS.town)
-    add(
-      24,
-      144,
-      256,
-      '到鎮上 ▶',
-      (HS.townToday || 0) >= AR_H.townDay.trips ? '今天已經去過了' : '今天可以去一個地點 · 花 1 行動',
-      true,
-      () => hTownOpen(),
+    add(24, 144, 256, '到鎮上 ▶', (HS.townToday || 0) >= AR_H.townDay.trips ? '今天已經去過了' : '今天可以去一個地點', true, () =>
+      hTownOpen(),
     );
   else
     add(24, 144, 256, '外出', fit ? '1 行動 · 選要去哪裡' : '傷太重，先休息', ap && fit, () => {
@@ -1655,7 +1649,11 @@ function houseDayButtons() {
   );
   add(712, 432, 224, '改裝槍枝', '升級每把槍 · 插件 ' + A.partsBag.length + ' 個', true, () => benchOpen());
   // 今晚帶誰
-  const SKILL = { fixer: '修入口與沙包', electric: '他在的方向自己供電', kid: '盯著別的方向、手電筒照最近的怪、幫你裝彈' };
+  const SKILL = {
+    fixer: '修入口與沙包，躲好了會用釘槍幫你釘住怪',
+    electric: '他在的方向自己供電、鐵網更強，躲好了會用電弧槍',
+    kid: '盯著別的方向、手電筒照最近的怪、幫你裝彈、偶爾丟誘餌',
+  };
   HS.team.forEach((c, i) => {
     add(
       712 + i * 76,
@@ -1683,7 +1681,17 @@ function houseDayButtons() {
     w: 224,
     h: 46,
     label: last ? '前往車站 ▶' : '入夜 ▶',
-    sub: last ? '搭上火車離開（沒有回頭路）' : HS.ap > 0 ? '還有 ' + HS.ap + ' 行動沒用' : '',
+    sub: last
+      ? '搭上火車離開（沒有回頭路）'
+      : HS.town
+        ? (HS.townToday || 0) < AR_H.townDay.trips
+          ? '今天還沒去鎮上'
+          : HS.ap > 0
+            ? '家裡的事還沒做'
+            : ''
+        : HS.ap > 0
+          ? '還有 ' + HS.ap + ' 行動沒用'
+          : '',
     on: true,
     go: true,
     act: last ? () => hTownLeave() : houseDusk,
@@ -1734,8 +1742,15 @@ function houseDrawDay() {
   ctx.fillText('第 ' + (HS.night + 1) + ' 天 · 白天', 24, 36);
   ctx.font = '14px monospace';
   ctx.fillStyle = '#9aa';
-  ctx.fillText('行動', 24, 62);
-  for (let k = 0; k < (HS.town ? AR_H.townDay.ap : AR_H.day.apBase + HS.team.length); k++) {
+  if (HS.town) {
+    // 小鎮版：不算行動點，只有兩件事——今天去過鎮上了沒、家裡的那件事做了沒
+    const went = (HS.townToday || 0) >= AR_H.townDay.trips;
+    ctx.fillStyle = went ? '#556' : '#ffd24a';
+    ctx.fillText((went ? '☑' : '☐') + ' 到鎮上', 24, 62);
+    ctx.fillStyle = HS.ap > 0 ? '#ffd24a' : '#556';
+    ctx.fillText((HS.ap > 0 ? '☐' : '☑') + ' 家裡的事', 110, 62);
+  } else ctx.fillText('行動', 24, 62);
+  for (let k = 0; !HS.town && k < AR_H.day.apBase + HS.team.length; k++) {
     ctx.fillStyle = k < HS.ap ? '#ffd24a' : '#333a4a';
     ctx.fillRect(64 + k * 22, 50, 16, 14);
   }

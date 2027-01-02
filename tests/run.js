@@ -854,7 +854,7 @@ const SUITES = {
       Math.random = () => 0.999; // 路上不出事件
       townGo('store');
       Math.random = rnd;
-      o.fight = state === 'arena' && A.hooks === SIEGE_FIGHT_HOOKS && HS.ap === AR_H.townDay.ap - 1;
+      o.fight = state === 'arena' && A.hooks === SIEGE_FIGHT_HOOKS && HS.ap === AR_H.townDay.ap && HS.townToday === 1; // 去鎮上不花家裡的行動
       const kill = () => {
         for (const m of A.mons) if (m.st !== 'dead' && m.st !== 'enter') aHit(m, 1e7, { w: 'pistol', raw: true });
         if (A.hive) A.hive.hp = 0;
@@ -1023,6 +1023,57 @@ const SUITES = {
       JSON.stringify(mw2),
     );
     report('custom: 巨口半血後丟的兩個東西有時間差，來得及一個一個打', mw2.gap >= 0.8, JSON.stringify(mw2));
+    // 同伴躲好了會幫忙：維修工的釘槍會釘住怪、電工的電弧會跳、小孩會丟誘餌；別的方向也打得到
+    const sf = await p.evaluate(() => {
+      const o = {},
+        tick = n => {
+          for (let i = 0; i < n; i++) (houseUpdate(1 / 30), arenaUpdate(1 / 30));
+        },
+        night = kind => {
+          META.heavy = true;
+          newGame('house');
+          HS.comp = HS.team.findIndex(c => c.kind === kind);
+          houseDusk();
+          A.phase = 'wave';
+          A.maxHearts = A.hearts = 99;
+          HS.spawnT = 999;
+          tick(90);
+          A.mons = [];
+          HS.out = [];
+          const sv = hComp();
+          sv.gunT = sv.decoyT = 0.1;
+          const a = aSpawn('shambler', 'door'),
+            b = aSpawn('shambler', 'door');
+          for (const [m, z] of [
+            [a, 0.45],
+            [b, 0.3],
+          ])
+            ((m.st = 'walk'), (m.z = z), (m.spd0 = 0.0001), (m.hp = m.maxHp = 500));
+          hSvFight(HS.rooms[HS.cur], sv, 0.2, true, A.mons);
+          return [a, b];
+        };
+      let [a, b] = night('fixer');
+      o.nail = a.hp < 500 && a.rootT > 0 && b.hp === 500;
+      [a, b] = night('electric');
+      o.arc = a.hp < 500 && b.hp < 500 && 500 - b.hp < 500 - a.hp;
+      night('kid');
+      o.decoy = A.gadgets.some(g => g.k === 'decoy');
+      const other = HS.rooms[(HS.cur + 1) % 3],
+        m = aMkMon('shambler', AR.stages[other.stage].ents[0].id, AR.stages[other.stage]);
+      m.st = 'walk';
+      m.z = 0.4;
+      m.hp = m.maxHp = 500;
+      other.store.mons.push(m);
+      hSvFight(other, Object.assign({}, hComp(), { K: AR_H.survivors.kinds.fixer, gunT: 0.1 }), 0.2, false, other.store.mons);
+      o.away = m.hp < 500;
+      return o;
+    });
+    report(
+      'custom: 同伴躲好了會幫忙——維修工釘住最近的怪、電工的電弧會跳到下一隻、小孩丟誘餌',
+      sf.nail && sf.arc && sf.decoy,
+      JSON.stringify(sf),
+    );
+    report('custom: 同伴在你沒看著的方向也打得到怪', sf.away, JSON.stringify(sf));
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

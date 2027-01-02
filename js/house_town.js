@@ -1,7 +1,7 @@
 'use strict';
 /* 「守家 · 小鎮」模式：守家的夜晚＋白天到小鎮上走動（借用逃離小鎮的地圖和地點，見 js/town.js 的 G.town 掛勾）。
    和原本的守家差在哪（數值在 data/house.js 的 townDay）：
-   - 白天每天固定 townDay.ap 個行動。到鎮上一天最多去 townDay.trips 個地點（花一個行動）；在家裡只有修補全部、休息、發電機、加固強化要花。
+   - 白天沒有「行動點」的算計：每天可以到鎮上去 townDay.trips 個地點，另外在家裡做 townDay.ap 件事（修補全部、休息、發電機、加固強化擇一）。
    - 家裡沒有商店、沒有「外出」：買東西、打資源、學能力都在鎮上。
    - 同伴開局一個都沒有：在 townDay.rescue 指定的地點第一次打贏，就把那個人救回家。
    - 家裡的機關（警報器、灑水閥、蒸氣閥）：第一次清完有那個機關的地點時拆回來。
@@ -30,7 +30,7 @@ function hTownInit() {
     turnsLabel: '今天的行動',
     used: () => HS.night * AR_H.townDay.depthPerNight, // 越後面的白天，鎮上越危險
     lock: () => (HS.lastDay ? '' : '火車還沒來。撐過最後一夜才走得了。'),
-    spent: () => (HS.ap--, (HS.townToday = (HS.townToday || 0) + 1)), // 去了一個地點：花一個行動，今天的額度少一次
+    spent: () => (HS.townToday = (HS.townToday || 0) + 1), // 去了一個地點：今天到鎮上的額度少一次（不花家裡的行動）
     begin: hTownBegin,
     after: hTownAfter,
     onFinish: hTownFinish,
@@ -52,21 +52,19 @@ function hTownDayLog() {
   if (HS.lastDay) return '最後一天。火車今天會來：到鎮上做最後的準備，然後按「前往車站」。家裡不用再顧了。';
   return (
     (HS.night ? '撐過第 ' + HS.night + ' 夜。' : '第一夜之前。') +
-    '今天有 ' +
-    HS.ap +
-    ' 個行動：到鎮上一天最多去 ' +
-    AR_H.townDay.trips +
-    ' 個地點，其他的在家裡用。' +
+    '今天可以到鎮上去一個地點，另外在家裡做一件事（修補全部、休息、發電機、加固強化擇一）。佈置和改裝只花零件。' +
     (miss ? '鎮上還有 ' + miss + ' 個人等你去救（地圖上指著地點會寫）。' : '')
   );
 }
 function hTownOpen() {
   const T = G.town;
-  T.turns = Math.max(0, Math.min(HS.ap, AR_H.townDay.trips - (HS.townToday || 0))); // 今天還能去幾個地點
+  T.turns = Math.max(0, AR_H.townDay.trips - (HS.townToday || 0)); // 今天還能去幾個地點
   T.modal = null;
   T.log = HS.lastDay
     ? '最後的準備。好了就回家按「前往車站」，或直接點車站。'
-    : '今天可以去 ' + T.turns + ' 個地點（花 1 個行動）。去完就回家，準備今晚。';
+    : T.turns
+      ? '今天可以去一個地點。去完就回家，準備今晚。'
+      : '今天已經去過了。回家準備今晚。';
   state = 'town';
 }
 function hTownBegin(enc) {
@@ -120,7 +118,7 @@ registerMode({
   rulesToggle: true,
   lines: [
     '守家的七個夜晚，白天可以到小鎮上去一個地點：商店街、避難所、賭場，或打一個地點拿資源和能力。',
-    '同伴開局一個都沒有，要到鎮上救回來。家裡只有修補、休息、發電機、加固強化要花行動。',
+    '同伴開局一個都沒有，要到鎮上救回來。每天另外可以在家裡做一件事：修補、休息、發電機或加固強化。',
     '撐過第七夜，火車才會來：最後一天準備好，搭上列車，打倒列車長才算逃出去。',
   ],
   start: () => houseStart('siege'),

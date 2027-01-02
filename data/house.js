@@ -40,10 +40,10 @@ HG_DATA.house={
   nightFrom:{shambler:1,runner:1,crawler:1,climber:2,spitter:2,wrecker:3,bloater:3,brute:4,sniper:5,thief:5,howler:6},
   /* 每一夜怪拆入口的速度倍率：後半段沒加固的門窗撐不了多久 */
   nightBreak:[1,1,1,1.15,1.3,1.5,1.7],
-  /* 「守家 · 小鎮」模式：白天是小鎮地圖，每去一個地點花 1 個行動。ap＝每天幾個行動（固定，不看同伴人數）｜trips＝一天最多到鎮上幾個地點｜
+  /* 「守家 · 小鎮」模式：白天是小鎮地圖，每去一個地點花 1 個行動。ap＝每天在家裡能做幾件要花行動的事（修補全部、休息、發電機、加固強化）｜trips＝每天可以到鎮上幾個地點（不花家裡的行動）｜
      depthPerNight＝每過一夜，鎮上的戰鬥難度多多少（相當於逃離小鎮模式裡過了幾個回合）｜
      rescue＝在哪個地點第一次打贏會救到哪個同伴（開局一個都沒有） */
-  townDay:{ap:2,trips:1,depthPerNight:1.5,rescue:{store:'kid',gas:'electric',truck:'fixer'}},
+  townDay:{ap:1,trips:1,depthPerNight:1.5,rescue:{store:'kid',gas:'electric',truck:'fixer'}},
   /* surge＝猛攻：夜晚進行到這些比例時，一群怪同時衝上來；size＝[基本數量, 每夜多幾隻]；天快亮時還有最後一波 dawn 隻；lull＝猛攻之後每隻換來幾秒的平靜（暫停平常的出怪），所以怪的總數大致不變，只是變成一陣一陣的 */
   surge:{at:[0.38,0.72],size:[3,1],dawn:[2,0.5],lull:1.6},
   nightHp:0.18,   // 每過一夜，怪的血量多這麼多（比例）
@@ -69,13 +69,15 @@ hiveX:{hp:650,easyHp:0.6,
      同伴預設跟著你轉身（travel＝他走到新的方向要幾秒），按 H 可以叫他留在原地，再按一次叫他過來。
      speed＝[左右, 遠近] 的移動速度｜home＝沒事時站的位置 [u, z]
      coverDmg＝人躲在掩體後面挨打時，掩體受的傷害｜hunters＝各怪種把倖存者當目標的機率
-     kinds：hp 挨幾下會死｜electric：他所在的方向的鐵網更強（電擊 ×fenceDps、破門速度再 ×fenceBreak）；他所在的方向自己供電（燈、砲塔、鐵網不靠全屋的電，停電夜也能用），另外每秒替全屋發 gen 的電；fixTurret 幾秒修好砲塔｜kid：watch＝看得到沒面對的方向、alwaysFollow＝永遠跟著你（不能留守）、lightR＝手電筒照著離你最近的那隻怪（光圈半徑）
+     kinds：hp 挨幾下會死｜gun＝他會開槍幫忙（躲好了才開；every 幾秒一發、dmg 傷害——會照怪的血量倍率放大、pin 釘住幾秒、chain 再跳幾隻各打 chainMul 倍）｜decoy＝小孩每 every 秒丟一個誘餌（引怪 t 秒）｜electric：他所在的方向的鐵網更強（電擊 ×fenceDps、破門速度再 ×fenceBreak）；他所在的方向自己供電（燈、砲塔、鐵網不靠全屋的電，停電夜也能用），另外每秒替全屋發 gen 的電；fixTurret 幾秒修好砲塔｜kid：watch＝看得到沒面對的方向、alwaysFollow＝永遠跟著你（不能留守）、lightR＝手電筒照著離你最近的那隻怪（光圈半徑）
             fixer.bags / bagTime：沒東西可修、這邊也沒有怪時，花 bagTime 秒堆一格沙包，每晚最多 bags 格
             kid：在你身邊時幫你裝彈（收著的槍會自己裝填）｜fixer.repair 每秒修入口多少耐久
             kid.fitsLocker 躲得進躲藏櫃、lightR 手電筒照亮的半徑
      tall＝身高（畫血量與圖示的位置用）。外觀在 js/sprites_arena.js 的 SURVIVOR_LOOKS */
   survivors:{team:['fixer','electric','kid'],travel:1.6,speed:[0.55,0.28],home:[0.7,0.72],coverDmg:6,hunters:{crawler:0.6,runner:0.5,shambler:0.25,climber:0.4},
-    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10,fenceDps:2.5,fenceBreak:0.4},fixer:{name:'維修工',hp:3,tall:54,repair:14,bags:1,bagTime:8},kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,ammoEvery:12,lightR:46,watch:true,alwaysFollow:true}},
+    kinds:{electric:{name:'電工',hp:3,tall:54,gen:0.5,fixTurret:10,fenceDps:2.5,fenceBreak:0.4,gun:{name:'電弧槍',every:2.6,dmg:2.2,chain:2,chainMul:0.6,col:'#bfe8ff'}},
+           fixer:{name:'維修工',hp:3,tall:54,repair:14,bags:1,bagTime:8,gun:{name:'釘槍',every:3.2,dmg:1.6,pin:1.6,col:'#d8dce8'}},
+           kid:{name:'小孩',hp:2,tall:40,fitsLocker:true,ammoEvery:12,lightR:46,watch:true,alwaysFollow:true,decoy:{every:24,t:5}}},
   },
   /* 室內工事的位置：sandbagLanes＝三格沙包的 u、sandbagZ｜turretAt / lockerAt＝[u, z] */
   /* 工事可以擺在地上任何位置（白天「到房間裡佈置工事」）。max＝每個方向各種最多幾個｜gap＝兩個工事之間至少隔多遠 [橫向, 遠近]

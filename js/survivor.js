@@ -132,7 +132,7 @@ function hSvUpdate(r, dt, viewing) {
   // 能不能做事：躲好了、這邊沒有怪，或者（維修工）身邊沒有怪貼著他
   const crowded = mons.some(m => Math.abs(m.u - sv.u) < 0.3 && Math.abs(m.z - sv.z) < 0.22);
   sv.safe = sv.st === 'hide' || !mons.length || (sv.kind === 'fixer' && !crowded);
-  if (sv.safe) hSvWork(r, sv, dt, viewing, mons);
+  if (sv.safe) (hSvWork(r, sv, dt, viewing, mons), hSvFight(r, sv, dt, viewing, mons));
   // 會找倖存者的怪：看著的方向才有完整的行為；沒看著的方向由 hBackHit 處理
   if (viewing)
     for (const m of mons) {
@@ -219,6 +219,44 @@ function hSvWork(r, sv, dt, viewing, mons) {
     }
   }
 }
+/* 同伴開槍幫忙（維修工的釘槍、電工的電弧槍）、小孩丟誘餌。躲好了才會做；威力有限，主要是拖住怪。
+   viewing＝你正看著這個方向（看得到子彈、算在戰鬥裡）；不然只是那邊最近的那隻挨一下。 */
+function hSvFight(r, sv, dt, viewing, mons) {
+  const G0 = sv.K.gun,
+    D0 = sv.K.decoy,
+    live = mons
+      .filter(m => m.st !== 'dead' && m.st !== 'enter' && m.st !== 'ceil' && !m.M.part && m.kind !== 'core')
+      .sort((a, b) => b.z - a.z);
+  sv.shot = Math.max(0, (sv.shot || 0) - dt);
+  if (G0 && live.length) {
+    sv.gunT = (sv.gunT === undefined ? G0.every * 0.5 : sv.gunT) - dt;
+    if (sv.gunT <= 0) {
+      sv.gunT = G0.every;
+      const hit = (m, mul) => {
+        if (!viewing) return hHitAway(r, m, G0.dmg * mul * aThrowMulFor(m), 'buddy');
+        const q = aPos(m),
+          hy = q.y - m.M.h * q.s * 0.5;
+        aHit(m, G0.dmg * mul * aThrowMulFor(m), { w: 'buddy', pin: mul === 1 ? G0.pin : 0, stun: 0.1, hx: q.x, hy });
+        return { x: q.x, y: hy };
+      };
+      const pts = [hit(live[0], 1)];
+      for (let i = 1; i <= (G0.chain || 0) && live[i]; i++) pts.push(hit(live[i], G0.chainMul)); // 電弧再跳幾隻
+      if (viewing) ((sv.shot = 0.14), (sv.shotPts = pts), (sv.shotCol = G0.col), sfx[G0.pin ? 'nailgun' : 'zap']());
+    }
+  }
+  if (D0 && viewing && live.length) {
+    sv.decoyT = (sv.decoyT === undefined ? D0.every * 0.4 : sv.decoyT) - dt;
+    if (sv.decoyT <= 0) {
+      sv.decoyT = D0.every;
+      const u = clamp(live[0].u + rand(-0.25, 0.25), -0.7, 0.7),
+        z = clamp(live[0].z - 0.12, 0.15, 0.55); // 丟在最近那隻的後面：把牠們往回引
+      A.gadgets.push({ k: 'decoy', u, z, t: D0.t, age: 0 });
+      aText(aProj(sv.u, sv.z).x, aProj(sv.u, sv.z).y - 70, '小孩丟了誘餌', '#9cff7a', true);
+      sfx.throw && sfx.throw();
+      TL.ev('kiddecoy', {});
+    }
+  }
+}
 /* 電工所在而且他能做事的方向：自己供電（不靠全屋的電，停電夜也能用） */
 const hSelfPowered = r => !r.sv.dead && r.sv.kind === 'electric' && r.sv.safe;
 /* 電工每秒替全屋發多少電 */
@@ -247,6 +285,17 @@ function hSvDraw(sv) {
   ax.restore();
   const top = q.y - sv.K.tall * s + duck - 8;
   for (let i = 0; i < sv.hp; i++) ar(ax, q.x - sv.maxHp * 3 + i * 6, top, 4, 4, '#ff6a6a');
+  // 剛開了一槍：從他身上到目標畫一條線（電弧會接著跳到下一隻）
+  if (sv.shot > 0 && sv.shotPts) {
+    ax.strokeStyle = sv.shotCol;
+    ax.lineWidth = 1.5;
+    ax.globalAlpha = sv.shot / 0.14;
+    ax.beginPath();
+    ax.moveTo(q.x, top + 16);
+    for (const p of sv.shotPts) ax.lineTo(p.x, p.y);
+    ax.stroke();
+    ax.globalAlpha = 1;
+  }
   // 電工修砲塔：頭上一條進度
   if (sv.fixing && sv.safe) {
     ar(ax, q.x - 10, top - 16, 20, 3, '#300');

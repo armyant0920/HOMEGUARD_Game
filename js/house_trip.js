@@ -17,13 +17,12 @@ function hTripRoll() {
 function hTripPrize(id) {
   const T = AR_H.trips,
     g = T.places[id].gun;
-  const dv = T.places[id].dev && !(HS.devGot || {})[id] ? '、' + AR.props[T.places[id].dev].dev.name + '（裝在家裡）' : '';
+  const dv = T.places[id].dev && !(HS.devGot || {})[id] ? '、' + AR.props[T.places[id].dev].dev.name + '（可裝家裡）' : '';
   const lv = (HS.tripLv[id] || 0) + 1; // 這次是第幾次
   return (
     (g && A.arsenal.indexOf(g) < 0 && lv >= T.gunAt
       ? aWbase(g).name
-      : '插件 ×' + T.parts + (g && A.arsenal.indexOf(g) < 0 ? '（第 ' + T.gunAt + ' 次清完才有' + aWbase(g).name + '）' : '')) +
-    dv
+      : '插件 ×' + T.parts + (g && A.arsenal.indexOf(g) < 0 ? '（第 ' + T.gunAt + ' 次才有' + aWbase(g).name + '）' : '')) + dv
   );
 }
 /* 選地點的對話框 */

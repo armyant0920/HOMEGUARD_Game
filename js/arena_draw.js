@@ -1151,31 +1151,33 @@ function aDrawStatus() {
     ctx.font = '14px monospace';
     ctx.fillStyle = o.kind === 'guard' && o.failed ? '#ff5040' : '#ffd24a';
     ctx.fillText(
-      o.kind === 'timed'
-        ? xTimedText(o)
-        : o.kind === 'rush'
-          ? o.done
-            ? '殺夠了 — 牠們散了'
-            : '目標：擊殺 ' + o.kills + '/' + o.need + '（怪不會停，每殺幾隻掉子彈）'
-          : o.kind === 'search'
-            ? '目標：打開物資箱 ' + o.found + '/' + o.need
-            : o.kind === 'survive'
-              ? o.done
-                ? '撐過去了'
-                : '目標：撐住 ' + Math.ceil(o.t) + ' 秒（不用殺光）'
-              : o.kind === 'breakout'
+      o.text !== undefined
+        ? o.text // 模式自己的目標（自己寫要顯示什麼）
+        : o.kind === 'timed'
+          ? xTimedText(o)
+          : o.kind === 'rush'
+            ? o.done
+              ? '殺夠了 — 牠們散了'
+              : '目標：擊殺 ' + o.kills + '/' + o.need + '（怪不會停，每殺幾隻掉子彈）'
+            : o.kind === 'search'
+              ? '目標：打開物資箱 ' + o.found + '/' + o.need
+              : o.kind === 'survive'
                 ? o.done
-                  ? '出口打開了'
-                  : '目標：打爛門上的木板 ' + Math.ceil((o.exit.hp / o.exit.maxHp) * 100) + '%（不用殺光）'
-                : o.kind === 'hunt'
+                  ? '撐過去了'
+                  : '目標：撐住 ' + Math.ceil(o.t) + ' 秒（不用殺光）'
+                : o.kind === 'breakout'
                   ? o.done
-                    ? '首領已死'
-                    : o.leader
-                      ? '目標：殺掉戴皇冠的首領（不用殺光）'
-                      : '首領還沒出現…'
-                  : o.failed
-                    ? '發電機已毀（沒有獎勵）'
-                    : '目標：保護發電機 ' + Math.max(0, Math.ceil(o.gen.hp)) + '/' + o.gen.maxHp,
+                    ? '出口打開了'
+                    : '目標：打爛門上的木板 ' + Math.ceil((o.exit.hp / o.exit.maxHp) * 100) + '%（不用殺光）'
+                  : o.kind === 'hunt'
+                    ? o.done
+                      ? '首領已死'
+                      : o.leader
+                        ? '目標：殺掉戴皇冠的首領（不用殺光）'
+                        : '首領還沒出現…'
+                    : o.failed
+                      ? '發電機已毀（沒有獎勵）'
+                      : '目標：保護發電機 ' + Math.max(0, Math.ceil(o.gen.hp)) + '/' + o.gen.maxHp,
       480,
       48,
     );

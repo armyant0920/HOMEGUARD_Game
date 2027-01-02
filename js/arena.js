@@ -1235,8 +1235,9 @@ function aHit(m, dmg, o) {
       const BK = AR.maw.break;
       m.poise += o.w === 'flash' ? 1 : (dmgIn * (o.zone === 'arm' ? BK.arm : 1)) / (m.maxHp * BK.need);
       if (m.poise >= 1) {
-        m.st = 'b_stag';
-        m.t = 2.2;
+        m.st = 'b_idle'; // 打斷只是取消這一下：不會僵直、不會露出弱點（弱點只在咆哮時露出）
+        m.t = BK.rest;
+        m.poise = 0;
         aText(hx, hy - 20, '打斷！', '#7fe0c0', true);
         sfx.stagger();
         A.shake = Math.max(A.shake, 0.8);

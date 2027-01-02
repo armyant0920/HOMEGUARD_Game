@@ -346,7 +346,7 @@ HG_DATA.arena={
      throw：場上有東西（油桶、沙包、掩體…）就抓起來丟，沒有才丟石塊
      roar 咆哮：露出核心、叫小怪，並且把燈震滅 dark 秒（守家：那個方向的燈被關掉，要自己再打開）
      limb＝腿／手累積多少傷害（血量比例）會瘸／廢｜move＝血量掉到這些比例時撞破牆換到隔壁的方向（守家；腿瘸了就換不了） */
-  maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33],break:{need:0.018,arm:2.5,weak:0.5}},
+  maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33],break:{need:0.018,arm:2.5,weak:0.5,rest:1.2}},
   surgeonWave:{name:'BOSS · 怪醫',boss:true,events:[{t:1,at:'door',k:'surgeon',n:1,gap:1},{t:2,at:'door',k:'frozen',n:2,gap:1.5}]},   // 牠帶兩具冰櫃裡的屍體進來
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1}]},   // 只有牠自己：卵和飛蟲就是牠的小怪
   tankerWave:{name:'BOSS · 油罐',boss:true,events:[{t:1,at:'door',k:'tanker',n:1,gap:1},{t:10,at:'winR',k:'oilman',n:5,gap:13},{t:22,at:'vent',k:'crawler',n:4,gap:11}]},
@@ -414,7 +414,7 @@ HG_DATA.arena={
     upgrades:{dmg:{name:'傷害',step:0.15,max:5},mag:{name:'彈匣',step:0.25,max:4},reload:{name:'裝填',step:-0.12,max:4},carry:{name:'攜彈',step:0.35,max:4},sig:{name:'特性',step:0,max:2,cost:[18,32],need:[2,5]}},   // 特性只有兩級、很貴，而且這把槍的其他升級要先買到 need 級（合計）才能買
     //   // carry＝這把槍最多能帶幾發備彈
     cost:[5,1.6],
-    drop:0.25,price:10,sell:4,
+    drop:0.25,price:10,sell:6,
     /* 買子彈：[一次買幾發, 幾個零件]。手槍不用買 */
     ammo:{shotgun:[6,3],smg:[36,3],magnum:[6,4],nailgun:[24,3],launcher:[2,5],arc:[40,4]},   // sell＝多的插件拆掉換幾個零件
     parts:{
@@ -425,7 +425,7 @@ HG_DATA.arena={
       ext    :{rare:1,name:'加長彈匣',slot:'mag',for:['pistol','smg','magnum','shotgun','nailgun','arc'],desc:'彈匣 +50%',fx:{mag:1.5}},
       drum   :{rare:3,name:'彈鼓',slot:'mag',for:['smg','shotgun','nailgun','arc'],desc:'彈匣 ×2、裝填慢 30%',fx:{mag:2,reload:1.3}},
       quick  :{rare:1,name:'快拆彈匣',slot:'mag',for:['pistol','smg','magnum','nailgun','arc','launcher'],desc:'裝填時間 -40%',fx:{reload:0.6}},
-      burst  :{rare:3,name:'三連發',slot:'mech',for:['pistol','magnum'],desc:'按一下連射 3 發',fx:{burst:3}},
+      burst  :{rare:3,name:'三連發',slot:'mech',for:['pistol','magnum','nailgun','shotgun'],desc:'按一下連射 3 發',fx:{burst:3}},
       rapid  :{rare:2,name:'輕扳機',slot:'mech',for:['pistol','smg','shotgun','magnum','nailgun','arc','launcher'],desc:'射速 +30%',fx:{rate:0.77}},
       heavy  :{rare:2,name:'重型復進簧',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'硬直力 +50%、擊退 +50%',fx:{poise:1.5,knock:1.5}},
       charge :{rare:3,name:'蓄力機構',slot:'mech',for:['pistol','magnum','shotgun'],desc:'按住蓄力、放開擊發：蓄滿時傷害 ×2.5、多貫穿 1、擊退與硬直 ×2。不能按住連發',fx:{charge:1}},

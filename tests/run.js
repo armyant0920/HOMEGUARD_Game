@@ -55,12 +55,13 @@ const SUITES = {
   async smoke(b) {
     const { p, errors } = await page(b, 'triggore_prototype.html');
     for (const [i, mode] of [
-      [0, 'house'],
-      [1, 'route'],
-      [2, 'arena'],
-      [3, 'town'],
+      [0, 'tutorial'],
+      [1, 'house'],
+      [2, 'route'],
+      [3, 'arena'],
+      [4, 'town'],
     ]) {
-      const chip = await p.evaluate(i => titleChips()[i], i);
+      const chip = await p.evaluate(m => titleChips().find(c => c.mode.id === m), mode); // 照模式的代號找，不照位置
       await p.mouse.click(chip.x + chip.w / 2, 317);
       await p.mouse.click(480, 520);
       await p.waitForTimeout(300);
@@ -466,10 +467,10 @@ const SUITES = {
     });
     report(
       'custom: 巨口的重砸打夠就打斷（打手更快），打太少不會',
-      bk.few === 'b_wind' && bk.body === 'b_stag' && bk.arm === 'b_stag',
+      bk.few === 'b_wind' && bk.body === 'b_idle' && bk.arm === 'b_idle',
       JSON.stringify(bk),
     );
-    report('custom: 巨口血量在階段門檻上時，重砸一樣打得斷', bk.gate === 'b_stag', JSON.stringify(bk));
+    report('custom: 巨口血量在階段門檻上時，重砸一樣打得斷', bk.gate === 'b_idle', JSON.stringify(bk));
     // 撲到一半被釘住：摔下來、不會隔空咬到人
     const pn = await p.evaluate(() => {
       META.heavy = true;
@@ -554,8 +555,10 @@ const SUITES = {
       o.barrels = A.props.filter(p => p.kind === 'barrel' && !p.dead).length;
       o.left = HS.rooms[HS.cur].forts.filter(f => f.k === 'gastank').length;
       A.hearts = 1.5;
-      A.gas = Object.assign({}, AR.props.gastank.gas, { t: 0.05 });
-      for (let i = 0; i < 10; i++) (houseUpdate(1 / 30), arenaUpdate(1 / 30));
+      A.graceUntil = 0; // 上一次爆炸後的短暫無敵不算
+      A.drops = [];
+      A.gas = Object.assign({}, AR.props.gastank.gas, { t: 0.01 });
+      (houseUpdate(1 / 30), arenaUpdate(1 / 30));
       o.low = A.hearts;
       return o;
     });
@@ -633,7 +636,7 @@ const SUITES = {
       night('kid');
       hToggleFollow();
       o.follow = hComp().follow && !housePanelChips().some(c => c.key === 'H');
-      HS.rooms[HS.cur].lamps = [false, false, false];
+      HS.outT = 99; // 停電：你面對的方向也是暗的，才看得出手電筒照的是哪一隻
       const far = aSpawn('shambler', 'door'),
         near = aSpawn('shambler', 'door');
       for (const [m, z] of [
@@ -786,6 +789,81 @@ const SUITES = {
       'custom: 守家白天加固入口和買砲塔不花行動；夜裡面板上有 T 電燈',
       pp.freeFort && pp.freeTurret && pp.ap === 0 && pp.chipT,
       JSON.stringify(pp),
+    );
+    // 守家的燈：你面對的方向自動亮、不耗電；轉走之後要留燈才亮、才耗電；巨口咆哮會暗幾秒
+    const lt = await p.evaluate(() => {
+      const o = {};
+      META.heavy = true;
+      newGame('house');
+      HS.comp = HS.team.findIndex(c => c.kind === 'fixer');
+      houseDusk();
+      A.phase = 'wave';
+      HS.spawnT = 999;
+      for (const r of HS.rooms) r.lamps = [false, false, false];
+      const cur = HS.rooms[HS.cur],
+        drain = () => {
+          const p0 = HS.power;
+          houseUpdate(1);
+          return +(p0 - HS.power).toFixed(2);
+        };
+      o.faceLit = hLitAll(cur) && !hLit(HS.rooms[(HS.cur + 1) % 3]);
+      o.free = drain();
+      HS.rooms[(HS.cur + 1) % 3].lamps = [true, true, true];
+      o.keep = drain();
+      HOUSE_HOOKS.bossRoar();
+      o.roarDark = !hLit(cur);
+      HS.roarT = 0;
+      HS.outT = 5;
+      o.outage = !hLit(cur);
+      return o;
+    });
+    report(
+      'custom: 守家——面對的方向自動亮而且不耗電，留燈的方向才耗電；咆哮和停電時會暗',
+      lt.faceLit && lt.free === 0 && lt.keep > 0.3 && lt.roarDark && lt.outage,
+      JSON.stringify(lt),
+    );
+    // 訓練場：九課都走得完（用程式代打），打不死，做完記下來
+    const tu = await p.evaluate(() => {
+      const o = { seen: 0 };
+      META.taught = false;
+      newGame('tutorial');
+      const kill = w => () => {
+          for (const m of aFoes()) aHit(m, 1e6, { w, raw: w === 'molotov' });
+        },
+        acts = [
+          kill('pistol'),
+          () => TL.ev('shot', { w: 'pistol', hit: 1, crit: 1 }),
+          () => aStartReload(),
+          kill('shotgun'),
+          kill('magnum'),
+          kill('molotov'),
+          () => aHerb(),
+          () =>
+            TUT.target &&
+            TUT.target.hv &&
+            aHit(TUT.target, TUT.target.hv.need + 1, { w: 'magnum', zone: TUT.target.hv.zone, crit: true }),
+          () => (aGuardStart(), aPlayerHurt(1, 'shambler'), aGuardEnd()),
+        ];
+      let n = 0,
+        low = 99;
+      while (A.obj && !A.obj.done && n++ < 6000) {
+        o.seen = Math.max(o.seen, TUT.i + 1);
+        if (TUT.doneT <= 0 && n % 15 === 0) acts[TUT.i]();
+        (aHook('update', 1 / 30), arenaUpdate(1 / 30));
+        low = Math.min(low, A.hearts);
+      }
+      o.lessons = TUT_LESSONS.length;
+      o.done = !!(A.obj && A.obj.done);
+      o.alive = A.phase !== 'dead' && low > 0;
+      for (let i = 0; i < 200; i++) arenaUpdate(1 / 30);
+      o.taught = META.taught === true;
+      o.listed = GAME_MODES[0].id === 'tutorial';
+      return o;
+    });
+    report(
+      'custom: 訓練場的每一課都走得完、打不死、做完會記下來',
+      tu.done && tu.seen === tu.lessons && tu.alive && tu.taught && tu.listed,
+      JSON.stringify(tu),
     );
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();

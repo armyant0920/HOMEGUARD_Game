@@ -99,7 +99,7 @@ hiveX:{hp:650,easyHp:0.6,
      戰鬥的難度＝depth[0] + 夜數×depth[1] + 這個地點的等級×depth[2]（最高 7）；那個地點的特色怪行為等級＝地點等級+1
      可以隨時按 T 撤退：帶走已經打開的箱子，其他都沒有。全部打開並清完：零件 +full，地點升一級；第 gunAt 次清完才拿到這個地點的 gun（其他次給 parts 個插件）
      傷和用掉的子彈都會帶進當晚。 */
-  trips:{perDay:1,offer:2,minHp:2,depth:[2,0.5,1.5],full:8,parts:2,gunAt:2,
+  trips:{perDay:1,offer:4,minHp:2,depth:[2,0.5,1.5],full:8,parts:2,gunAt:2,
     places:{gas:{stage:'gas',gun:'launcher',dev:'sprinkler'},store:{stage:'store',gun:'arc',dev:'alarm'},warehouse:{stage:'warehouse',gun:'nailgun'},basement:{stage:'basement',gun:null,dev:'steam'}},
     devAt:[[-0.9,0.5],[0.9,0.5],[0,0.06]]},   // dev＝第一次清完那個地點帶回家的機關（自己選裝在哪個方向）｜devAt＝裝在房間裡的位置（同一個方向的第 1、2、3 個）
   day:{apBase:2,rest:2,turretFix:5,fence:8,sandbag:6,locker:8,gastank:12,scavenge:{again:0.65,scrap:[5,9],hurt:0.3,minHp:1.5,   // hurt＝回程被咬的機率（-1 心）｜minHp＝血少於這個不能出門

@@ -1156,6 +1156,67 @@ const SUITES = {
       JSON.stringify(ar2),
     );
     report('custom: 油罐——閥門打開後是弱點，過一陣子會自己合上', ar2.open && ar2.weak && ar2.closed, JSON.stringify(ar2));
+    // 蟲巢的三個階段：繭 → 探頭（橫掃酸液，可以打斷）→ 飛蟲（到處飛、產卵、吐酸與突刺）
+    const ns = await p.evaluate(() => {
+      const o = {},
+        run = (sec, fn) => {
+          for (let i = 0; i < 30 * sec; i++) (arenaUpdate(1 / 30), (A.hearts = 99), fn && fn());
+        },
+        hurts = k => TL.log.events.filter(e => e.e === 'hurt' && e.by === k).length;
+      META.heavy = true;
+      newGame('route');
+      enterNode(routeNode(ROUTE.steps, 'boss', { boss: 'nest', loc: 'church', variant: null, peek: 0 }));
+      A.queue = [];
+      A.mons = [];
+      A.maxHearts = A.hearts = 99;
+      const m = aSpawn('nest', 'door');
+      for (let i = 0; i < 300 && m.st === 'enter'; i++) arenaUpdate(1 / 30);
+      run(4);
+      o.cocoon = !m.headOut && !m.fly;
+      m.hp = m.maxHp * 0.6;
+      run(2);
+      o.head = m.headOut === true && !m.fly;
+      let blinded = false;
+      run(AR.nest.head.first + AR.nest.head.wind + AR.nest.head.sweep + 6, () => (blinded = blinded || A.acid > 0));
+      o.sweep = hurts('nest') >= 1 && blinded;
+      A.acid = A.blindT = A.sporeT = A.stunT = A.rootT = 0;
+      m.lance = null;
+      m.sweepT = 0.01;
+      run(0.2);
+      o.prep = !!(m.prep && m.prep.k === 'sweep');
+      const h0 = hurts('nest');
+      if (m.prep) aHit(m, m.prep.need + 1, { w: 'magnum' });
+      run(3);
+      o.broken = hurts('nest') === h0;
+      m.prep = null;
+      m.sweep = null;
+      m.guardT = 0;
+      m.hp = m.maxHp * 0.3;
+      run(2);
+      o.fly = !!m.fly && m.hideSprite === true;
+      const us = new Set(),
+        ks = new Set();
+      let eggs = 0;
+      run(30, () => {
+        us.add(Math.round(m.u * 5));
+        if (m.prep) ks.add(m.prep.k);
+        eggs = Math.max(eggs, A.props.filter(p => p.P.egg && !p.dead).length);
+      });
+      o.moves = us.size >= 4;
+      o.attacks = ks.has('spit') && ks.has('lunge') && hurts('sting') >= 1;
+      o.eggs = eggs >= 2;
+      return o;
+    });
+    report(
+      'custom: 蟲巢——血量掉到三分之二探出頭、橫掃的酸液會傷人並糊住畫面，蓄力時打夠就打斷',
+      ns.cocoon && ns.head && ns.sweep && ns.prep && ns.broken,
+      JSON.stringify(ns),
+    );
+    report(
+      'custom: 蟲巢——血量掉到三分之一破繭飛出來：到處換位置、產卵、輪流吐酸和突刺',
+      ns.fly && ns.moves && ns.attacks && ns.eggs,
+      JSON.stringify(ns),
+    );
     report('custom: 沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
     await p.context().close();
   },

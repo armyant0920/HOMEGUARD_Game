@@ -413,6 +413,104 @@ function xRoll(m, dt) {
   if (m.rollT <= 0) xPrepStart(m, 'roll', R.wind, '縮起來了 — 要滾過來了！');
 }
 /* 蟲巢的新招（接在 aNest 後面）：產卵、怕強光、孢子雲、蟲群集結衝撞 */
+/* 蟲巢後兩個階段（探頭、飛蟲）的行為。回傳 true＝這一幀牠在蓄力或出招，其他招式先不要動 */
+function xNestStage(m, dt, q, say) {
+  const N = AR.nest,
+    ph = m.ph || 0,
+    burst = n => aDebris(q.x, q.y - m.M.h * q.s * 0.6, n, aProj(m.u, m.z).y, ['#6a5a30', '#a89a60', '#3a5a20', '#d8d0a0']);
+  if (ph >= 1 && !m.headOut) ((m.headOut = true), burst(18), say('繭裂開了 — 成蟲的頭鑽出來了', '#ff8070'), sfx.breach());
+  if (ph >= 2 && !m.fly) {
+    m.fly = { t: 0, wp: { u: m.u, z: m.z } };
+    m.hideSprite = true; // 繭不畫了：牠現在是一隻飛蟲（畫法在 X_MARKS）
+    m.prep = null;
+    m.sweep = null;
+    burst(40);
+    A.shake = Math.max(A.shake, 1.4);
+    say('破繭而出！', '#ff5040');
+    sfx.scream();
+  }
+  // 橫掃的酸液正在掃過畫面
+  if (m.sweep) {
+    const S = m.sweep;
+    S.t += dt;
+    if (!S.hit && S.t >= N.head.sweep * 0.5) {
+      S.hit = true; // 掃到你面前
+      aPlayerHurt(N.head.dmg, 'nest');
+      A.acid = Math.max(A.acid, N.head.blind);
+      sfx.spit();
+    }
+    if (S.t >= N.head.sweep) m.sweep = null;
+    return true;
+  }
+  // 突刺：衝到你面前刺一下，再退回去
+  if (m.lunge) {
+    const L = m.lunge;
+    L.t += dt;
+    m.z = lerp(L.z0, AR.atkZ - 0.04, clamp(L.t / N.fly.lungeT, 0, 1));
+    if (L.t >= N.fly.lungeT) {
+      aPlayerHurt(N.fly.lungeDmg, 'sting');
+      A.shake = Math.max(A.shake, 1);
+      m.lunge = null;
+      m.fly.wp = { u: rand(-N.fly.u, N.fly.u), z: N.fly.z[0] };
+      m.fly.t = 1.2;
+    }
+    return true;
+  }
+  // 蓄力中（打夠就打斷）。打斷飛蟲的蓄力：牠被打得往後退
+  if (
+    xPrep(m, dt, k => {
+      if (k === 'sweep') m.sweep = { t: 0, dir: Math.random() < 0.5 ? 1 : -1, hit: false };
+      else if (k === 'lunge') m.lunge = { t: 0, z0: m.z };
+      else
+        for (let i = 0; i < N.fly.spit; i++) {
+          aLaunch(m, 'acid'); // 一顆接一顆吐，都打得下來
+          const pr = A.projs[A.projs.length - 1];
+          pr.t = -i * N.fly.spitGap;
+          pr.by = 'nest';
+        }
+    })
+  )
+    return true;
+  const start = (k, C, text) => {
+    xPrepStart(m, k, C.wind, text);
+    if (m.prep) m.prep.need = m.maxHp * C.break; // 牠的血很多：打斷的門檻另外算
+    return !!m.prep; // false＝你現在沒辦法回應（被黏住、看不見…），這一招先不出，等一下再來
+  };
+  if (m.fly) {
+    // 飛蟲：飄忽地換位置
+    const F = N.fly;
+    m.fly.t -= dt;
+    if (m.fly.t <= 0) ((m.fly.t = rand(F.move[0], F.move[1])), (m.fly.wp = { u: rand(-F.u, F.u), z: rand(F.z[0], F.z[1]) }));
+    m.u += (m.fly.wp.u - m.u) * Math.min(1, dt * 2.4) + Math.sin(A.t * 5.3) * dt * 0.12;
+    m.z += (m.fly.wp.z - m.z) * Math.min(1, dt * 2);
+    // 到處產卵
+    m.eggT = (m.eggT === undefined ? 1 : m.eggT) - dt;
+    if (m.eggT <= 0 && A.props.filter(p => p.P.egg && !p.dead).length < F.eggMax) {
+      m.eggT = F.eggEvery;
+      const p = aMkProp('egg', clamp(m.u + rand(-0.2, 0.2), -0.85, 0.85), clamp(m.z + rand(0.05, 0.2), 0.25, 0.75));
+      p.hatch = N.egg.hatch;
+      A.props.push(p);
+    }
+    m.atkT = (m.atkT === undefined || m.atkK === undefined ? F.atk.first : m.atkT) - dt;
+    if (m.atkK === undefined) m.atkK = 0;
+    if (m.atkT <= 0) {
+      m.atkT = F.atk.every;
+      m.atkK++;
+      if (
+        !(m.atkK % 2
+          ? start('spit', F.atk, '要吐酸液了 — 打斷牠，或一顆一顆打下來')
+          : start('lunge', F.atk, '要衝過來了 — 打斷牠！'))
+      )
+        ((m.atkT = 1), m.atkK--);
+    }
+    return false;
+  }
+  if (m.headOut) {
+    m.sweepT = (m.sweepT === undefined ? N.head.first : m.sweepT) - dt;
+    if (m.sweepT <= 0 && !m.lance) m.sweepT = start('sweep', N.head, '要噴酸液了 — 打牠的頭打斷！') ? N.head.every : 1;
+  }
+  return false;
+}
 function xNest(m, dt) {
   const N = AR.nest,
     q = aPos(m),
@@ -420,6 +518,23 @@ function xNest(m, dt) {
     cy = q.y - m.M.h * q.s * 0.55,
     orb = A.projs.filter(p => p.orbit && !p.dead),
     say = (s, c) => aText(q.x, q.y - m.M.h * q.s - 14, s, c || '#ffd24a', true);
+  if (xNestStage(m, dt, q, say)) return;
+  if (m.fly) {
+    // 飛蟲階段：卵照樣會孵，但不再用繭的招式（孢子、蟲群）
+    for (const p of A.props)
+      if (p.P.egg && !p.dead && (p.hatch -= dt) <= 0) {
+        p.dead = true;
+        const e = aProj(p.u, p.z);
+        aDebris(e.x, e.y - 6, 10, e.y, ['#d8d0a0', '#8a7a40', '#3a5a20']);
+        for (let i = 0; i < N.egg.bugs && orb.length + i < N.max; i++) {
+          aNestBug(m, q, cx, cy);
+          const b = A.projs[A.projs.length - 1];
+          b.x = e.x;
+          b.y = e.y - 8;
+        }
+      }
+    return;
+  }
   if (A.lightT > 0 && !(m.scatterT > 0)) ((m.scatterT = N.scatter), say('強光！飛蟲散開了 — 打本體', '#7fe0c0'));
   m.scatterT = Math.max(0, (m.scatterT || 0) - dt);
   // 產卵
@@ -1317,6 +1432,85 @@ function xDrawDevices() {
 /* 畫在怪身上的標記（等級、蓄力、盔甲、膿包、冰殼…）。每一項是一個函式，自己判斷要不要畫。
    要加新的標記：在這個清單加一個函式就好，不用動別的地方。q＝牠在畫面上的位置、s＝縮放、hw／hh＝半寬與身高（畫面上的） */
 const X_MARKS = [
+  m => {
+    // 蟲巢的後兩個階段：繭上探出來的頭、破繭之後的飛蟲（都是直接畫的，不是造型格）
+    if (!m.M.nest || m.st === 'dead' || !(m.headOut || m.fly)) return;
+    const q = aPos(m),
+      s = q.s,
+      H = m.M.h * s,
+      wind = m.prep ? 1 - m.prep.t / m.prep.t0 : 0,
+      E = (x, y, rx, ry, c) => ((ax.fillStyle = c), ax.beginPath(), ax.ellipse(x, y, rx, ry, 0, 0, 6.28), ax.fill());
+    let hx = q.x + Math.sin(A.t * 2.2) * 3 * s,
+      hy = q.y - H * 0.92 + Math.sin(A.t * 3.1) * 2 * s;
+    if (m.fly) {
+      // 飛蟲：翅膀、腹部、胸、頭
+      const by = q.y - H * 0.55 + Math.sin(A.t * 7) * 3 * s,
+        flap = Math.sin(A.t * 38);
+      ax.globalAlpha = 0.45;
+      for (const d of [-1, 1])
+        (E(q.x + d * 26 * s, by - 10 * s - flap * 6 * s, 24 * s, 7 * s, '#c8e0d0'),
+          E(q.x + d * 22 * s, by + 2 * s + flap * 5 * s, 18 * s, 5 * s, '#a8c8b8'));
+      ax.globalAlpha = 1;
+      E(q.x, by + 16 * s, 11 * s, 20 * s, '#0b0a10');
+      E(q.x, by + 16 * s, 9 * s, 18 * s, '#5a6a24');
+      for (let i = 0; i < 4; i++) ar(ax, q.x - 8 * s, by + (6 + i * 7) * s, 16 * s, Math.max(1, 1.5 * s), '#2a3410');
+      E(q.x, by - 4 * s, 13 * s, 11 * s, '#0b0a10');
+      E(q.x, by - 4 * s, 11 * s, 9 * s, '#6a7a2c');
+      hx = q.x;
+      hy = by - 18 * s;
+    }
+    // 頭：兩顆紅眼、一對大顎（蓄力時張開、發亮）
+    const R = (m.fly ? 9 : 12) * s;
+    E(hx, hy, R + 1.5, R * 0.85 + 1.5, '#0b0a10');
+    E(hx, hy, R, R * 0.85, wind > 0 && Math.sin(A.t * 30) > 0 ? '#c8d84a' : '#7a8a30');
+    for (const d of [-1, 1]) {
+      E(hx + d * R * 0.45, hy - R * 0.15, R * 0.24, R * 0.2, '#ff3030');
+      ax.strokeStyle = '#1a1c0c';
+      ax.lineWidth = Math.max(1.5, 2.5 * s);
+      ax.beginPath();
+      ax.moveTo(hx + d * R * 0.35, hy + R * 0.5);
+      ax.lineTo(hx + d * R * (0.5 + wind * 0.5), hy + R * (1.1 + wind * 0.3));
+      ax.stroke();
+    }
+    if (wind > 0) {
+      // 蓄力：嘴裡的酸液越聚越多；頭上一個黃圈（打這裡）
+      E(hx, hy + R * 0.7, R * 0.35 * (0.4 + wind), R * 0.3 * (0.4 + wind), '#b8ff5a');
+      const rr = Math.max(14, R * 1.7);
+      ax.fillStyle = 'rgba(255,210,74,' + (0.14 + 0.1 * Math.sin(A.t * 14)) + ')';
+      ax.beginPath();
+      ax.arc(hx, hy, rr, 0, 6.28);
+      ax.fill();
+      for (const [w, c] of [
+        [5, '#0b0a10'],
+        [3, Math.sin(A.t * 26) > 0 ? '#fff' : '#ffd24a'],
+      ]) {
+        ax.strokeStyle = c;
+        ax.lineWidth = w;
+        ax.beginPath();
+        ax.arc(hx, hy, rr * (1 - 0.4 * clamp(m.prep.got / m.prep.need, 0, 1)), 0, 6.28);
+        ax.stroke();
+      }
+    }
+    if (m.sweep) {
+      // 酸液橫掃：一道從牠嘴裡噴出來、橫著掃過整個畫面的綠色水柱
+      const k = m.sweep.t / AR.nest.head.sweep,
+        x = 240 + m.sweep.dir * lerp(-300, 300, k);
+      ax.globalAlpha = 0.75;
+      ax.strokeStyle = '#9cff7a';
+      ax.lineWidth = 16;
+      ax.beginPath();
+      ax.moveTo(hx, hy + R * 0.7);
+      ax.lineTo(x, 270);
+      ax.stroke();
+      ax.strokeStyle = '#e8ffb0';
+      ax.lineWidth = 5;
+      ax.beginPath();
+      ax.moveTo(hx, hy + R * 0.7);
+      ax.lineTo(x, 270);
+      ax.stroke();
+      ax.globalAlpha = 1;
+    }
+  },
   m => {
     // 巨口蓄力重砸：舉起來的拳頭上一個收縮的黃圈（打這裡打斷得最快），和其他怪的「黃圈」同一個意思
     if (m.st !== 'b_wind') return;

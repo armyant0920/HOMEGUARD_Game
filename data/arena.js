@@ -79,7 +79,7 @@ HG_DATA.arena={
   hurtGrace:0.7,   // 被打到之後有幾秒不會再受傷
   scaling:{waveHp:0.1},
   /* 受傷來源顯示的名字（沒列的用怪物自己的名字） */
-  hurtNames:{brake:'緊急煞車',heavy:'蓄力重擊',smoke:'濃煙',acid:'地上的酸液',grenade:'爆炸',barrel:'油桶的爆炸',molotov:'自己的火',gas:'煤氣爆炸',back:'背後的怪',flame:'油罐的噴火',ember:'油罐甩的火',burn:'身上的油燒起來',spore:'孢子雲',bug:'飛蟲',swarm:'蟲群衝撞',spike:'尖刺',tentacle:'觸手',eye:'牆上的眼睛',boss:'巨口',grabber:'被抓住',web:'蛛網',rock:'丟過來的石頭',soul:'靈魂彈',fire:'火'},
+  hurtNames:{nest:'蟲巢的酸液',sting:'成蟲的突刺',brake:'緊急煞車',heavy:'蓄力重擊',smoke:'濃煙',acid:'地上的酸液',grenade:'爆炸',barrel:'油桶的爆炸',molotov:'自己的火',gas:'煤氣爆炸',back:'背後的怪',flame:'油罐的噴火',ember:'油罐甩的火',burn:'身上的油燒起來',spore:'孢子雲',bug:'飛蟲',swarm:'蟲群衝撞',spike:'尖刺',tentacle:'觸手',eye:'牆上的眼睛',boss:'巨口',grabber:'被抓住',web:'蛛網',rock:'丟過來的石頭',soul:'靈魂彈',fire:'火'},
   /* 蓄力重擊：weak＝蓄力時要害被打掉這個比例以上（但沒破招），重擊的傷害減半 */
   heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3,weak:0.5,ring:[9,16]},   // ring＝要害上黃圈的半徑 [收到最小, 一開始多出來的]
   /* 不疊加規則：玩家被剝奪操作時（黏住、被抓、手麻、閃白、孢子霧）怪不會開始新的蓄力；有怪在蓄力時，新來的剝奪效果只剩 softMul 倍的時間 */
@@ -334,7 +334,15 @@ HG_DATA.arena={
      scatter＝被強光照到（閃光彈、配電箱）飛蟲散開幾秒，本體露出來
      spore＝每 every 秒噴一團孢子雲慢慢飄過來（可以打散）：碰到你扣 hurt 心，畫面被綠霧遮住 fog 秒
      lance＝飛蟲 ≥ need 隻時，每 every 秒集結 wind 秒後整群撞過來（一顆很大的飛行物，飛蟲越多越難打掉），撞到扣 dmg 心；集結時把飛蟲打到剩不到一半就會散掉 */
-  nest:{size:0.8,z:0.2,keep:[4,6],max:14,hatch:0.5,dive:[5,3.2],diveDur:2.4,bugDmg:0.5,guard:70,guardPart:0.35,string:{n:[3,5],gap:0.32,sweep:34},
+  /* 蟲巢的三個階段（血量掉過 phases.at 的門檻就換）：
+       繭（一開始）：本體不會打人，靠飛蟲、卵、孢子、蟲群。
+       head 探頭（血量 ≤66%）：成蟲的頭從繭裡鑽出來，每 every 秒蓄力 wind 秒後橫掃噴酸液——被噴到扣 dmg 心、畫面被酸液糊住 blind 秒；
+            蓄力時打掉牠血量的 break 就打斷。sweep＝橫掃過整個畫面要幾秒
+       fly 飛蟲（血量 ≤33%）：破繭飛出來，在 u、z 的範圍裡飄忽地換位置（每 move 秒換一次）；沒在蓄力時到處產卵（每 eggEvery 秒、最多 eggMax 顆）；
+            每 atk.every 秒蓄力一次（這時停在原地，打掉 atk.break 打斷），輪流出兩招：吐 spit 顆酸液（打得下來）、衝過來突刺（lungeDmg 心） */
+  nest:{head:{first:3,every:7.5,wind:1.8,break:0.03,sweep:1.1,dmg:1,blind:3},
+        fly:{move:[0.8,1.7],u:0.7,z:[0.2,0.58],eggEvery:2.8,eggMax:6,atk:{first:3.5,every:6,wind:1.6,break:0.025},spit:3,spitGap:0.5,lungeDmg:2,lungeT:0.4},
+        size:0.8,z:0.2,keep:[4,6],max:14,hatch:0.5,dive:[5,3.2],diveDur:2.4,bugDmg:0.5,guard:70,guardPart:0.35,string:{n:[3,5],gap:0.32,sweep:34},
         egg:{every:5,first:3,max:4,hatch:6,bugs:3,burst:3},scatter:3,spore:{every:11,first:7,hurt:0.5,fog:4},lance:{need:8,every:13,first:9,wind:1.8,dmg:2}},
   /* 喚屍者（獵殺目標）：站在遠處（holdZ）不靠近。每 every 秒舉手施法 cast 秒，把最多 raise 具屍體叫起來（血量 hpFrac）；
      沒有屍體就叫 summon。施法時打掉牠 breakDmg 的血可以打斷。牠叫起來的只要還有活著的，牠受到的傷害 ×guardMul。每損失 fleeAt 比例的血就逃出去，過 back 秒從門回來。 */
@@ -370,7 +378,7 @@ HG_DATA.arena={
      lurk＝潛伏者（這些怪種）：先躲到掩體後面再撲出來；被打到剩 lurkFlee 血以下而且硬直過，就逃出去，lurkBack 秒後從別的入口回來，最多逃 lurkRetreats 次 */
   heavy:{
     scale:[1.05,3.6],maxAlive:5,hpMul:4,dropChance:0.16,   // dropChance＝每殺一隻掉補給的機率（子彈主要從這裡來）
-    hp:{boss:2.2,hive:1.8,tanker:2.4,conductor:4,surgeon:2.2,nest:1.6,necro:2.2,wrecker:2.5,thief:3,runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
+    hp:{boss:2.2,hive:1.8,tanker:2.4,conductor:4,surgeon:2.2,nest:2.1,necro:2.2,wrecker:2.5,thief:3,runner:5,crawler:2.5,brute:2,bloater:2.5,spitter:3,sniper:3,climber:3},spdMul:0.6,spd:{runner:1,crawler:0.85},
     refill:0.1,lootAmmo:0.2,
     // 手槍子彈無限（但最弱）；其他槍的子彈很少，要省著用、或花零件買
     startWeapons:['pistol','shotgun'],

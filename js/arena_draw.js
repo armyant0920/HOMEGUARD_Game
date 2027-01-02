@@ -299,7 +299,9 @@ function aDrawMon(m) {
   if (m.frozen > 0 && !f.f) f.f = PX.flashOf(f.c);
   const img = m.flash > 0 ? aTintOf(f, m.flashC || AR.gore.tint.hit) : f.c, // 受傷：整隻染上那種傷害的顏色（血紅、火橘、電藍…），不再閃白
     hid = m.st === 'hide' || m.st === 'peek';
-  if (q.flip) {
+  if (m.hideSprite) {
+    // 這隻怪現在不畫造型格（由 X_MARKS 自己畫，例如破繭之後的蟲巢）
+  } else if (q.flip) {
     ax.save();
     ax.translate(Math.round(q.x), Math.round(q.y));
     ax.scale(1, -1);
@@ -1226,7 +1228,17 @@ function aDrawBossBars() {
       nec.away ? '#555' : '#6fae50',
       nec.away ? nec.M.name + ' — 躲起來了，馬上回來' : nec.M.name + ' — 舉手時集火打斷；牠叫起來的還活著時幾乎打不動；燒掉屍體',
     );
-  if (nest) aBossBar(58, nest.hp / nest.maxHp, '#b08a3a', '蟲巢 — 飛蟲會擋子彈：用貫穿（麥格農）、散彈或爆炸');
+  if (nest)
+    aBossBar(
+      58,
+      nest.hp / nest.maxHp,
+      '#b08a3a',
+      nest.fly
+        ? '成蟲 — 牠停下來蓄力時打斷；地上的卵先打掉'
+        : nest.headOut
+          ? '蟲巢 — 頭鑽出來了：牠要噴酸液時打頭打斷'
+          : '蟲巢 — 飛蟲會擋子彈：用貫穿（麥格農）、散彈或爆炸',
+    );
   if (other) aBossBar(58, other.hp / other.maxHp, '#c87a30', xBossNote(other));
   if (h && h.hp > 0)
     aBossBar(

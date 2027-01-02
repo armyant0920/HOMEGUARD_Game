@@ -63,10 +63,8 @@ function aClearAt(u, z, hw) {
 }
 /* 巨口蓄力重砸時，胸口那個黃圈在畫面上的位置（畫圈和判定共用） */
 function aMawRing(m) {
-  const q = aPos(m),
-    f = aFrame(m),
-    h = f.head || { x: 0, y: -m.M.h * 0.55 };
-  return { x: q.x + h.x * q.s, y: q.y + h.y * q.s, r: AR.maw.break.ringR * q.s };
+  const q = aPos(m);
+  return { x: q.x, y: q.y - m.M.h * q.s * AR.maw.break.ringY, r: AR.maw.break.ringR * q.s }; // 胸口那張大嘴的正中間
 }
 /* 飛行物在半空中被打爆：有的會波及附近的怪（士兵的手榴彈炸開、閃光彈閃到牠們、酸液濺開）。回傳要顯示的字 */
 function aProjPop(pr, pp) {

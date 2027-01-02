@@ -346,9 +346,9 @@ HG_DATA.arena={
      throw：場上有東西（油桶、沙包、掩體…）就抓起來丟，沒有才丟石塊
      roar 咆哮：露出核心、叫小怪，並且把燈震滅 dark 秒（守家：那個方向的燈被關掉，要自己再打開）
      limb＝腿／手累積多少傷害（血量比例）會瘸／廢｜move＝血量掉到這些比例時撞破牆換到隔壁的方向（守家；腿瘸了就換不了） */
-  /* 巨口：break＝蓄力重砸的打斷（need 要打掉血量的多少｜打中胸口黃圈的算 ring 倍｜ringR 黃圈的半徑｜weak 打掉這個比例以上這一下減半｜rest 被打斷後休息幾秒）｜
+  /* 巨口：break＝蓄力重砸的打斷（need 要打掉血量的多少｜打中胸口黃圈的算 ring 倍｜ringR 黃圈的半徑、ringY 在身高的哪裡（0 腳、1 頭頂）｜weak 打掉這個比例以上這一下減半｜rest 被打斷後休息幾秒）｜
      roar＝咆哮叫來的小怪 [前半段, 半血後]：crawlers 爬行者幾隻、sides 兩側各幾隻｜throwGap＝半血後一次丟兩個，第二個晚幾秒 */
-  maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33],break:{need:0.018,ring:2.5,ringR:20,weak:0.5,rest:1.2},roar:{crawlers:[2,3],sides:[0,1]},throwGap:0.9},
+  maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33],break:{need:0.018,ring:2.5,ringR:24,ringY:0.5,weak:0.5,rest:1.2},roar:{crawlers:[2,3],sides:[0,1]},throwGap:0.9},
   surgeonWave:{name:'BOSS · 怪醫',boss:true,events:[{t:1,at:'door',k:'surgeon',n:1,gap:1},{t:2,at:'door',k:'frozen',n:2,gap:1.5}]},   // 牠帶兩具冰櫃裡的屍體進來
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1}]},   // 只有牠自己：卵和飛蟲就是牠的小怪
   tankerWave:{name:'BOSS · 油罐',boss:true,events:[{t:1,at:'door',k:'tanker',n:1,gap:1},{t:10,at:'winR',k:'oilman',n:5,gap:13},{t:22,at:'vent',k:'crawler',n:4,gap:11}]},

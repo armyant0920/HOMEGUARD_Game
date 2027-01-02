@@ -132,6 +132,10 @@ function townGo(id, sure) {
       ],
     );
   }
+  if (T.block && T.block(id)) {
+    T.log = T.block(id); // 借用小鎮的模式說這個地點現在不能去
+    return sfx.empty();
+  }
   if (townCleared(id)) {
     T.log = P.name + '已經清空了，沒有東西可以打。';
     return sfx.empty();

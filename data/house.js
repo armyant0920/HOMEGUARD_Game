@@ -42,8 +42,9 @@ HG_DATA.house={
   nightBreak:[1,1,1,1.15,1.3,1.5,1.7],
   /* 「守家 · 小鎮」模式：白天是小鎮地圖，每去一個地點花 1 個行動。ap＝每天在家裡能做幾件要花行動的事（修補全部、休息、發電機、加固強化）｜trips＝每天可以到鎮上幾個地點（不花家裡的行動）｜
      depthPerNight＝每過一夜，鎮上的戰鬥難度多多少（相當於逃離小鎮模式裡過了幾個回合）｜
-     rescue＝在哪個地點第一次打贏會救到哪個同伴（開局一個都沒有） */
-  townDay:{ap:1,trips:1,depthPerNight:1.5,rescue:{store:'kid',gas:'electric',truck:'fixer'}},
+     rescueAt＝每個同伴要把他所在的地點打到第幾級才救得到（開局一個都沒有；每一局三個人各在哪個戰鬥地點是隨機的）。
+     同一個地點一天只能去一次 */
+  townDay:{ap:1,trips:2,depthPerNight:1.5,rescueAt:{kid:1,electric:2,fixer:2}},
   /* surge＝猛攻：夜晚進行到這些比例時，一群怪同時衝上來；size＝[基本數量, 每夜多幾隻]；天快亮時還有最後一波 dawn 隻；lull＝猛攻之後每隻換來幾秒的平靜（暫停平常的出怪），所以怪的總數大致不變，只是變成一陣一陣的 */
   surge:{at:[0.38,0.72],size:[3,1],dawn:[2,0.5],lull:1.6},
   nightHp:0.18,   // 每過一夜，怪的血量多這麼多（比例）

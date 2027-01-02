@@ -1408,6 +1408,7 @@ function houseDay() {
   }
   HS.ap = HS.town ? AR_H.townDay.ap : HS.night ? AR_H.day.apBase + hAlive() : 0; // 活著的倖存者越多，白天能做的事越多；第一夜之前只是選同伴（小鎮版：每天固定幾個行動）
   HS.townToday = 0; // 小鎮版：今天到鎮上去過幾個地點
+  HS.townSeen = {}; // 今天去過哪些地點（同一個一天只能去一次）
   HS.sel = { room: HS.cur, ent: null };
   const pool = ['crit', 'molotov'].concat(
     // 傷害、彈匣、裝填改到「改裝槍枝」裡每把槍各自升級
@@ -1559,8 +1560,16 @@ function houseDayButtons() {
   });
   const fit = A.hearts >= D.scavenge.minHp; // 傷太重不能出門
   if (HS.town)
-    add(24, 144, 256, '到鎮上 ▶', (HS.townToday || 0) >= AR_H.townDay.trips ? '今天已經去過了' : '今天可以去一個地點', true, () =>
-      hTownOpen(),
+    add(
+      24,
+      144,
+      256,
+      '到鎮上 ▶',
+      (HS.townToday || 0) >= AR_H.townDay.trips
+        ? '今天去夠了'
+        : '今天還可以去 ' + (AR_H.townDay.trips - (HS.townToday || 0)) + ' 個地點',
+      true,
+      () => hTownOpen(),
     );
   else
     add(24, 144, 256, '外出', fit ? '1 行動 · 選要去哪裡' : '傷太重，先休息', ap && fit, () => {
@@ -1746,9 +1755,13 @@ function houseDrawDay() {
     // 小鎮版：不算行動點，只有兩件事——今天去過鎮上了沒、家裡的那件事做了沒
     const went = (HS.townToday || 0) >= AR_H.townDay.trips;
     ctx.fillStyle = went ? '#556' : '#ffd24a';
-    ctx.fillText((went ? '☑' : '☐') + ' 到鎮上', 24, 62);
+    ctx.fillText(
+      '到鎮上 ' + '☑'.repeat(HS.townToday || 0) + '☐'.repeat(Math.max(0, AR_H.townDay.trips - (HS.townToday || 0))),
+      24,
+      62,
+    );
     ctx.fillStyle = HS.ap > 0 ? '#ffd24a' : '#556';
-    ctx.fillText((HS.ap > 0 ? '☐' : '☑') + ' 家裡的事', 110, 62);
+    ctx.fillText('家裡的事 ' + (HS.ap > 0 ? '☐' : '☑'), 150, 62);
   } else ctx.fillText('行動', 24, 62);
   for (let k = 0; !HS.town && k < AR_H.day.apBase + HS.team.length; k++) {
     ctx.fillStyle = k < HS.ap ? '#ffd24a' : '#333a4a';

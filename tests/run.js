@@ -846,6 +846,7 @@ const SUITES = {
         HS.ap === AR_H.townDay.ap &&
         HS.team.every(c => c.missing) &&
         !houseDayButtons().some(b => b.label === '商店' || b.label === '外出');
+      HS.rescue = { store: 'kid', gas: 'electric', truck: 'fixer' }; // 測試用固定的位置（實際每一局隨機）
       hTownOpen();
       townGo('final');
       o.locked = state === 'town' && !G.town.modal;
@@ -864,12 +865,19 @@ const SUITES = {
         if (A.perks) aTakePerk(A.perks[0]);
         arenaUpdate(1 / 30);
       }
-      o.rescued =
-        state === 'town' && HS.team.some(c => c.kind === AR_H.townDay.rescue.store && !c.dead) && A.hooks !== SIEGE_FIGHT_HOOKS;
+      o.rescued = state === 'town' && HS.team.some(c => c.kind === 'kid' && !c.dead) && A.hooks !== SIEGE_FIGHT_HOOKS;
       {
-        const ap = HS.ap;
-        townGo('gas'); // 今天已經去過一個地點了：去不了第二個
-        o.once = state === 'town' && HS.ap === ap && G.town.turns === 0;
+        const n = HS.townToday;
+        townGo('store'); // 同一個地點今天去過了：去不了
+        o.once = state === 'town' && HS.townToday === n && G.town.turns === AR_H.townDay.trips - 1;
+        const spots = new Set();
+        for (let i = 0; i < 30; i++) (hTownInit(), Object.keys(HS.rescue).forEach(k => spots.add(k + HS.rescue[k]))); // 每一局位置不同
+        o.random = spots.size > 6;
+        HS.rescue = { store: 'kid', gas: 'electric', truck: 'fixer' };
+        HS.team.forEach(c => c.kind === 'kid' && ((c.dead = false), (c.missing = false)));
+        HS.townSeen = { store: true };
+        o.lv2 = AR_H.townDay.rescueAt.electric === 2 && hTownWho('gas') && (hTownFinish('gas'), !!hTownWho('gas')); // 加油站還沒到第二級：電工還沒救到
+        HS.devPick = null;
       }
       G.town.home();
       HS.devPick = null;
@@ -912,8 +920,8 @@ const SUITES = {
       JSON.stringify(sg),
     );
     report(
-      'custom: 守家 · 小鎮——到鎮上打贏會救到人，打完回到守家的狀態；一天只能去一個地點',
-      sg.fight && sg.rescued && sg.once,
+      'custom: 守家 · 小鎮——到鎮上打贏會救到人（位置每局隨機、有的要第二級），打完回到守家的狀態；同一個地點一天只能去一次',
+      sg.fight && sg.rescued && sg.once && sg.random && sg.lv2,
       JSON.stringify(sg),
     );
     report('custom: 守家 · 小鎮——七夜之後是最後一天，搭火車打完列車長才贏', sg.lastDay && sg.win, JSON.stringify(sg));

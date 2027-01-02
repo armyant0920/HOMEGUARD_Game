@@ -435,7 +435,7 @@ function xNestStage(m, dt, q, say) {
     S.t += dt;
     if (!S.hit && S.t >= N.head.sweep * 0.5) {
       S.hit = true; // 掃到你面前
-      aPlayerHurt(N.head.dmg, 'nest');
+      aPlayerHurt(N.head.dmg, 'nestacid');
       A.acid = Math.max(A.acid, N.head.blind);
       sfx.spit();
     }
@@ -466,7 +466,7 @@ function xNestStage(m, dt, q, say) {
           aLaunch(m, 'acid'); // 一顆接一顆吐，都打得下來
           const pr = A.projs[A.projs.length - 1];
           pr.t = -i * N.fly.spitGap;
-          pr.by = 'nest';
+          pr.by = 'nestacid';
         }
     })
   )

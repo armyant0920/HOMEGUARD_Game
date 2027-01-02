@@ -79,7 +79,7 @@ HG_DATA.arena={
   hurtGrace:0.7,   // 被打到之後有幾秒不會再受傷
   scaling:{waveHp:0.1},
   /* 受傷來源顯示的名字（沒列的用怪物自己的名字） */
-  hurtNames:{nest:'蟲巢的酸液',sting:'成蟲的突刺',brake:'緊急煞車',heavy:'蓄力重擊',smoke:'濃煙',acid:'地上的酸液',grenade:'爆炸',barrel:'油桶的爆炸',molotov:'自己的火',gas:'煤氣爆炸',back:'背後的怪',flame:'油罐的噴火',ember:'油罐甩的火',burn:'身上的油燒起來',spore:'孢子雲',bug:'飛蟲',swarm:'蟲群衝撞',spike:'尖刺',tentacle:'觸手',eye:'牆上的眼睛',boss:'巨口',grabber:'被抓住',web:'蛛網',rock:'丟過來的石頭',soul:'靈魂彈',fire:'火'},
+  hurtNames:{nest:'蟲群的衝撞',nestacid:'成蟲的酸液',sting:'成蟲的突刺',brake:'緊急煞車',heavy:'蓄力重擊',smoke:'濃煙',acid:'地上的酸液',grenade:'爆炸',barrel:'油桶的爆炸',molotov:'自己的火',gas:'煤氣爆炸',back:'背後的怪',flame:'油罐的噴火',ember:'油罐甩的火',burn:'身上的油燒起來',spore:'孢子雲',bug:'飛蟲',swarm:'蟲群衝撞',spike:'尖刺',tentacle:'觸手',eye:'牆上的眼睛',boss:'巨口',grabber:'被抓住',web:'蛛網',rock:'丟過來的石頭',soul:'靈魂彈',fire:'火'},
   /* 蓄力重擊：weak＝蓄力時要害被打掉這個比例以上（但沒破招），重擊的傷害減半 */
   heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3,weak:0.5,ring:[9,16]},   // ring＝要害上黃圈的半徑 [收到最小, 一開始多出來的]
   /* 不疊加規則：玩家被剝奪操作時（黏住、被抓、手麻、閃白、孢子霧）怪不會開始新的蓄力；有怪在蓄力時，新來的剝奪效果只剩 softMul 倍的時間 */
@@ -168,7 +168,7 @@ HG_DATA.arena={
        shield＝防暴盾：hp 盾吸收多少傷害會碎（打斷手也會掉盾；貫穿、火、爆炸不受盾影響）｜ammoDrop＝死後掉子彈
        ice＝凍屍：t 幾秒後解凍、block 冰殼還在時受到的傷害倍率、spd 解凍後的速度倍率（火可以馬上融掉）
        pin＝感染的士兵：死後掉一顆拔了插銷的手榴彈，fuse 秒後爆炸（指著它按 E 可以撿走）
-       tanker＝油罐（BOSS）：閥門打開後 valveOpen 秒會自己合上；開著的閥門是沒有裝甲的破口，打那裡吃 openMul 倍的傷害，開著的時候才漏油、才點得著；每多開一個，牠噴火扣血更密、火雨多一顆（×(1+openFire×開著的數量)）｜leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒（要一直有你放的火才會繼續燒；牠自己漏的油燒起來不算）、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
+       tanker＝油罐（BOSS）：閥門打開後 valveOpen 秒會自己合上；開著的閥門是沒有裝甲的破口，打那裡吃 openMul 倍的傷害（1＝和打一般的怪一樣），開著的時候才漏油、才點得著；每多開一個，牠噴火扣血更密、火雨多一顆（×(1+openFire×開著的數量)）｜leakAt 血掉到這些比例時各爆一個閥門（漏一灘油、變慢 slow 倍）、burn 被火點著一次燒幾秒（要一直有你放的火才會繼續燒；牠自己漏的油燒起來不算）、dps 燃燒時每秒扣血量的比例、blowZ 走到多近就整個炸開、hurt 炸到你扣幾心 */
     oilman  :{name:'油人',  hp:16,spd:0.06, dmg:1,kb:0.6,hw:15,h:50,score:30,scrap:2,oil:{burn:7,spd:5.5,igniteAt:0.55,hurt:2,reachZ:0.68,reachHurt:1,boom:{ru:0.42,rz:0.28,dmg:12,fire:3}},
               roll:{from:0.3,wind:1,spd:5,block:0.25,hurt:2},burst:{at:8,n:2,z:[0.2,0.36],stun:2},
               tiers:[{},{trail:0.1},{burst:true},{roll:true}]},   // 2 級：一路滴油｜3 級：每一波開打不久，外面的爆炸把 burst.n 隻油人炸進房間中間｜4 級：會縮成一球滾過來（滾的時候傷害只剩 roll.block；被打出硬直、擊退、夾住就停）   // 身上帶著火苗：血掉到 igniteAt 以下（或碰到火）就整個燒起來。著火後衝到你面前自爆扣 hurt 心；在半路被打死或燒完就原地爆炸（boom，會炸到旁邊的怪），離你夠近（z ≥ reachZ）的話你也被波及 reachHurt 心
@@ -196,7 +196,7 @@ HG_DATA.arena={
                  flame＝噴火：走到近處後蓄力 wind 秒（肚子正中噴嘴的火變大；這時對噴嘴打出血量上限 need 比例的傷害就打斷——要有爆發力的槍才做得到，牠會暈 stagger 秒），
                         沒打斷就噴 dur 秒、每 every 秒燒你 dmg 心，並點燃牠前方地上的油｜rush＝往前走的速度倍率
                  prelit＝過了第幾個階段之後，護衛的油人一進場就是著火的 */
-              tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.04,valveDmg:0.05,valveOpen:9,openMul:1.6,openFire:0.3,trail:0.045,
+              tanker:{bodyMul:0.12,valves:[[-0.5,0.58],[0.44,0.62],[-0.29,0.37],[0.53,0.38]],valveR:0.11,valveHp:0.04,valveDmg:0.05,valveOpen:9,openMul:1,openFire:0.3,trail:0.045,
                       burn:4,dps:0.022,hurry:1.35,wetWind:0.6,farZ:0.2,nearZ:0.42,rush:4,toss:{first:1.5,gap:2.2,rest:1.2},volley:{n:5,gap:0.45,dur:3.4,arc:125,spread:150,dmg:1},oiled:{t:9,dmg:2,fireZ:0.5},
                       flame:{wind:2.2,need:0.03,dur:2,cut:0.7,every:1,dmg:1,stagger:3},prelit:1}},
     surgeon :{hard:true,phased:true,ai:'necro',bossWave:'surgeonWave',name:'怪醫',hp:200,spd:0.1,dmg:1,kb:0.3,hw:8,h:66,score:600,scrap:10,necro:true,empower:6,art:{like:'necro',tint:{5:'#8a9aa0',6:'#c8d4d8',7:'#f0f4f6'}}},   // 醫院的 BOSS：喚屍者的白袍版；empower＝被牠叫起來的怪發狂幾秒（變快、出手變密）｜art.tint＝借用的造型改哪幾個顏色

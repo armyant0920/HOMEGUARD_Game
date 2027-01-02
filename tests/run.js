@@ -636,7 +636,7 @@ const SUITES = {
       night('kid');
       hToggleFollow();
       o.follow = hComp().follow && !housePanelChips().some(c => c.key === 'H');
-      HS.outT = 99; // 停電：你面對的方向也是暗的，才看得出手電筒照的是哪一隻
+      HS.rooms[HS.cur].lamps = [false, false, false];
       const far = aSpawn('shambler', 'door'),
         near = aSpawn('shambler', 'door');
       for (const [m, z] of [
@@ -789,38 +789,6 @@ const SUITES = {
       'custom: 守家白天加固入口和買砲塔不花行動；夜裡面板上有 T 電燈',
       pp.freeFort && pp.freeTurret && pp.ap === 0 && pp.chipT,
       JSON.stringify(pp),
-    );
-    // 守家的燈：你面對的方向自動亮、不耗電；轉走之後要留燈才亮、才耗電；巨口咆哮會暗幾秒
-    const lt = await p.evaluate(() => {
-      const o = {};
-      META.heavy = true;
-      newGame('house');
-      HS.comp = HS.team.findIndex(c => c.kind === 'fixer');
-      houseDusk();
-      A.phase = 'wave';
-      HS.spawnT = 999;
-      for (const r of HS.rooms) r.lamps = [false, false, false];
-      const cur = HS.rooms[HS.cur],
-        drain = () => {
-          const p0 = HS.power;
-          houseUpdate(1);
-          return +(p0 - HS.power).toFixed(2);
-        };
-      o.faceLit = hLitAll(cur) && !hLit(HS.rooms[(HS.cur + 1) % 3]);
-      o.free = drain();
-      HS.rooms[(HS.cur + 1) % 3].lamps = [true, true, true];
-      o.keep = drain();
-      HOUSE_HOOKS.bossRoar();
-      o.roarDark = !hLit(cur);
-      HS.roarT = 0;
-      HS.outT = 5;
-      o.outage = !hLit(cur);
-      return o;
-    });
-    report(
-      'custom: 守家——面對的方向自動亮而且不耗電，留燈的方向才耗電；咆哮和停電時會暗',
-      lt.faceLit && lt.free === 0 && lt.keep > 0.3 && lt.roarDark && lt.outage,
-      JSON.stringify(lt),
     );
     // 訓練場：九課都走得完（用程式代打），打不死，做完記下來
     const tu = await p.evaluate(() => {

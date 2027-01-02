@@ -59,7 +59,7 @@ HG_DATA.arena={
   /* holster＝收在身上的槍會自己慢慢裝填：花的時間是手動裝填的幾倍。換槍比等裝填快。
      dark＝黑暗（場景本來就暗、停電、熄燈）時：spd 怪的速度倍率；blind＝準心不再變色提示打不打得到 */
   holster:1.8,
-  dark:{spd:1.3,blind:true,black:0.97,torch:50,litSpd:0.8,litPoise:1.5},   // litSpd / litPoise＝被別人的手電筒照到的怪：速度倍率、硬直累積倍率   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
+  dark:{spd:1.3,blind:true,black:0.97,torch:95,litSpd:0.8,litPoise:1.5},   // litSpd / litPoise＝被別人的手電筒照到的怪：速度倍率、硬直累積倍率   // black＝全黑時畫面有多暗(0–1)；torch＝全黑時手電筒照得到的半徑（畫面像素）
   crashRush:{n:4,gap:0.5,kinds:['shambler','shambler','runner','crawler']},   // 車撞破牆之後，從破口湧進來的那一群
   /* 怪隨進度變硬：waveHp＝群戰每過一波血量多這麼多（比例）；守家與路線各自在開場時給倍率（enc.hpMul）
      heavyHit＝蓄力重擊：巨怪與菁英每 every 秒在遠處停下來蓄力 wind 秒，身上亮出一個要害（頭、手或腳）。
@@ -425,7 +425,7 @@ HG_DATA.arena={
       ext    :{rare:1,name:'加長彈匣',slot:'mag',for:['pistol','smg','magnum','shotgun','nailgun','arc'],desc:'彈匣 +50%',fx:{mag:1.5}},
       drum   :{rare:3,name:'彈鼓',slot:'mag',for:['smg','shotgun','nailgun','arc'],desc:'彈匣 ×2、裝填慢 30%',fx:{mag:2,reload:1.3}},
       quick  :{rare:1,name:'快拆彈匣',slot:'mag',for:['pistol','smg','magnum','nailgun','arc','launcher'],desc:'裝填時間 -40%',fx:{reload:0.6}},
-      burst  :{rare:3,name:'三連發',slot:'mech',for:['pistol','magnum','nailgun','shotgun'],desc:'按一下連射 3 發',fx:{burst:3}},
+      burst  :{rare:3,name:'三連發',slot:'mech',for:['pistol','magnum','shotgun'],desc:'按一下連射 3 發',fx:{burst:3}},
       rapid  :{rare:2,name:'輕扳機',slot:'mech',for:['pistol','smg','shotgun','magnum','nailgun','arc','launcher'],desc:'射速 +30%',fx:{rate:0.77}},
       heavy  :{rare:2,name:'重型復進簧',slot:'mech',for:['pistol','smg','shotgun','magnum'],desc:'硬直力 +50%、擊退 +50%',fx:{poise:1.5,knock:1.5}},
       charge :{rare:3,name:'蓄力機構',slot:'mech',for:['pistol','magnum','shotgun'],desc:'按住蓄力、放開擊發：蓄滿時傷害 ×2.5、多貫穿 1、擊退與硬直 ×2。不能按住連發',fx:{charge:1}},

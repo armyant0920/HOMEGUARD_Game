@@ -64,7 +64,8 @@ const HOUSE_HOOKS = {
   panelChips: () => housePanelChips(),
   // 巨口咆哮：把這個方向的燈震滅（要自己再打開）
   bossRoar() {
-    HS.roarT = AR.maw.dark; // 這幾秒你面對的方向是暗的
+    const r = HS.rooms[HS.cur];
+    r.lamps = [false, false, false];
     return true;
   },
   // 巨口血量掉過門檻：撞破牆換到隔壁的方向，你不追過去牠就拆那邊的工事
@@ -124,7 +125,7 @@ registerMode({
   lines: [
     '你站在屋子中央，背靠一面牆，要顧左、前、右三個方向，撐過 7 個夜晚。',
     '每晚帶一個同伴（白天選：維修工、電工或小孩）。他跟著你轉身；按 H 叫他留在原地做事。躲好了才能發揮專長。',
-    'A/D 轉身 · 按住 E 修補或升級入口 · 你面對的方向自動亮；T＝轉走之後這個方向留不留燈（耗電）· J 這個方向的鐵網 · H 同伴跟著／留守（小孩永遠跟著）',
+    'A/D 轉身 · 按住 E 修補或升級入口 · T 開關這個方向的燈（沒開燈時準心周圍還是看得到一圈）· J 這個方向的鐵網 · H 同伴跟著／留守（小孩永遠跟著）',
   ],
   start: () => houseStart(),
   best: () => '守家撐過 ' + (META.bestNight || 0) + ' 夜',
@@ -211,12 +212,10 @@ const LAMP_X = [80, 240, 400];
 const hCap = () => AR_H.power.cap[HS.gen]; // 電容量上限（發電機等級決定）
 const hGrid = () => HS.power > 0 && !(HS.outT > 0); // 全屋的電有沒有在供應
 const hZone = u => (u < -0.33 ? 0 : u > 0.33 ? 2 : 1); // 橫向位置屬於哪一盞燈（左中右）
-/* 你面對的方向自動亮著，不耗電（停電、被巨口震暗的那幾秒除外）。電只花在「你沒在看的方向要不要留燈」 */
-const hFace = r => r.i === HS.cur && !(HS.outT > 0) && !(HS.roarT > 0);
-const hLitAt = (r, u) => hFace(r) || (hPow(r) && r.lamps[hZone(u)]); // 這個方向的這個位置亮不亮
+const hLitAt = (r, u) => hPow(r) && r.lamps[hZone(u)]; // 這個方向的這個位置亮不亮
 const hEntLit = E => hLitAt(HS.rooms[E.room], aEntPos(aStageEnt(AR.stages[HS.rooms[E.room].stage], E.at)).u);
 const hPow = r => hGrid() || hSelfPowered(r); // 這個方向有沒有電（全屋有電，或電工在這裡）
-const hLamps = r => (hFace(r) ? 3 : hPow(r) ? r.lamps.filter(Boolean).length : 0);
+const hLamps = r => (hPow(r) ? r.lamps.filter(Boolean).length : 0);
 const hLit = r => hLamps(r) > 0;
 const hLitAll = r => hLamps(r) === 3;
 const hTurOn = r => r.turret > 0 && r.turHp > 0 && r.turProp && !r.turProp.dead && hPow(r); // 砲塔會不會動（要它上面那盞左燈亮著）
@@ -721,14 +720,13 @@ function houseUpdate(dt) {
   }
   // 電力：亮燈的方向耗電，那個方向有砲塔的話再多耗一些
   const PW = AR_H.power;
-  HS.roarT = Math.max(0, (HS.roarT || 0) - dt);
   let drain = 0;
   const DV = AR_H.devices;
   let dLamp = 0,
     dTur = 0;
   for (const r of HS.rooms)
     if (!hSelfPowered(r)) {
-      dLamp += hFace(r) ? 0 : (PW.light * hLamps(r)) / 3; // 你面對的方向不算
+      dLamp += (PW.light * hLamps(r)) / 3;
       dTur += hTurOn(r) ? PW.turret[r.turret] : 0;
       if (hFenceOn(r)) drain += DV.fence.drain * hFenceN(r); // 鐵網：開著的方向，每張各算一份
     }
@@ -935,7 +933,7 @@ function hToggleLight(r) {
   const on = !r.lamps[0];
   r.lamps = [on, on, on];
   sfx.toggle();
-  A.banner = r.name.split(' · ')[1] + (on ? '：留燈' : '：不留燈');
+  A.banner = r.name.split(' · ')[1] + (on ? '：開燈' : '：關燈');
   A.bannerSub = on ? '砲塔會開火、怪變慢、怕光的怪不來（每秒耗電 ' + AR_H.power.light + '）' : '省電，但砲塔看不到、怪比較快';
   A.bannerT = 1.5;
   TL.ev('light', { room: r.i, on });
@@ -994,7 +992,7 @@ function housePanelChips() {
   {
     const r = HS.rooms[HS.cur],
       on = hPow(r) && r.lamps[0];
-    out.unshift({ key: 'T', label: '留燈', on, sub: on ? '留著' : '不留', act: () => hToggleLight(r) }); // 你轉走之後，這個方向的燈要不要留著
+    out.unshift({ key: 'T', label: '電燈', on, sub: on ? '開' : '關', act: () => hToggleLight(r) }); // 這個方向的燈
   }
   const c = hComp();
   if (!c.dead && !c.K.alwaysFollow)
@@ -1363,7 +1361,11 @@ function houseHUD() {
   if (HS.night === 1) {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#778';
-    ctx.fillText('A/D 轉身 · 按住 E 修補／升級入口 · 面對的方向自動亮；T＝轉走後留不留燈（或點右下的燈號）', W - 20, 78);
+    ctx.fillText(
+      'A/D 轉身 · 按住 E 修補／升級入口 · T 開關這個方向的燈（或點右下的燈號）',
+      W - 20,
+      78,
+    );
   }
   ctx.textAlign = 'left';
   // 今晚的同伴在哪、在做什麼

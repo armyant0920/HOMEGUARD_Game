@@ -1280,18 +1280,22 @@ function xDrawDevices() {
    要加新的標記：在這個清單加一個函式就好，不用動別的地方。q＝牠在畫面上的位置、s＝縮放、hw／hh＝半寬與身高（畫面上的） */
 const X_MARKS = [
   m => {
-    // 巨口蓄力重砸：胸口一個收縮的黃圈（打這裡打斷得最快），和其他怪的「黃圈」同一個意思
+    // 巨口蓄力重砸：舉起來的拳頭上一個收縮的黃圈（打這裡打斷得最快），和其他怪的「黃圈」同一個意思
     if (m.st !== 'b_wind') return;
     const c = aMawRing(m),
       k = clamp(1 - m.poise, 0, 1);
+    ax.fillStyle = 'rgba(255,210,74,' + (0.16 + 0.12 * Math.sin(A.t * 14)) + ')'; // 圈裡淡淡地閃，遠遠就看得到
+    ax.beginPath();
+    ax.arc(c.x, c.y, c.r, 0, 6.28);
+    ax.fill();
     for (const [w, col] of [
-      [4, '#0b0a10'],
-      [2, Math.sin(A.t * 26) > 0 ? '#fff' : '#ffd24a'],
+      [5, '#0b0a10'],
+      [3, Math.sin(A.t * 26) > 0 ? '#fff' : '#ffd24a'],
     ]) {
       ax.strokeStyle = col;
       ax.lineWidth = w;
       ax.beginPath();
-      ax.arc(c.x, c.y, c.r * (0.55 + 0.45 * k), 0, 6.28);
+      ax.arc(c.x, c.y, c.r * (0.6 + 0.4 * k), 0, 6.28);
       ax.stroke();
     }
     ar(ax, c.x - 1, c.y - 1, 3, 3, '#ffd24a');
@@ -1303,13 +1307,17 @@ const X_MARKS = [
       topY = Math.max(44, q.y - m.M.h * q.s - 8),
       k = m.hv.t / AR.heavyHit.wind;
     for (const c of aHvSpots(m)) {
+      ax.fillStyle = 'rgba(255,210,74,' + (0.14 + 0.1 * Math.sin(A.t * 14)) + ')';
+      ax.beginPath();
+      ax.arc(c.x, c.y, c.r, 0, 6.28);
+      ax.fill();
       ax.strokeStyle = '#0b0a10';
-      ax.lineWidth = 4;
+      ax.lineWidth = 5;
       ax.beginPath();
       ax.arc(c.x, c.y, c.r, 0, 6.28);
       ax.stroke();
       ax.strokeStyle = Math.sin(A.t * 26) > 0 ? '#fff' : '#ffd24a';
-      ax.lineWidth = 2;
+      ax.lineWidth = 3;
       ax.beginPath();
       ax.arc(c.x, c.y, c.r, 0, 6.28);
       ax.stroke();

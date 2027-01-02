@@ -76,7 +76,7 @@ HG_DATA.arena={
   /* 受傷來源顯示的名字（沒列的用怪物自己的名字） */
   hurtNames:{brake:'緊急煞車',heavy:'蓄力重擊',smoke:'濃煙',acid:'地上的酸液',grenade:'爆炸',barrel:'油桶的爆炸',molotov:'自己的火',gas:'煤氣爆炸',back:'背後的怪',flame:'油罐的噴火',ember:'油罐甩的火',burn:'身上的油燒起來',spore:'孢子雲',bug:'飛蟲',swarm:'蟲群衝撞',spike:'尖刺',tentacle:'觸手',eye:'牆上的眼睛',boss:'巨口',grabber:'被抓住',web:'蛛網',rock:'丟過來的石頭',soul:'靈魂彈',fire:'火'},
   /* 蓄力重擊：weak＝蓄力時要害被打掉這個比例以上（但沒破招），重擊的傷害減半 */
-  heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3,weak:0.5},
+  heavyHit:{every:[7,11],wind:2.2,need:0.14,dmg:2,stagger:1.8,minZ:0.3,weak:0.5,ring:[9,16]},   // ring＝要害上黃圈的半徑 [收到最小, 一開始多出來的]
   /* 不疊加規則：玩家被剝奪操作時（黏住、被抓、手麻、閃白、孢子霧）怪不會開始新的蓄力；有怪在蓄力時，新來的剝奪效果只剩 softMul 倍的時間 */
   /* prepBreak＝怪在蓄力（瞄準、丟東西、嚎叫、吹哨…）時，被打掉血量上限的這個比例就會被打斷；頭上的綠條就是這個進度 */
   fair:{softMul:0.3,prepBreak:0.1},
@@ -346,9 +346,9 @@ HG_DATA.arena={
      throw：場上有東西（油桶、沙包、掩體…）就抓起來丟，沒有才丟石塊
      roar 咆哮：露出核心、叫小怪，並且把燈震滅 dark 秒（守家：那個方向的燈被關掉，要自己再打開）
      limb＝腿／手累積多少傷害（血量比例）會瘸／廢｜move＝血量掉到這些比例時撞破牆換到隔壁的方向（守家；腿瘸了就換不了） */
-  /* 巨口：break＝蓄力重砸的打斷（need 要打掉血量的多少｜打中胸口黃圈的算 ring 倍｜ringR 黃圈的半徑、ringY 在身高的哪裡（0 腳、1 頭頂）｜weak 打掉這個比例以上這一下減半｜rest 被打斷後休息幾秒）｜
+  /* 巨口：break＝蓄力重砸的打斷（need 要打掉血量的多少｜打中牠舉起來的拳頭（黃圈）算 ring 倍｜ringR 黃圈的半徑（隨遠近縮放，最小 ringMin）｜weak 打掉這個比例以上這一下減半｜rest 被打斷後休息幾秒）｜
      roar＝咆哮叫來的小怪 [前半段, 半血後]：crawlers 爬行者幾隻、sides 兩側各幾隻｜throwGap＝半血後一次丟兩個，第二個晚幾秒 */
-  maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33],break:{need:0.018,ring:2.5,ringR:24,ringY:0.5,weak:0.5,rest:1.2},roar:{crawlers:[2,3],sides:[0,1]},throwGap:0.9},
+  maw:{propDmg:30,maimWind:1.5,maimDmg:1,dark:6,limb:0.12,move:[0.66,0.33],break:{need:0.018,ring:2.5,ringR:22,ringMin:16,weak:0.5,rest:1.2},roar:{crawlers:[2,3],sides:[0,1]},throwGap:0.9},
   surgeonWave:{name:'BOSS · 怪醫',boss:true,events:[{t:1,at:'door',k:'surgeon',n:1,gap:1},{t:2,at:'door',k:'frozen',n:2,gap:1.5}]},   // 牠帶兩具冰櫃裡的屍體進來
   nestWave:{name:'BOSS · 蟲巢',boss:true,events:[{t:1,at:'door',k:'nest',n:1,gap:1}]},   // 只有牠自己：卵和飛蟲就是牠的小怪
   tankerWave:{name:'BOSS · 油罐',boss:true,events:[{t:1,at:'door',k:'tanker',n:1,gap:1},{t:10,at:'winR',k:'oilman',n:5,gap:13},{t:22,at:'vent',k:'crawler',n:4,gap:11}]},

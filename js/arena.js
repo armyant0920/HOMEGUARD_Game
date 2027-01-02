@@ -46,11 +46,11 @@ function aHvSpots(m) {
     Z = m.hv.zone,
     zy = Z === 'maw' ? m.M.maw.y / m.M.h : Z === 'head' ? 0.88 : Z === 'leg' ? 0.16 : 0.58,
     zx = Z === 'arm' ? m.M.hw * s * 0.8 : 0,
-    r = 5 + (m.hv.t / AR.heavyHit.wind) * 12;
+    r = AR.heavyHit.ring[0] + (m.hv.t / AR.heavyHit.wind) * AR.heavyHit.ring[1]; // 黃圈：一開始大，越縮越小
   return (zx ? [-zx, zx] : [0]).map(dx => ({ x: q.x + dx, y: q.y - m.M.h * s * zy, r }));
 }
 /* 準心是不是指著某隻怪亮出來的要害 */
-const aHvAimed = (m, px, py) => !!m.hv && aHvSpots(m).some(c => Math.hypot(px - c.x, py - c.y) <= Math.max(9, c.r));
+const aHvAimed = (m, px, py) => !!m.hv && aHvSpots(m).some(c => Math.hypot(px - c.x, py - c.y) <= Math.max(11, c.r));
 /* 找一個沒被擋住的位置：同一排或更靠近你的高大物件（貨架、長椅、掩體、沙包）會把後面的東西整個遮住——
    先往旁邊挪；整排都被擋住就往前拉到那些東西的前面。回傳 [u, z] */
 function aClearAt(u, z, hw) {
@@ -61,10 +61,17 @@ function aClearAt(u, z, hw) {
       if (zz >= z && Math.abs(u + d) <= 0.85 && !hid(u + d, zz)) return [u + d, zz];
   return [u, z];
 }
-/* 巨口蓄力重砸時，胸口那個黃圈在畫面上的位置（畫圈和判定共用） */
+/* 巨口蓄力重砸時，舉起來併攏的雙拳上那個黃圈在畫面上的位置（畫圈和判定共用） */
 function aMawRing(m) {
-  const q = aPos(m);
-  return { x: q.x, y: q.y - m.M.h * q.s * AR.maw.break.ringY, r: AR.maw.break.ringR * q.s }; // 胸口那張大嘴的正中間
+  const q = aPos(m),
+    hs = (aFrame(m).hands || []).filter(Boolean),
+    R = Math.max(AR.maw.break.ringMin, AR.maw.break.ringR * q.s);
+  if (!hs.length) return { x: q.x, y: q.y - m.M.h * q.s * 0.8, r: R };
+  return {
+    x: q.x + (hs.reduce((t, h) => t + h.x, 0) / hs.length) * q.s,
+    y: q.y + (hs.reduce((t, h) => t + h.y, 0) / hs.length) * q.s,
+    r: R,
+  }; // 併攏的雙拳中間
 }
 /* 飛行物在半空中被打爆：有的會波及附近的怪（士兵的手榴彈炸開、閃光彈閃到牠們、酸液濺開）。回傳要顯示的字 */
 function aProjPop(pr, pp) {
@@ -1236,10 +1243,10 @@ function aHit(m, dmg, o) {
       }
     }
     if (m.st === 'b_wind') {
-      // 蓄力重砸：這段時間打在牠身上的傷害累積到血量的某個比例就打斷；打中胸口的黃圈算好幾倍。閃光彈直接打斷
+      // 蓄力重砸：這段時間打在牠身上的傷害累積到血量的某個比例就打斷；打中牠舉起來的拳頭（黃圈）算好幾倍。閃光彈直接打斷
       const BK = AR.maw.break;
       const c = aMawRing(m),
-        inRing = Math.hypot(hx - c.x, hy - c.y) <= c.r; // 打中胸口那個黃圈：算好幾倍
+        inRing = Math.hypot(hx - c.x, hy - c.y) <= c.r; // 打中拳頭上的黃圈：算好幾倍
       m.poise += o.w === 'flash' ? 1 : (dmgIn * (inRing ? BK.ring : 1)) / (m.maxHp * BK.need);
       if (m.poise >= 1) {
         m.st = 'b_idle'; // 打斷只是取消這一下：不會僵直、不會露出弱點（弱點只在咆哮時露出）

@@ -332,17 +332,19 @@ const PX = {};
       sEll(b, fx + d * 0.8, fy - 0.6, S.legR * 1.15, 1.6, R);
     } // 腳掌
     // 遠側手臂（畫在軀幹後）
-    const arms = [P.al || { x: -2, y: 16 }, P.ar || { x: 2, y: 16 }];
+    const arms = [P.al || { x: -2, y: 16 }, P.ar || { x: 2, y: 16 }],
+      hands = []; // 兩隻手畫在哪（給「打手上的黃圈」用）
     function arm(i) {
       const d = i ? 1 : -1,
         s = sh[i],
-        hx = s.x + arms[i].x,
+        hx = arms[i].cx != null ? chX + arms[i].cx : s.x + arms[i].x, // cx＝不從肩膀算，直接指定離胸口中線多遠（雙手併攏的姿勢）
         hy = s.y + arms[i].y;
       const ex = (s.x + hx) / 2 + d * (arms[i].bend != null ? arms[i].bend : 2.2),
         ey = (s.y + hy) / 2 + (arms[i].by || 0),
         R = i ? 2 : 13;
       PX.limb(b, s.x, s.y, ex, ey, hx, hy, S.armR, S.armR * 0.85, S.armR * 0.7, R);
       const hs = S.hand * (arms[i].big || 1);
+      hands[i] = { x: hx, y: hy, r: hs };
       sEll(b, hx, hy, hs, hs, R);
       if (S.claws) {
         for (let f = -1; f <= 1; f++) {
@@ -375,7 +377,7 @@ const PX = {};
     face(b, hx, hy, S, P);
     if (!arms[0].back) arm(0);
     if (!arms[1].back) arm(1);
-    return { head: { x: hx, y: hy, r: S.head + 1 } };
+    return { head: { x: hx, y: hy, r: S.head + 1 }, hands };
   }
   PX.humanoid = humanoid;
 })();

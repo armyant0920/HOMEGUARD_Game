@@ -469,7 +469,7 @@ const SUITES = {
       return { few: go(0.9, 2, 'torso'), body: go(0.9, 5, 'torso'), arm: go(0.9, 2, 'arm'), gate: go(0.6601, 5, 'torso') };
     });
     report(
-      'custom: 巨口的重砸打夠就打斷（打胸口的黃圈更快），打太少不會',
+      'custom: 巨口的重砸打夠就打斷（打拳頭上的黃圈更快），打太少不會',
       bk.few === 'b_wind' && bk.body === 'b_idle' && bk.arm === 'b_idle',
       JSON.stringify(bk),
     );

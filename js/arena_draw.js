@@ -1249,7 +1249,7 @@ function aDrawBossBars() {
         (boss.st === 'b_roar' || boss.st === 'b_stag'
           ? ' — 弱點外露！射發光的核心'
           : boss.st === 'b_wind'
-            ? ' — 蓄力重砸！打胸口的黃圈打斷'
+            ? ' — 蓄力重砸！打牠舉起來的拳頭（黃圈）打斷'
             : ''),
     );
 }

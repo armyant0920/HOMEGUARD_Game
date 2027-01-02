@@ -471,6 +471,7 @@ const ASPR = {};
       ay,
       head: h ? { x: h.x - ax, y: h.y - ay, r: h.r } : null,
       weak: meta && meta.weak ? { x: meta.weak.x - ax, y: meta.weak.y - ay, r: meta.weak.r } : null,
+      hands: meta && meta.hands ? meta.hands.map(p => (p ? { x: p.x - ax, y: p.y - ay, r: p.r } : null)) : null,
     };
   }
   function buildHumanoid(kind, w, h) {
@@ -812,8 +813,8 @@ const ASPR = {};
         lean: -1,
         hy: -2,
         maw: 0.3,
-        al: { x: -16, y: -10, bend: 8, big: 1.1 },
-        ar: { x: 16, y: -10, bend: 8, big: 1.1 },
+        al: { cx: -8, y: 26, bend: 14, big: 1.3 }, // 蓄力重砸：雙手在胸口上方併攏握拳，慢慢舉高（要打斷就打這裡）。不能舉過頭：牠太大，舉過頭就出畫面了
+        ar: { cx: 8, y: 26, bend: 14, big: 1.3 },
       }),
       mk({
         crouch: 5,
@@ -821,8 +822,8 @@ const ASPR = {};
         hy: -4,
         maw: 0.4,
         tilt: 1,
-        al: { x: -14, y: -34, bend: 6, big: 1.25 },
-        ar: { x: 14, y: -34, bend: 6, big: 1.25 },
+        al: { cx: -7, y: 14, bend: 16, big: 1.5 },
+        ar: { cx: 7, y: 14, bend: 16, big: 1.5 },
       }),
     ];
     out.attack = [

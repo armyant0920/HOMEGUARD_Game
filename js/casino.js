@@ -156,7 +156,7 @@ function casBtns() {
       '換 5 個籌碼',
       5 * C.rate + ' 零件',
       sc >= 5 * C.rate,
-      () => ((A.scrap -= 5 * C.rate), (S.chips += 5), sfx.build()),
+      () => ((A.scrap -= 5 * C.rate), (S.chips += 5), sfx.build(), TL.ev('chips', { n: 5, by: 'scrap' })),
     );
     add(
       40,
@@ -165,7 +165,7 @@ function casBtns() {
       '換 20 個籌碼',
       20 * C.rate + ' 零件',
       sc >= 20 * C.rate,
-      () => ((A.scrap -= 20 * C.rate), (S.chips += 20), sfx.build()),
+      () => ((A.scrap -= 20 * C.rate), (S.chips += 20), sfx.build(), TL.ev('chips', { n: 20, by: 'scrap' })),
     );
     casPawns().forEach((p, i) =>
       add(
@@ -175,7 +175,7 @@ function casBtns() {
         '當掉 1 個' + p.name,
         '+' + p.chips + ' 籌碼 · 你有 ' + p.n,
         true,
-        () => (p.take(), (S.chips += p.chips), sfx.build()),
+        () => (p.take(), (S.chips += p.chips), sfx.build(), TL.ev('chips', { n: p.chips, by: 'pawn' })),
       ),
     );
     add(
@@ -233,7 +233,13 @@ function casBtns() {
         P.name,
         P.cost + ' 籌碼',
         S.chips >= P.cost,
-        () => ((S.chips -= P.cost), P.give(), sfx.win(), (CAS.msg = '換到了：' + P.name + '。')),
+        () => (
+          (S.chips -= P.cost),
+          P.give(),
+          sfx.win(),
+          TL.ev('prize', { name: P.name, cost: P.cost }),
+          (CAS.msg = '換到了：' + P.name + '。')
+        ),
       ),
     );
   add(680, 450, 240, '回大廳', '', CAS.done || CAS.view === 'prize', () => ((CAS.view = 'lobby'), (CAS.msg = '')));
